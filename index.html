@@ -2062,7 +2062,7 @@
           const oh = normHandle(ord.ownerId || ord.shopId || ord.sellerId || (refOutfit && refOutfit.ownerId));
           if (!ord.ownerId && oh) ord.ownerId = "@" + oh;
           if (!ord.ownerDocKey && oh && typeof makeAccountKey === "function") ord.ownerDocKey = makeAccountKey("owner", oh);
-          if (!ord.status) ord.status = "Pending";
+          if (!ord.status) ord.status = "Pending Approval";
           if (ord.stepIndex === undefined) ord.stepIndex = 0;
         }
       }
@@ -2139,10 +2139,10 @@
 
         const myOrders = (appState.orders || []).filter(matchesOwnerOrder);
         const incoming = myOrders.filter((o) => {
-          const st = String(o.status || "Pending");
-          return st === "Pending" || st === "Active";
+          const st = String(o.status || "Pending Approval");
+          return st === "Pending Approval" || st === "Awaiting Payment" || st === "Active";
         });
-        const pendingCount = incoming.filter((o) => (o.status || "Pending") === "Pending").length;
+        const pendingCount = incoming.filter((o) => (o.status || "Pending Approval") === "Pending Approval").length;
         const activeCount = incoming.filter((o) => o.status === "Active").length;
 
         if (sumEl) sumEl.textContent = `${pendingCount} Pending · ${activeCount} Active · ${myOrders.length} Total`;
@@ -2161,9 +2161,9 @@
           const proof = ord.paymentProof || ord.paymentImage || ord.paymentScreenshot || "";
           const custName = (ord.customer && ord.customer.name) || ord.customerId || "Customer";
           const custPhone = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
-          const st = ord.status || "Pending";
+          const st = ord.status || "Pending Approval";
           return `
-            <div class="order-card ${st === "Pending" ? "urgent-border" : ""}">
+            <div class="order-card ${st === "Pending Approval" ? "urgent-border" : ""}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
                 <span class="role-pill">${st}</span>
@@ -2174,8 +2174,8 @@
               </div>
               <div class="btn-row">
                 ${proof ? `<button type="button" class="btn" onclick="openViewPaymentModal('${ord.id}')">View Payment</button>` : ""}
-                ${st === "Pending"
-                  ? `<button type="button" class="btn btn-ok" onclick="vhAcceptOrderV4('${ord.id}')">Accept Order</button>
+                ${st === "Pending Approval"
+                  ? `<button type="button" class="btn btn-ok" onclick="approveOrderRequest('${ord.id}')">Approve Order</button>
                      <button type="button" class="btn btn-danger" onclick="vhRejectOrderV4('${ord.id}')">Reject</button>`
                   : `<button type="button" class="btn btn-primary" onclick="if(typeof advanceOrder==='function')advanceOrder('${ord.id}')">Next Step</button>`
                 }
@@ -2236,73 +2236,6 @@
       };
 
       // Reliable non-throwing publish handler
-      window.addOutfit = async function(e) {
-        if (e && typeof e.preventDefault === "function") e.preventDefault();
-        const btn = document.getElementById("publishOutfitBtn");
-        if (btn) btn.disabled = true;
-        try {
-          if (!sessionUser || sessionUser.role !== "owner") {
-            if (typeof showToast === "function") showToast("Login as Shop Owner to publish.");
-            return;
-          }
-          const title = (document.getElementById("outfitTitle")?.value || "").trim();
-          const description = (document.getElementById("outfitDesc")?.value || "").trim();
-          const onlinePrice = Number(document.getElementById("outfitOnlinePrice")?.value || 0);
-          const storePrice = Number(document.getElementById("outfitStorePrice")?.value || onlinePrice);
-          const category = document.getElementById("outfitCategory")?.value || "Men";
-          const wearType = document.getElementById("outfitWearType")?.value || "Topwear / Dress";
-          const tagsRaw = (document.getElementById("outfitTags")?.value || "").trim();
-          const tags = tagsRaw ? tagsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
-          const customSize = (document.getElementById("outfitCustomSize")?.value || "").trim();
-          const sizes = Array.from((typeof selectedAddSizes !== "undefined" && selectedAddSizes) ? selectedAddSizes : ["S", "M", "L", "XL"]);
-          if (customSize && !sizes.includes(customSize)) sizes.push(customSize);
-
-          if (!title || onlinePrice <= 0) {
-            if (typeof showToast === "function") showToast("Enter title and valid price.");
-            return;
-          }
-
-          const photos = (typeof draftPhotos !== "undefined" && Array.isArray(draftPhotos)) ? draftPhotos.slice(0, 10) : [];
-          const myH = currentOwnerHandle();
-          const newOutfit = {
-            id: "OUTFIT-" + Date.now(),
-            title,
-            description,
-            tags,
-            category,
-            wearType,
-            sizes: sizes.length ? sizes : ["Free Size"],
-            price: onlinePrice,
-            onlinePrice,
-            storePrice: storePrice || onlinePrice,
-            inStock: true,
-            photos,
-            image: photos[0] || "",
-            ownerId: myH ? "@" + myH : (sessionUser.handle || ""),
-            ownerDocKey: currentOwnerDocKey(),
-            createdAt: Date.now()
-          };
-
-          appState.outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
-          appState.outfits.unshift(newOutfit);
-
-          if (typeof draftPhotos !== "undefined") draftPhotos = [];
-          const prevEl = document.getElementById("photoPreview");
-          if (prevEl) prevEl.innerHTML = "";
-          try { e.target && e.target.reset && e.target.reset(); } catch {}
-
-          await window.persistStateV4();
-          safeRefreshAll();
-          if (typeof showToast === "function") showToast("Outfit published!");
-          if (typeof switchMainTab === "function") {
-            const btns = document.querySelectorAll("nav.bottom button");
-            switchMainTab("tab-secondary", btns[1] || null);
-          }
-        } finally {
-          if (btn) btn.disabled = false;
-        }
-      };
-
       // Attach live Firestore listener for instant incoming orders & catalog updates
       let attached = false;
       function attachSnapshot() {
