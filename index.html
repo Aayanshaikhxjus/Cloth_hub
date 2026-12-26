@@ -1996,1628 +1996,159 @@
     });
 
 
-    // --- Full-Screen Zoom & Swipe Gallery Viewer (v1.3) ---
-    let vhLbPhotos = [];
-    let vhLbIndex = 0;
-    let vhLbScale = 1;
-    let vhLbTouchStartX = 0;
-    let vhLbTouchStartY = 0;
 
-    function openVhLightbox(photos, startIndex = 0, title = "Outfit Photo") {
-      const list = Array.isArray(photos) ? photos.filter(Boolean) : (photos ? [photos] : []);
-      if (!list.length) return;
-      vhLbPhotos = list;
-      vhLbIndex = Math.max(0, Math.min(startIndex, list.length - 1));
-      vhLbScale = 1;
-      const t = document.getElementById("vhLbTitle");
-      if (t) t.textContent = title || "Outfit Photo";
-      const lb = document.getElementById("vhLightbox");
-      if (lb) lb.classList.add("open");
-      renderVhLightboxFrame();
-      bindVhLbSwipe();
-    }
-
-    function renderVhLightboxFrame() {
-      const img = document.getElementById("vhLbImg");
-      const ctr = document.getElementById("vhLbCounter");
-      const prev = document.getElementById("vhLbPrev");
-      const next = document.getElementById("vhLbNext");
-      const dots = document.getElementById("vhLbDots");
-      if (img) {
-        img.src = vhLbPhotos[vhLbIndex] || "";
-        img.style.transform = `scale(${vhLbScale})`;
-        img.style.cursor = vhLbScale > 1 ? "zoom-out" : "zoom-in";
-      }
-      if (ctr) ctr.textContent = `${vhLbIndex + 1} / ${vhLbPhotos.length}`;
-      const multi = vhLbPhotos.length > 1;
-      if (prev) prev.style.display = multi ? "grid" : "none";
-      if (next) next.style.display = multi ? "grid" : "none";
-      if (dots) {
-        dots.innerHTML = multi
-          ? vhLbPhotos.map((_, i) => `<span class="vh-lb-dot ${i === vhLbIndex ? "active" : ""}" onclick="goVhLightbox(${i})"></span>`).join("")
-          : "";
-      }
-    }
-
-    function goVhLightbox(i) {
-      if (!vhLbPhotos.length) return;
-      vhLbIndex = (i + vhLbPhotos.length) % vhLbPhotos.length;
-      vhLbScale = 1;
-      renderVhLightboxFrame();
-    }
-
-    function stepVhLightbox(delta) {
-      goVhLightbox(vhLbIndex + delta);
-    }
-
-    function adjustVhLbZoom(delta) {
-      vhLbScale = Math.max(1, Math.min(4, +(vhLbScale + delta).toFixed(1)));
-      renderVhLightboxFrame();
-    }
-
-    function toggleVhLbZoom() {
-      vhLbScale = vhLbScale > 1 ? 1 : 2.2;
-      renderVhLightboxFrame();
-    }
-
-    function resetVhLbZoom() {
-      vhLbScale = 1;
-      renderVhLightboxFrame();
-    }
-
-    function closeVhLightbox() {
-      const lb = document.getElementById("vhLightbox");
-      if (lb) lb.classList.remove("open");
-      vhLbScale = 1;
-    }
-
-    let vhLbSwipeBound = false;
-    function bindVhLbSwipe() {
-      if (vhLbSwipeBound) return;
-      vhLbSwipeBound = true;
-      const stage = document.getElementById("vhLbStage");
-      if (!stage) return;
-      stage.addEventListener("touchstart", (e) => {
-        if (!e.touches || !e.touches.length) return;
-        vhLbTouchStartX = e.touches[0].clientX;
-        vhLbTouchStartY = e.touches[0].clientY;
-      }, { passive: true });
-      let vhPinchStartDist = 0;
-      let vhPinchStartScale = 1;
-      stage.addEventListener("touchmove", (e) => {
-        if (e.touches && e.touches.length === 2) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
-          if (!vhPinchStartDist) {
-            vhPinchStartDist = dist;
-            vhPinchStartScale = vhLbScale;
-          } else {
-            vhLbScale = Math.max(1, Math.min(4, +(vhPinchStartScale * (dist / vhPinchStartDist)).toFixed(2)));
-            const img = document.getElementById("vhLbImg");
-            if (img) img.style.transform = `scale(${vhLbScale})`;
-          }
-        }
-      }, { passive: true });
-      stage.addEventListener("touchend", (e) => {
-        vhPinchStartDist = 0;
-        if (!e.changedTouches || !e.changedTouches.length || vhLbScale > 1) return;
-        const dx = e.changedTouches[0].clientX - vhLbTouchStartX;
-        const dy = e.changedTouches[0].clientY - vhLbTouchStartY;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-          stepVhLightbox(dx < 0 ? 1 : -1);
-        }
-      }, { passive: true });
-    }
-
-    // Override single-photo modal helper to use the new zoom/swipe lightbox
-    function viewFullPhotoModal(src, title = "Photo") {
-      openVhLightbox([src], 0, title);
-    }
-
-    function openOutfitPhotoGallery(outfitId, startIndex = 0) {
-      const o = (appState.outfits || []).find((x) => x.id === outfitId);
-      if (!o) return;
-      const photos = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.image ? [o.image] : []);
-      openVhLightbox(photos, startIndex, o.title || "Outfit Photos");
-    }
-
-
-    // --- v1.6: Share Outfit + GitHub APK Gate + App Deep-Link Handoff ---
-    const VH_GITHUB_APK_URL = "https://github.com/Aayanshaikhxjus/VastraHub/releases/latest/download/vastrahub.apk";
-    const VH_GITHUB_RELEASES_URL = "https://github.com/Aayanshaikhxjus/VastraHub/releases";
-
-    function buildOutfitShareUrl(outfitId) {
-      const base = (VH_WEB_BASE_URL || window.location.origin + window.location.pathname || "").replace(/\?.*$/, "");
-      return `${base}?outfit=${encodeURIComponent(outfitId)}`;
-    }
-
-    function buildOutfitAppDeepLink(outfitId) {
-      return `vastrahub://outfit?id=${encodeURIComponent(outfitId)}`;
-    }
-
-    async function shareOutfitLink(outfitId) {
-      const o = (appState.outfits || []).find((x) => x.id === outfitId);
-      if (!o) return showToast("Outfit details not found.");
-      const url = buildOutfitShareUrl(outfitId);
-      const owner = getOwnerByHandle(o.ownerId);
-      const storeLabel = (owner && owner.storeName) || o.ownerId || "VastraHub Store";
-      const text = `${o.title} — Online ₹${o.onlinePrice || o.price || ""} (${storeLabel})\nView dress: ${url}\nDownload VastraHub App (APK): ${VH_GITHUB_APK_URL}`;
-
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: o.title || "VastraHub Outfit", text, url });
-          showToast("Share sheet opened!");
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
-      }
-      copyTextToClipboard(text);
-      showToast("Outfit & GitHub APK link copied!");
-    }
-
-    function openGuestBuyGateModal(outfitId) {
-      const o = (appState.outfits || []).find((x) => x.id === outfitId);
-      const title = (o && o.title) || "this outfit";
-      const appLink = buildOutfitAppDeepLink(outfitId);
-      openModal(`
-        <div class="title-text">Login or Download App to Buy</div>
-        <p class="meta-line">You are viewing <strong>${title}</strong> as a guest. To place an order, sign in or install the VastraHub app.</p>
-        <div class="vh-apk-gate">
-          <div style="font-size:0.86rem;font-weight:800;">Already have VastraHub installed?</div>
-          <a class="btn btn-ok" href="${appLink}">Open in VastraHub App</a>
-          <button type="button" class="btn btn-primary" onclick="closeModal();continueGuestToLogin('${outfitId}')">Login / Register to Buy</button>
-          <hr style="border:none;border-top:1px solid var(--border);" />
-          <div style="font-size:0.86rem;font-weight:800;">Don't have the app?</div>
-          <a class="btn btn-primary" href="${VH_GITHUB_APK_URL}" target="_blank" rel="noopener noreferrer">Download App (GitHub APK)</a>
-          <a class="btn" href="${VH_GITHUB_RELEASES_URL}" target="_blank" rel="noopener noreferrer">View GitHub Releases</a>
-        </div>
-        <button type="button" class="btn" onclick="closeModal()">Keep Viewing Dress</button>
-      `);
-    }
-
-    function continueGuestToLogin(outfitId) {
-      try { sessionStorage.setItem("vh_pending_outfit_buy", outfitId || ""); } catch {}
-      const gate = document.getElementById("authGate");
-      const shell = document.getElementById("appShell");
-      if (shell) shell.style.display = "none";
-      if (gate) gate.style.display = "block";
-      switchAuthTab("login");
-      if (isRunningInAndroidApp()) {
-        launchChromeGoogleFlow("login", "customer");
-      }
-    }
-
-    function openOutfitDetailModal(outfitId) {
-      const o = (appState.outfits || []).find((x) => x.id === outfitId);
-      if (!o) return;
-      const photos = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.image ? [o.image] : []);
-      const mainPhoto = photos[0] || defaultAvatar(o.title);
-      const owner = getOwnerByHandle(o.ownerId);
-      const storeName = (owner && owner.storeName) || o.ownerId || "Store";
-      const isOpen = owner ? isShopCurrentlyOpen(owner) : true;
-      const inStock = isOutfitInStock(o);
-      const sizesText = Array.isArray(o.sizes) && o.sizes.length ? o.sizes.join(", ") : "Free Size";
-      const canBuy = Boolean(sessionUser);
-
-      openModal(`
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div class="title-text">${o.title || "Outfit"}</div>
-          <button type="button" class="icon-btn" onclick="shareOutfitLink('${o.id}')">Share</button>
-        </div>
-        <img id="vhDetailHeroImg" class="vh-detail-hero" src="${mainPhoto}" alt="${o.title || "Outfit"}" onclick="openOutfitPhotoGallery('${o.id}', 0)" />
-        ${photos.length > 1 ? `
-          <div class="thumbs">
-            ${photos.map((p, idx) => `<img src="${p}" alt="Photo ${idx + 1}" onclick="document.getElementById('vhDetailHeroImg').src=this.src;openOutfitPhotoGallery('${o.id}', ${idx})" />`).join("")}
-          </div>
-        ` : ""}
-        <div class="price-pair">
-          <span class="price-main">Online ₹${o.onlinePrice || o.price || 0}</span>
-          ${o.storePrice ? `<span class="price-sub">Store ₹${o.storePrice}</span>` : ""}
-          <span class="stock-pill ${inStock ? "stock-in" : "stock-out"}">${inStock ? "In Stock" : "Out of Stock"}</span>
-        </div>
-        <div class="meta-line">Category: ${o.category || "All"} · Sizes: ${sizesText}</div>
-        ${o.description ? `<div class="review-item"><strong>Product Details</strong><div>${o.description}</div></div>` : ""}
-        <div class="review-item">
-          <strong>Sold by ${storeName}</strong>
-          <div class="meta-line">${o.ownerId || ""} · ${isOpen ? "OPEN" : "CLOSED"}</div>
-        </div>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" onclick="${canBuy ? `closeModal();if(typeof openBuyModal==='function')openBuyModal('${o.id}');` : `openGuestBuyGateModal('${o.id}')`}">Buy Online</button>
-          <button type="button" class="btn" onclick="shareOutfitLink('${o.id}')">Share Link + APK</button>
-          <button type="button" class="btn" onclick="closeModal()">Close</button>
-        </div>
-      `);
-    }
-
-    // Intercept ?outfit=<id> or vastrahub://outfit?id=<id> on load for guest viewing without login
-    (function checkGuestOutfitDeepLink() {
-      try {
-        const params = new URLSearchParams(window.location.search || "");
-        const outfitId = params.get("outfit") || params.get("vh_outfit") || "";
-        if (!outfitId) return;
-        const openWhenReady = () => {
-          const found = (appState.outfits || []).some((x) => x.id === outfitId);
-          if (found) {
-            const gate = document.getElementById("authGate");
-            if (gate && !sessionUser) gate.style.display = "none";
-            openOutfitDetailModal(outfitId);
-            return true;
-          }
-          return false;
-        };
-        setTimeout(() => {
-          if (!openWhenReady()) {
-            let tries = 0;
-            const iv = setInterval(() => {
-              tries += 1;
-              if (openWhenReady() || tries >= 12) clearInterval(iv);
-            }, 500);
-          }
-        }, 250);
-      } catch {}
-    })();
-
-
-    // v1.6.1 explicit Share & Thumbnail fix
-    window.vhShareOutfit = function(outfitId) {
-      if (typeof shareOutfitLink === "function") return shareOutfitLink(outfitId);
-    };
-    window.addEventListener("DOMContentLoaded", () => {
-      document.querySelectorAll(".thumbs img").forEach((img) => {
-        img.style.objectFit = "contain";
-      });
-    });
-
-
-    // --- v1.8 Final Patch: Modal Share + Full Image + Block Page Pinch-Zoom ---
-    document.addEventListener("touchstart", (e) => {
-      const lb = document.getElementById("vhLightbox");
-      const inLb = lb && lb.classList.contains("open") && lb.contains(e.target);
-      if (!inLb && e.touches && e.touches.length > 1) {
-        e.preventDefault();
-      }
-    }, { passive: false });
-
-    (function patchModalForV18() {
-      const origOpenModal = window.openModal;
-      if (typeof origOpenModal !== "function") return;
-      window.openModal = function(innerHtml) {
-        origOpenModal(innerHtml);
-        const box = document.getElementById("modalBox");
-        if (!box) return;
-
-        // Make hero/detail image uncropped
-        const imgs = Array.from(box.querySelectorAll("img"));
-        const hero = imgs.find((im) => !im.closest(".thumbs") && !im.classList.contains("mini-preview-img") && (im.naturalHeight || im.height || 120) >= 90);
-        if (hero) {
-          hero.classList.add("vh-detail-hero");
-          hero.style.objectFit = "contain";
-          hero.style.maxHeight = "62vh";
-        }
-        box.querySelectorAll(".thumbs img").forEach((th) => {
-          th.style.objectFit = "contain";
-          th.style.background = "var(--surface-3)";
-        });
-
-        // If this modal has Buy Online / Visit Store / Save and no Share button yet, inject Share + APK button
-        const hasBuy = /openBuyModal\('([^']+)'\)/.exec(box.innerHTML);
-        const hasShare = box.querySelector(".vh-modal-share-btn");
-        if (hasBuy && !hasShare) {
-          const oid = hasBuy[1];
-          const btnRow = box.querySelector(".btn-row");
-          if (btnRow) {
-            const shareBtn = document.createElement("button");
-            shareBtn.type = "button";
-            shareBtn.className = "btn vh-modal-share-btn";
-            shareBtn.textContent = "Share";
-            shareBtn.onclick = () => shareOutfitLink(oid);
-            btnRow.appendChild(shareBtn);
-          }
-          if (hero && !hero.dataset.vhBound) {
-            hero.dataset.vhBound = "1";
-            hero.onclick = () => openOutfitPhotoGallery(oid, 0);
-          }
-        }
-      };
-    })();
-
-
-    // --- v1.9 Modal Patch: Share Button + Clean Shop Profile + Lightbox-Only Zoom ---
-    (function patchForV19() {
-      const origOpenModal = window.openModal;
-      if (typeof origOpenModal !== "function") return;
-      window.openModal = function(innerHtml) {
-        origOpenModal(innerHtml);
-        const box = document.getElementById("modalBox");
-        if (!box) return;
-
-        // Clean up any shop profile modal inside #modalBox
-        const profCard = box.querySelector(".ig-profile-card");
-        if (profCard) {
-          profCard.style.display = "flex";
-          profCard.style.flexWrap = "nowrap";
-          profCard.style.alignItems = "center";
-          const av = profCard.querySelector("img");
-          if (av) {
-            av.classList.remove("vh-detail-hero");
-            av.removeAttribute("onclick");
-            av.style.width = "68px";
-            av.style.height = "68px";
-            av.style.borderRadius = "50%";
-            av.style.objectFit = "cover";
-            av.style.cursor = "pointer";
-            av.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              if (av.src) openVhLightbox([av.src], 0, "Store Logo");
-            }, { once: true });
-          }
-        }
-
-        // Detect outfit ID from modal handlers if present
-        const m = /openBuyModal\('([^']+)'\)|openOutfitPhotoGallery\('([^']+)'|shareOutfitLink\('([^']+)'\)/.exec(box.innerHTML);
-        const outfitId = m ? (m[1] || m[2] || m[3]) : "";
-
-        // Ensure hero image is full contain (no crop) and opens lightbox on tap
-        const hero = box.querySelector("#vhDetailHeroImg") || box.querySelector(".vh-detail-hero");
-        if (hero && !hero.closest(".ig-profile-card")) {
-          hero.style.objectFit = "contain";
-          hero.style.maxHeight = "56vh";
-          hero.style.width = "100%";
-          hero.style.cursor = "zoom-in";
-          if (outfitId) {
-            hero.onclick = (ev) => {
-              ev.stopPropagation();
-              openOutfitPhotoGallery(outfitId, 0);
-            };
-          }
-        }
-
-        // Ensure Share button is visible in outfit detail modals
-        if (outfitId && !box.querySelector(".vh-share-action-btn")) {
-          const btnRow = box.querySelector(".btn-row");
-          if (btnRow) {
-            const shareBtn = document.createElement("button");
-            shareBtn.type = "button";
-            shareBtn.className = "btn vh-share-action-btn";
-            shareBtn.textContent = "Share";
-            shareBtn.onclick = (ev) => {
-              ev.stopPropagation();
-              shareOutfitLink(outfitId);
-            };
-            btnRow.insertBefore(shareBtn, btnRow.firstChild);
-          }
-        }
-      };
-    })();
-
-
-    // --- v1.10: Packed Tick + Shadowfax / Courier Proof Link Modal ---
-    function openPackedProofModal(orderId) {
-      const ord = (appState.orders || []).find((x) => x.id === orderId);
-      if (!ord) return;
-      openModal(`
-        <div class="title-text">Mark Packed — ${ord.id}</div>
-        <p class="meta-line">Add courier partner or tracking link and confirm to mark this order as <strong>Packed</strong>.</p>
-        <label class="field-lbl">Courier / Delivery Partner</label>
-        <input id="packPartner" value="${ord.deliveryPartner || "Shadowfax"}" placeholder="e.g. Shadowfax, Delhivery, Self Delivery" />
-        <label class="field-lbl">Tracking / Map / Package Link (Optional)</label>
-        <input id="packLink" type="url" value="${ord.packLink || ord.trackingLink || ""}" placeholder="https://... (tracking or map link)" />
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" onclick="confirmPackedOrder('${ord.id}')">✓ Confirm Packed</button>
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-        </div>
-      `);
-    }
-
-    async function confirmPackedOrder(orderId) {
-      const ord = (appState.orders || []).find((x) => x.id === orderId);
-      if (!ord) return;
-      const partner = (document.getElementById("packPartner")?.value || "").trim() || "Shadowfax";
-      const link = (document.getElementById("packLink")?.value || "").trim();
-      const stamp = typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString();
-
-      ord.status = "Active";
-      ord.stepIndex = Math.max(Number(ord.stepIndex || 1), 2);
-      ord.deliveryPartner = partner;
-      if (link) ord.packLink = link;
-      ord.stepTimestamps = ord.stepTimestamps || {};
-      ord.stepTimestamps["Packed"] = stamp;
-
-      const targetKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-      pushNotification(targetKey, `Order ${ord.id} (${ord.outfitTitle}) is now Packed via ${partner} (${stamp}).`);
-      await persistState();
-      closeModal();
-      renderOrders();
-      showToast(`Order ${ord.id} marked Packed!`);
-    }
-
-    // Wrap advanceOrder so moving to Packed (index 2) opens Packed proof modal with Shadowfax default
-    (function patchPackedFlowForV110() {
-      const origAdvance = window.advanceOrder;
-      if (typeof origAdvance !== "function") return;
-      window.advanceOrder = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (ord && ord.status === "Active") {
-          const nextIdx = Math.min(Number(ord.stepIndex || 0) + 1, ORDER_STEPS.length - 1);
-          if (nextIdx === 2) {
-            openPackedProofModal(orderId);
-            return;
-          }
-        }
-        return origAdvance.apply(this, arguments);
-      };
-
-      // Also inject a quick "Mark Packed" button in order cards when stepIndex < 2
-      const origRenderOrders = window.renderOrders;
-      if (typeof origRenderOrders === "function") {
-        window.renderOrders = function() {
-          origRenderOrders.apply(this, arguments);
-          document.querySelectorAll(".order-card").forEach((card) => {
-            const txt = card.textContent || "";
-            if (!txt.includes("Active") || txt.includes("Packed ✓") || card.querySelector(".vh-packed-btn")) return;
-            const m = /(ORD-[A-Za-z0-9_-]+)/.exec(txt);
-            if (!m) return;
-            const oid = m[1];
-            const btnRow = card.querySelector(".btn-row");
-            if (btnRow) {
-              const b = document.createElement("button");
-              b.type = "button";
-              b.className = "btn btn-ok vh-packed-btn";
-              b.textContent = "Mark Packed";
-              b.onclick = () => openPackedProofModal(oid);
-              btnRow.insertBefore(b, btnRow.firstChild);
-            }
-          });
-        };
-      }
-    })();
-
-
-
-    // --- v1.1 Patch: Update/Reset Link, Cancel Lock on OFD, Completed Location Lock, Thank-You WhatsApp ---
-    (function applyVastraHubV11Patch() {
-      const THANK_YOU_WA_MSG = "Thank you for purchasing goods from our store. Please buy again next time.";
-      const COMPLETED_LOC_MSG = "Order completed. We cannot show the location. Shop more items from our store. THANK YOU ❤️";
-
-      function generateSixDigitOtp() {
-        return String(Math.floor(100000 + Math.random() * 900000));
-      }
-
-      window.openUpdateDeliveryLinkModal = function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const isSelf = ord.deliveryMode === "self";
-        openModal(`
-          <div class="title-text">${isSelf ? "Update / Reset Live Location Link" : "Update / Reset Tracking Link"} — ${ord.id}</div>
-          <p class="meta-line">Update or reset the link if an incorrect link was entered.</p>
-          <label class="field-lbl">${isSelf ? "Live Location Link" : "Courier Tracking Link"}</label>
-          <input id="updLinkInput" type="url" value="${(isSelf ? ord.liveLocationLink : ord.trackingLink) || ""}" placeholder="https://..." />
-          ${isSelf ? `
-            <label class="field-lbl">Delivery Person Contact Number</label>
-            <input id="updRiderPhone" type="tel" value="${ord.deliveryPersonPhone || ""}" placeholder="e.g. 9876543210" />
-          ` : `
-            <label class="field-lbl">Courier Name</label>
-            <input id="updPartnerName" value="${ord.deliveryPartner || "Shadowfax"}" placeholder="Shadowfax / custom" />
-          `}
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="saveUpdatedDeliveryLink('${ord.id}')">Save Link</button>
-            <button type="button" class="btn btn-danger" onclick="resetDeliveryLink('${ord.id}')">Reset Link</button>
-            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-      };
-
-      window.saveUpdatedDeliveryLink = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const val = (document.getElementById("updLinkInput")?.value || "").trim();
-        if (!val) return alert("Please enter a valid link.");
-        if (ord.deliveryMode === "self") {
-          ord.liveLocationLink = val;
-          ord.trackingLink = val;
-          const ph = (document.getElementById("updRiderPhone")?.value || "").trim();
-          if (ph) ord.deliveryPersonPhone = ph;
-        } else {
-          ord.trackingLink = val;
-          const partner = (document.getElementById("updPartnerName")?.value || "").trim();
-          if (partner) ord.deliveryPartner = partner;
-        }
-        await persistState();
-        closeModal();
-        renderOrders();
-        showToast("Link updated!");
-      };
-
-      window.resetDeliveryLink = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        ord.trackingLink = "";
-        ord.liveLocationLink = "";
-        await persistState();
-        closeModal();
-        renderOrders();
-        showToast("Link reset!");
-      };
-
-      window.openCompletedLocationModal = function(orderId) {
-        openModal(`
-          <div class="title-text">Order Completed — ${orderId}</div>
-          <div class="banner-ok banner-box" style="line-height:1.5;">${COMPLETED_LOC_MSG}</div>
-          <button type="button" class="btn btn-primary" onclick="closeModal()">OK</button>
-        `);
-      };
-
-      window.openPackedProofModal = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const stamp = typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString();
-        ord.status = "Active";
-        ord.stepIndex = Math.max(Number(ord.stepIndex || 1), 2);
-        ord.stepTimestamps = ord.stepTimestamps || {};
-        ord.stepTimestamps["Packed"] = stamp;
-        const targetKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-        pushNotification(targetKey, `Order ${ord.id} (${ord.outfitTitle}) is now Packed (${stamp}).`);
-        await persistState();
-        closeModal();
-        renderOrders();
-        showToast(`Order ${ord.id} marked Packed!`);
-      };
-
-      const origAdvance = window.advanceOrder;
-      window.advanceOrder = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord || ord.status !== "Active") return;
-        const nextIdx = Math.min(Number(ord.stepIndex || 0) + 1, ORDER_STEPS.length - 1);
-
-        if (nextIdx === 2) {
-          await window.openPackedProofModal(orderId);
-          return;
-        }
-        if (nextIdx === 3) {
-          if (ord.deliveryMode === "self" && !ord.deliveryOtp) {
-            ord.deliveryOtp = generateSixDigitOtp();
-          }
-          if (typeof openOutForDeliveryModal === "function") {
-            openOutForDeliveryModal(orderId);
-            return;
-          }
-        }
-        if (nextIdx === 4) {
-          ord.stepIndex = 4;
-          ord.status = "Delivered";
-          ord.trackingLink = "";
-          ord.liveLocationLink = "";
-          ord.deliveredAt = typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString();
-          ord.stepTimestamps = ord.stepTimestamps || {};
-          ord.stepTimestamps["Delivered"] = ord.deliveredAt;
-
-          const targetKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-          pushNotification(targetKey, `Order ${ord.id} Delivered. ${THANK_YOU_WA_MSG}`);
-          await persistState();
-          renderOrders();
-
-          const custPhone = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
-          const waUrl = typeof buildWhatsAppLink === "function"
-            ? buildWhatsAppLink(custPhone, THANK_YOU_WA_MSG)
-            : `https://wa.me/?text=${encodeURIComponent(THANK_YOU_WA_MSG)}`;
-          showToast("Order marked Delivered! Redirecting to WhatsApp...");
-          try { window.open(waUrl || `https://wa.me/?text=${encodeURIComponent(THANK_YOU_WA_MSG)}`, "_blank", "noopener,noreferrer"); } catch {}
-          return;
-        }
-        if (typeof origAdvance === "function") return origAdvance.apply(this, arguments);
-      };
-
-      const origRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof origRender === "function") origRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const txt = card.textContent || "";
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(txt);
-          const ord = m ? (appState.orders || []).find((x) => x.id === m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOutForDelivery = !isDelivered && step === 3;
-
-          // 1. Hide Cancel Order once Out for Delivery or Delivered
-          if (isOutForDelivery || isDelivered) {
-            card.querySelectorAll("button, a").forEach((el) => {
-              if ((el.textContent || "").toLowerCase().includes("cancel")) {
-                el.style.display = "none";
-                el.disabled = true;
-              }
-            });
-          }
-
-          // 2. If Delivered: remove/disable location links & add Completed Location notice button
-          if (isDelivered) {
-            card.querySelectorAll(".vh-v2-track-box, .vh-v2-self-box, .vh-otp-badge").forEach((el) => el.remove());
-            card.querySelectorAll("a").forEach((a) => {
-              const label = (a.textContent || "").toLowerCase();
-              const href = (a.getAttribute("href") || "").toLowerCase();
-              if (label.includes("location") || label.includes("track") || href.includes("maps") || href.includes("wa.me")) {
-                a.removeAttribute("href");
-                a.style.pointerEvents = "none";
-                a.style.opacity = "0.45";
-              }
-            });
-            if (!card.querySelector(".vh-v11-completed-note")) {
-              const note = document.createElement("div");
-              note.className = "banner-ok banner-box vh-v11-completed-note";
-              note.innerHTML = `${COMPLETED_LOC_MSG} <button type="button" class="btn" style="margin-top:6px;" onclick="openCompletedLocationModal('${ord.id}')">View Status Message</button>`;
-              card.appendChild(note);
-            }
-            return;
-          }
-
-          // 3. During Out for Delivery: add Update / Reset Link button
-          if (isOutForDelivery && !card.querySelector(".vh-v11-upd-link-btn")) {
-            const btnRow = card.querySelector(".btn-row");
-            if (btnRow) {
-              const updBtn = document.createElement("button");
-              updBtn.type = "button";
-              updBtn.className = "btn vh-v11-upd-link-btn";
-              updBtn.textContent = "Update / Reset Link";
-              updBtn.onclick = () => openUpdateDeliveryLinkModal(ord.id);
-              btnRow.appendChild(updBtn);
-            }
-          }
-        });
-      };
-    })();
-
-
-    // --- v1.2 Patch: Full Reset Link (Re-pick Online vs Self), Online -> Continue in other platform, Self -> OTP + Mark Delivered ---
-    (function applyVastraHubV12Patch() {
-      const THANK_YOU_WA_MSG = "Thank you for purchasing goods from our store. Please buy again next time.";
-      const COMPLETED_LOC_MSG = "Order completed. We cannot show the location. Shop more items from our store. THANK YOU ❤️";
-
-      function generateSixDigitOtp() {
-        return String(Math.floor(100000 + Math.random() * 900000));
-      }
-
-      // Reset Link opens full Out for Delivery mode picker (Online Delivery vs Self Delivery) so user can switch modes
-      window.openUpdateDeliveryLinkModal = function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const curMode = ord.deliveryMode || "company";
-        openModal(`
-          <div class="title-text">Reset Delivery &amp; Link — ${ord.id}</div>
-          <p class="meta-line">If you selected the wrong mode, reset here and choose a new option and link.</p>
-          <div class="seg-tabs" style="margin-bottom:4px;">
-            <button type="button" class="seg-btn ${curMode === "company" ? "active" : ""}" id="rstTabCompany" onclick="switchResetOfdMode('company')">Online Delivery</button>
-            <button type="button" class="seg-btn ${curMode === "self" ? "active" : ""}" id="rstTabSelf" onclick="switchResetOfdMode('self')">Self Delivery</button>
-          </div>
-          <div id="rstCompanyPane" style="display:${curMode === "company" ? "grid" : "none"};gap:8px;">
-            <label class="field-lbl">Courier Company Name</label>
-            <input id="rstCompanyName" list="vhCourierList" value="${ord.deliveryPartner && ord.deliveryPartner !== "Self Delivery" ? ord.deliveryPartner : "Shadowfax"}" placeholder="Shadowfax, Delhivery, Porter..." />
-            <label class="field-lbl">Tracking Link</label>
-            <input id="rstCompanyLink" type="url" value="${curMode === "company" ? (ord.trackingLink || "") : ""}" placeholder="https://..." />
-          </div>
-          <div id="rstSelfPane" style="display:${curMode === "self" ? "grid" : "none"};gap:8px;">
-            <label class="field-lbl">Live Location Link</label>
-            <input id="rstSelfLink" type="url" value="${curMode === "self" ? (ord.liveLocationLink || ord.trackingLink || "") : ""}" placeholder="https://maps.google.com/..." />
-            <label class="field-lbl">Delivery Person Contact Number</label>
-            <input id="rstSelfPhone" type="tel" value="${ord.deliveryPersonPhone || ""}" placeholder="e.g. 9876543210" />
-          </div>
-          <input type="hidden" id="rstModeVal" value="${curMode}" />
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="confirmResetDeliveryMode('${ord.id}')">Reset &amp; Apply</button>
-            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-      };
-
-      window.switchResetOfdMode = function(mode) {
-        const mEl = document.getElementById("rstModeVal");
-        if (mEl) mEl.value = mode;
-        const tC = document.getElementById("rstTabCompany");
-        const tS = document.getElementById("rstTabSelf");
-        const pC = document.getElementById("rstCompanyPane");
-        const pS = document.getElementById("rstSelfPane");
-        if (tC) tC.classList.toggle("active", mode === "company");
-        if (tS) tS.classList.toggle("active", mode === "self");
-        if (pC) pC.style.display = mode === "company" ? "grid" : "none";
-        if (pS) pS.style.display = mode === "self" ? "grid" : "none";
-      };
-
-      window.confirmResetDeliveryMode = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const mode = document.getElementById("rstModeVal")?.value || "company";
-        ord.deliveryMode = mode;
-        ord.stepIndex = 3;
-        ord.status = "Active";
-
-        if (mode === "company") {
-          const company = (document.getElementById("rstCompanyName")?.value || "").trim() || "Shadowfax";
-          const link = (document.getElementById("rstCompanyLink")?.value || "").trim();
-          if (!link) return alert("Please enter the courier tracking link.");
-          ord.deliveryPartner = company;
-          ord.trackingLink = link;
-          ord.liveLocationLink = "";
-          ord.deliveryPersonPhone = "";
-          ord.deliveryOtp = "";
-        } else {
-          const loc = (document.getElementById("rstSelfLink")?.value || "").trim();
-          const ph = (document.getElementById("rstSelfPhone")?.value || "").trim();
-          if (!loc || !ph) return alert("Please enter both Live Location Link and Delivery Person Contact Number.");
-          ord.deliveryPartner = "Self Delivery";
-          ord.liveLocationLink = loc;
-          ord.trackingLink = loc;
-          ord.deliveryPersonPhone = ph;
-          ord.deliveryOtp = ord.deliveryOtp || generateSixDigitOtp();
-        }
-        await persistState();
-        closeModal();
-        renderOrders();
-        showToast("Delivery mode & link reset!");
-      };
-
-      window.openOtherPlatformModal = function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const link = ord.trackingLink || "";
-        const partner = ord.deliveryPartner || "Courier";
-        openModal(`
-          <div class="title-text">Continue Process in Other Platform</div>
-          <p class="meta-line">Order <strong>${ord.id}</strong> is being handled by <strong>${partner}</strong>. Delivered option is removed inside VastraHub; track the live shipment on their platform.</p>
-          ${link
-            ? `<a class="btn btn-primary" href="${link}" target="_blank" rel="noopener noreferrer">Track Location on ${partner}</a>`
-            : `<div class="banner-warn banner-box">Tracking link not set yet. Tap Reset Link to add ${partner} link.</div>`
-          }
-          <button type="button" class="btn" onclick="closeModal()">Close</button>
-        `);
-      };
-
-      const origRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof origRender === "function") origRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const txt = card.textContent || "";
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(txt);
-          const ord = m ? (appState.orders || []).find((x) => x.id === m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOutForDelivery = !isDelivered && step === 3;
-
-          // Relabel Update / Reset Link button clearly as Reset Link
-          card.querySelectorAll(".vh-v11-upd-link-btn").forEach((b) => {
-            b.textContent = "Reset Link";
-            b.onclick = () => openUpdateDeliveryLinkModal(ord.id);
-          });
-
-          // Online Delivery during Out for Delivery: remove Delivered button/tag, show "Continue process in other platform"
-          if (isOutForDelivery && ord.deliveryMode === "company") {
-            card.querySelectorAll("button").forEach((b) => {
-              const t = (b.textContent || "").toLowerCase();
-              if (t.includes("mark delivered") || t.includes("deliver")) {
-                b.style.display = "none";
-                b.disabled = true;
-              }
-            });
-            card.querySelectorAll(".vh-v2-track-box").forEach((el) => el.remove());
-            if (!card.querySelector(".vh-v12-online-box")) {
-              const box = document.createElement("div");
-              box.className = "banner-info banner-box vh-v12-online-box";
-              box.innerHTML = `
-                <div><strong>Online Delivery:</strong> ${ord.deliveryPartner || "Courier"}</div>
-                <div class="btn-row" style="margin-top:6px;">
-                  <button type="button" class="btn btn-primary" onclick="openOtherPlatformModal('${ord.id}')">Continue process in other platform</button>
-                  ${ord.trackingLink ? `<a class="btn" href="${ord.trackingLink}" target="_blank" rel="noopener noreferrer">Track Location</a>` : ""}
-                </div>
-              `;
-              card.appendChild(box);
-            }
-          }
-
-          // Self Delivery during Out for Delivery: keep OTP + Live Location + Rider phone + Mark Delivered visible
-          if (isOutForDelivery && ord.deliveryMode === "self") {
-            card.querySelectorAll("button").forEach((b) => {
-              if ((b.textContent || "").toLowerCase().includes("mark delivered")) {
-                b.style.display = "";
-                b.disabled = false;
-              }
-            });
-          }
-
-          if (isDelivered) {
-            card.querySelectorAll(".vh-v12-online-box").forEach((el) => el.remove());
-          }
-        });
-      };
-    })();
-
-
-    // --- v1.3 Patch: Strict 2-option Out for Delivery + Online (hide Delivered, show Continue Tracking) vs Self (keep Delivered + OTP) ---
-    (function applyVastraHubV13Patch() {
-      function generateSixDigitOtp() {
-        return String(Math.floor(100000 + Math.random() * 900000));
-      }
-
-      // Clicking "Mark Out for Delivery" always shows 2 clean options first
-      window.openOutForDeliveryModal = function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const curMode = ord.deliveryMode || "";
-        openModal(`
-          <div class="title-text">Out for Delivery — ${ord.id}</div>
-          <p class="meta-line">Select delivery option to continue:</p>
-          <div class="role-pick-grid" style="margin:6px 0;">
-            <div class="role-pick-card ${curMode === "company" ? "selected" : ""}" id="ofdPickCompany" onclick="pickOfdChoiceV13('company')">
-              <strong style="font-size:0.9rem;">Online Courier</strong>
-              <span class="meta-line">Company tracking link only</span>
-            </div>
-            <div class="role-pick-card ${curMode === "self" ? "selected" : ""}" id="ofdPickSelf" onclick="pickOfdChoiceV13('self')">
-              <strong style="font-size:0.9rem;">Self Delivery</strong>
-              <span class="meta-line">Live location + rider contact</span>
-            </div>
-          </div>
-
-          <div id="ofdV13CompanyBox" style="display:${curMode === "company" ? "grid" : "none"};gap:8px;margin-top:4px;">
-            <label class="field-lbl">Courier Platform / Company Tracking Link</label>
-            <input id="ofdV13CompanyLink" type="url" value="${curMode === "company" ? (ord.trackingLink || "") : ""}" placeholder="https://... (paste tracking link)" />
-            <input id="ofdV13CompanyName" value="${ord.deliveryPartner && ord.deliveryPartner !== "Self Delivery" ? ord.deliveryPartner : ""}" placeholder="Company name (optional, e.g. Shadowfax)" />
-            <div class="meta-line">For Online Courier, <strong>Delivered</strong> is hidden and only <strong>Tap to Track / Continue Tracking</strong> is shown.</div>
-          </div>
-
-          <div id="ofdV13SelfBox" style="display:${curMode === "self" ? "grid" : "none"};gap:8px;margin-top:4px;">
-            <label class="field-lbl">Delivery Partner Live Location Link</label>
-            <input id="ofdV13SelfLink" type="url" value="${curMode === "self" ? (ord.liveLocationLink || ord.trackingLink || "") : ""}" placeholder="https://maps.google.com/..." />
-            <label class="field-lbl">Delivery Partner Contact Number</label>
-            <input id="ofdV13SelfPhone" type="tel" value="${ord.deliveryPersonPhone || ""}" placeholder="e.g. 9876543210" />
-            <div class="meta-line">For Self Delivery, OTP, WhatsApp actions, and <strong>Mark Delivered</strong> remain active.</div>
-          </div>
-
-          <input type="hidden" id="ofdV13ModeVal" value="${curMode}" />
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="confirmOfdV13('${ord.id}')">Save &amp; Mark Out for Delivery</button>
-            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-      };
-
-      window.pickOfdChoiceV13 = function(mode) {
-        const mEl = document.getElementById("ofdV13ModeVal");
-        if (mEl) mEl.value = mode;
-        const cCard = document.getElementById("ofdPickCompany");
-        const sCard = document.getElementById("ofdPickSelf");
-        const cBox = document.getElementById("ofdV13CompanyBox");
-        const sBox = document.getElementById("ofdV13SelfBox");
-        if (cCard) cCard.classList.toggle("selected", mode === "company");
-        if (sCard) sCard.classList.toggle("selected", mode === "self");
-        if (cBox) cBox.style.display = mode === "company" ? "grid" : "none";
-        if (sBox) sBox.style.display = mode === "self" ? "grid" : "none";
-      };
-
-      window.confirmOfdV13 = async function(orderId) {
-        const ord = (appState.orders || []).find((x) => x.id === orderId);
-        if (!ord) return;
-        const mode = document.getElementById("ofdV13ModeVal")?.value || "";
-        if (!mode) return alert("Please select Online Courier or Self Delivery first.");
-
-        const stamp = typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString();
-        ord.deliveryMode = mode;
-        ord.stepIndex = 3;
-        ord.status = "Active";
-        ord.stepTimestamps = ord.stepTimestamps || {};
-        ord.stepTimestamps["Out for Delivery"] = stamp;
-
-        if (mode === "company") {
-          const link = (document.getElementById("ofdV13CompanyLink")?.value || "").trim();
-          const name = (document.getElementById("ofdV13CompanyName")?.value || "").trim() || "Online Courier";
-          if (!link) return alert("Please paste the courier tracking link.");
-          ord.deliveryPartner = name;
-          ord.trackingLink = link;
-          ord.liveLocationLink = "";
-          ord.deliveryPersonPhone = "";
-          ord.deliveryOtp = "";
-          const targetKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-          pushNotification(targetKey, `Order ${ord.id} is Out for Delivery via ${name}. Track: ${link}`);
-          await persistState();
-          closeModal();
-          renderOrders();
-          showToast(`Online Courier saved! Tracking link active.`);
-        } else {
-          const loc = (document.getElementById("ofdV13SelfLink")?.value || "").trim();
-          const ph = (document.getElementById("ofdV13SelfPhone")?.value || "").trim();
-          if (!loc || !ph) return alert("Please enter both Live Location Link and Contact Number.");
-          const otp = ord.deliveryOtp || generateSixDigitOtp();
-          ord.deliveryPartner = "Self Delivery";
-          ord.liveLocationLink = loc;
-          ord.trackingLink = loc;
-          ord.deliveryPersonPhone = ph;
-          ord.deliveryOtp = otp;
-          const targetKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-          pushNotification(targetKey, `Order ${ord.id} is Out for Delivery (Self Delivery). Rider: ${ph}. OTP: ${otp}`);
-          await persistState();
-          closeModal();
-          renderOrders();
-          showToast(`Self Delivery saved! Shared OTP: ${otp}`);
-        }
-      };
-
-      // Reset Link opens the same 2-option modal
-      window.openUpdateDeliveryLinkModal = window.openOutForDeliveryModal;
-
-      const origRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof origRender === "function") origRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const txt = card.textContent || "";
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(txt);
-          const ord = m ? (appState.orders || []).find((x) => x.id === m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOutForDelivery = !isDelivered && step === 3;
-
-          if (isOutForDelivery && ord.deliveryMode === "company") {
-            // Hide Mark Delivered strictly for Online Courier
-            card.querySelectorAll("button").forEach((b) => {
-              const t = (b.textContent || "").toLowerCase();
-              if (t.includes("mark delivered") || t.includes("delivered")) {
-                b.style.display = "none";
-                b.disabled = true;
-              }
-            });
-            // Replace online tracking box label with "Tap to Track — Continue Tracking"
-            card.querySelectorAll(".vh-v12-online-box, .vh-v2-track-box").forEach((el) => el.remove());
-            if (!card.querySelector(".vh-v13-track-box")) {
-              const box = document.createElement("div");
-              box.className = "banner-info banner-box vh-v13-track-box";
-              box.innerHTML = `
-                <div><strong>Online Courier:</strong> ${ord.deliveryPartner || "Online Courier"}</div>
-                <div class="btn-row" style="margin-top:6px;">
-                  ${ord.trackingLink
-                    ? `<a class="btn btn-primary" href="${ord.trackingLink}" target="_blank" rel="noopener noreferrer">Tap to Track — Continue Tracking</a>`
-                    : `<button type="button" class="btn btn-primary" onclick="openOutForDeliveryModal('${ord.id}')">Add Tracking Link</button>`
-                  }
-                </div>
-              `;
-              card.appendChild(box);
-            }
-          }
-
-          if (isOutForDelivery && ord.deliveryMode === "self") {
-            // Keep Mark Delivered visible & enabled for Self Delivery
-            card.querySelectorAll("button").forEach((b) => {
-              if ((b.textContent || "").toLowerCase().includes("mark delivered")) {
-                b.style.display = "";
-                b.disabled = false;
-              }
-            });
-          }
-
-          if (isDelivered) {
-            card.querySelectorAll(".vh-v13-track-box").forEach((el) => el.remove());
-          }
-        });
-      };
-    })();
-
-
-    // --- v1.4 Clean Override: Out for Delivery 2-Step Picker (Self vs Online) ---
-    (function applyVastraHubV14CleanOfd() {
-      const THANK_YOU_WA_MSG = "Thank you for purchasing goods from our store. Please buy again next time.";
-      const COMPLETED_LOC_MSG = "Order completed. We cannot show the location. Shop more items from our store. THANK YOU ❤️";
-
-      function getOrderById(id) {
-        return (appState.orders || []).find((x) => x.id === id) || null;
-      }
-
-      // Step 1: 2 big buttons ONLY -> Self Delivery or Online Courier
-      window.openOutForDeliveryModal = function(orderId) {
-        const ord = getOrderById(orderId);
-        if (!ord) return;
-        openModal(`
-          <div class="title-text">Out for Delivery — ${ord.id}</div>
-          <p class="meta-line">Choose how this order is going:</p>
-          <div class="role-pick-grid" style="margin:8px 0;">
-            <button type="button" class="role-pick-card" onclick="openOfdStepSelf('${ord.id}')">
-              <strong style="font-size:0.95rem;">Self Delivery</strong>
-              <span class="meta-line">Live location + contact no</span>
-            </button>
-            <button type="button" class="role-pick-card" onclick="openOfdStepOnline('${ord.id}')">
-              <strong style="font-size:0.95rem;">Online Courier</strong>
-              <span class="meta-line">Company tracking link only</span>
-            </button>
-          </div>
-          <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-        `);
-      };
-
-      // Step 2A: Self Delivery -> Live Location Link + Rider Contact No ONLY
-      window.openOfdStepSelf = function(orderId) {
-        const ord = getOrderById(orderId);
-        if (!ord) return;
-        openModal(`
-          <div class="title-text">Self Delivery — ${ord.id}</div>
-          <label class="field-lbl">Live Location Link</label>
-          <input id="v14SelfLoc" type="url" value="${ord.liveLocationLink || ""}" placeholder="https://maps.google.com/..." required />
-          <label class="field-lbl">Delivery Person Contact Number</label>
-          <input id="v14SelfPhone" type="tel" value="${ord.deliveryPersonPhone || ""}" placeholder="e.g. 9876543210" required />
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="saveOfdV14('${ord.id}', 'self')">Save Out for Delivery</button>
-            <button type="button" class="btn" onclick="openOutForDeliveryModal('${ord.id}')">← Back</button>
-          </div>
-        `);
-      };
-
-      // Step 2B: Online Courier -> Company Tracking Link ONLY
-      window.openOfdStepOnline = function(orderId) {
-        const ord = getOrderById(orderId);
-        if (!ord) return;
-        openModal(`
-          <div class="title-text">Online Courier — ${ord.id}</div>
-          <label class="field-lbl">Company Tracking Link</label>
-          <input id="v14OnlineLink" type="url" value="${ord.trackingLink || ""}" placeholder="https://..." required />
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="saveOfdV14('${ord.id}', 'company')">Save Out for Delivery</button>
-            <button type="button" class="btn" onclick="openOutForDeliveryModal('${ord.id}')">← Back</button>
-          </div>
-        `);
-      };
-
-      window.saveOfdV14 = async function(orderId, mode) {
-        const ord = getOrderById(orderId);
-        if (!ord) return;
-        const stamp = new Date().toLocaleString();
-        ord.deliveryMode = mode;
-        ord.stepIndex = 3;
-        ord.status = "Active";
-        ord.stepTimestamps = ord.stepTimestamps || {};
-        ord.stepTimestamps["Out for Delivery"] = stamp;
-
-        if (mode === "self") {
-          const loc = (document.getElementById("v14SelfLoc")?.value || "").trim();
-          const ph = (document.getElementById("v14SelfPhone")?.value || "").trim();
-          if (!loc || !ph) return alert("Enter Live Location Link and Contact Number.");
-          ord.deliveryPartner = "Self Delivery";
-          ord.liveLocationLink = loc;
-          ord.trackingLink = loc;
-          ord.deliveryPersonPhone = ph;
-        } else {
-          const link = (document.getElementById("v14OnlineLink")?.value || "").trim();
-          if (!link) return alert("Enter Company Tracking Link.");
-          ord.deliveryPartner = "Online Courier";
-          ord.trackingLink = link;
-          ord.liveLocationLink = "";
-          ord.deliveryPersonPhone = "";
-        }
-
-        const targetKey = ord.customerDocKey || (typeof makeAccountKey === "function" ? makeAccountKey("customer", ord.customerId) : "");
-        if (targetKey && typeof pushNotification === "function") {
-          pushNotification(targetKey, `Order ${ord.id} is Out for Delivery (${mode === "self" ? "Self Delivery" : "Online Courier"}).`);
-        }
-        await persistState();
-        closeModal();
-        renderOrders();
-        showToast("Out for Delivery saved!");
-      };
-
-      window.openUpdateDeliveryLinkModal = window.openOutForDeliveryModal;
-
-      // Intercept any button/checkbox/handler that tries to mark Out for Delivery directly without the 2-option modal
-      document.addEventListener("click", function(e) {
-        const target = e.target.closest("button, [data-action], [onclick]");
-        if (!target) return;
-        const label = (target.textContent || "").toLowerCase();
-        const onclickAttr = (target.getAttribute("onclick") || "").toLowerCase();
-        if (label.includes("out for delivery") || onclickAttr.includes("outfordelivery")) {
-          const card = target.closest(".order-card");
-          const m = card ? /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "") : null;
-          if (m && !onclickAttr.includes("openoutfordeliverymodal")) {
-            e.preventDefault();
-            e.stopPropagation();
-            window.openOutForDeliveryModal(m[1]);
-          }
-        }
-      }, true);
-
-      // Clean card rendering for v1.4
-      const prevRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof prevRender === "function") prevRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
-          const ord = m ? getOrderById(m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOfd = !isDelivered && step === 3;
-
-          // Remove earlier duplicate boxes
-          card.querySelectorAll(".vh-v12-online-box, .vh-v13-track-box, .vh-v2-track-box, .vh-v2-self-box, .vh-otp-badge").forEach((el) => el.remove());
-
-          if (isOfd) {
-            // Hide Cancel on Out for Delivery
-            card.querySelectorAll("button, a").forEach((el) => {
-              if ((el.textContent || "").toLowerCase().includes("cancel")) {
-                el.style.display = "none";
-              }
-            });
-
-            if (ord.deliveryMode === "company") {
-              // Online Courier: hide Delivered button, show Track link + Reset Option
-              card.querySelectorAll("button").forEach((b) => {
-                if ((b.textContent || "").toLowerCase().includes("deliver")) b.style.display = "none";
-              });
-              const box = document.createElement("div");
-              box.className = "banner-info banner-box vh-v13-track-box";
-              box.innerHTML = `
-                <div><strong>Online Courier</strong></div>
-                <div class="btn-row" style="margin-top:6px;">
-                  ${ord.trackingLink ? `<a class="btn btn-primary" href="${ord.trackingLink}" target="_blank" rel="noopener noreferrer">Track Order</a>` : ""}
-                  <button type="button" class="btn" onclick="openOutForDeliveryModal('${ord.id}')">Change Option</button>
-                </div>
-              `;
-              card.appendChild(box);
-            } else if (ord.deliveryMode === "self") {
-              // Self Delivery: show Live Location + Contact + Change Option, keep Delivered button
-              const box = document.createElement("div");
-              box.className = "banner-info banner-box vh-v2-self-box";
-              box.innerHTML = `
-                <div><strong>Self Delivery</strong> · Contact: ${ord.deliveryPersonPhone || "N/A"}</div>
-                <div class="btn-row" style="margin-top:6px;">
-                  ${ord.liveLocationLink ? `<a class="btn btn-primary" href="${ord.liveLocationLink}" target="_blank" rel="noopener noreferrer">Live Location</a>` : ""}
-                  ${ord.deliveryPersonPhone ? `<a class="btn" href="tel:${ord.deliveryPersonPhone}">Call</a>` : ""}
-                  <button type="button" class="btn" onclick="openOutForDeliveryModal('${ord.id}')">Change Option</button>
-                </div>
-              `;
-              card.appendChild(box);
-            }
-          } else if (isDelivered) {
-            card.querySelectorAll("button, a").forEach((el) => {
-              const t = (el.textContent || "").toLowerCase();
-              if (t.includes("cancel") || t.includes("location") || t.includes("track")) {
-                if (el.tagName === "A") { el.removeAttribute("href"); el.style.pointerEvents = "none"; el.style.opacity = "0.45"; }
-                else el.style.display = "none";
-              }
-            });
-            if (!card.querySelector(".vh-v11-completed-note")) {
-              const note = document.createElement("div");
-              note.className = "banner-ok banner-box vh-v11-completed-note";
-              note.textContent = COMPLETED_LOC_MSG;
-              card.appendChild(note);
-            }
-          }
-        });
-      };
-    })();
-
-
-    // --- v1.5 Patch: English-only copy, Online Courier last-step indicator, Owner View Payment screenshot button ---
-    (function applyVastraHubV15Patch() {
-      function getOrderById(id) {
-        return (appState.orders || []).find((x) => x.id === id) || null;
-      }
-
-      function getPaymentProofUrl(ord) {
-        if (!ord) return "";
-        return (
-          ord.paymentProof ||
-          ord.paymentImage ||
-          ord.paymentScreenshot ||
-          ord.proofImage ||
-          (ord.payment && (ord.payment.image || ord.payment.proof || ord.payment.screenshot)) ||
-          ""
-        );
-      }
-
-      window.openViewPaymentModal = function(orderId) {
-        const ord = getOrderById(orderId);
-        if (!ord) return;
-        const proof = getPaymentProofUrl(ord);
-        const ref = ord.paymentRef || ord.utr || ord.txnId || (ord.payment && ord.payment.ref) || "Not provided";
-        openModal(`
-          <div class="title-text">View Payment — ${ord.id}</div>
-          <div class="meta-line">Customer: <strong>${(ord.customer && ord.customer.name) || ord.customerId || "Customer"}</strong> · Amount: <strong>₹${ord.price || 0}</strong></div>
-          <div class="meta-line">Reference / UTR: <strong>${ref}</strong></div>
-          ${proof
-            ? `<img src="${proof}" alt="Payment Proof" class="vh-detail-hero" onclick="openVhLightbox([this.src], 0, 'Payment Proof — ${ord.id}')" />`
-            : `<div class="banner-warn banner-box">No payment screenshot attached yet.</div>`
-          }
-          <div class="btn-row">
-            ${proof ? `<button type="button" class="btn" onclick="openVhLightbox(['${proof.replace(/'/g, "\'")}'], 0, 'Payment Proof — ${ord.id}')">Full Screen</button>` : ""}
-            <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
-          </div>
-        `);
-      };
-
-      const prevRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof prevRender === "function") prevRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
-          const ord = m ? getOrderById(m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOfd = !isDelivered && step === 3;
-
-          // Replace any Hinglish note inside card banners
-          card.querySelectorAll(".banner-box, .meta-line").forEach((el) => {
-            if (el.textContent && /dekhein|dabate|galti|pad gaya/i.test(el.textContent)) {
-              el.textContent = "Track via courier link. Once delivered, the owner marks it delivered.";
-            }
-          });
-
-          // Last step label for Online Courier
-          if (isOfd && ord.deliveryMode === "company") {
-            const steps = card.querySelectorAll(".steps .step");
-            if (steps && steps.length >= 5) {
-              const lastStep = steps[steps.length - 1];
-              lastStep.textContent = "Track on Courier";
-              lastStep.classList.add("done");
-            }
-          }
-
-          // Owner-facing View Payment button when customer sent a payment image/proof
-          const isOwnerView = sessionUser && sessionUser.role === "owner";
-          const proof = getPaymentProofUrl(ord);
-          if (isOwnerView && proof && !card.querySelector(".vh-v15-view-pay-btn")) {
-            const btnRow = card.querySelector(".btn-row") || card;
-            const payBtn = document.createElement("button");
-            payBtn.type = "button";
-            payBtn.className = "btn btn-primary vh-v15-view-pay-btn";
-            payBtn.textContent = "View Payment";
-            payBtn.onclick = () => openViewPaymentModal(ord.id);
-            if (btnRow.firstChild) {
-              btnRow.insertBefore(payBtn, btnRow.firstChild);
-            } else {
-              btnRow.appendChild(payBtn);
-            }
-          }
-        });
-      };
-    })();
-
-
-    // --- v1.6 Patch: Restore 6-digit OTP on Self Delivery + Copy/Share + Keep Online Courier & View Payment ---
-    (function applyVastraHubV16SelfOtpFix() {
-      function generateSixDigitOtp() {
-        return String(Math.floor(100000 + Math.random() * 900000));
-      }
-
-      function getOrderById(id) {
-        return (appState.orders || []).find((x) => x.id === id) || null;
-      }
-
-      // Ensure Self Delivery always has a 6-digit OTP when saving Out for Delivery
-      const origSaveOfd = window.saveOfdV14;
-      window.saveOfdV14 = async function(orderId, mode) {
-        const ord = getOrderById(orderId);
-        if (ord && mode === "self") {
-          ord.deliveryOtp = ord.deliveryOtp || generateSixDigitOtp();
-        }
-        if (typeof origSaveOfd === "function") {
-          await origSaveOfd.apply(this, arguments);
-        }
-        const updated = getOrderById(orderId);
-        if (updated && mode === "self") {
-          updated.deliveryOtp = updated.deliveryOtp || generateSixDigitOtp();
-          const targetKey = updated.customerDocKey || (typeof makeAccountKey === "function" ? makeAccountKey("customer", updated.customerId) : "");
-          if (targetKey && typeof pushNotification === "function") {
-            pushNotification(targetKey, `Order ${updated.id} Self Delivery OTP: ${updated.deliveryOtp}`);
-          }
-          await persistState();
-          renderOrders();
-        }
-      };
-
-      const prevRender = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof prevRender === "function") prevRender.apply(this, arguments);
-        document.querySelectorAll(".order-card").forEach((card) => {
-          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
-          const ord = m ? getOrderById(m[1]) : null;
-          if (!ord) return;
-
-          const step = Number(ord.stepIndex || 0);
-          const isDelivered = ord.status === "Delivered" || step >= 4;
-          const isOfd = !isDelivered && step === 3;
-
-          if (isOfd && ord.deliveryMode === "self") {
-            if (!ord.deliveryOtp) {
-              ord.deliveryOtp = generateSixDigitOtp();
-            }
-            let box = card.querySelector(".vh-v2-self-box");
-            if (!box) {
-              box = document.createElement("div");
-              box.className = "banner-info banner-box vh-v2-self-box";
-              card.appendChild(box);
-            }
-            if (!box.querySelector(".vh-otp-badge")) {
-              const otpRow = document.createElement("div");
-              otpRow.className = "vh-otp-badge";
-              otpRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:800;";
-              otpRow.innerHTML = `
-                <span>Delivery OTP: <strong>${ord.deliveryOtp}</strong></span>
-                <button type="button" class="btn" style="flex:none;padding:4px 9px;font-size:0.74rem;" onclick="copyTextToClipboard('${ord.deliveryOtp}')">Copy OTP</button>
-              `;
-              box.appendChild(otpRow);
-            }
-            // Keep Mark Delivered visible & enabled for Self Delivery
-            card.querySelectorAll("button").forEach((b) => {
-              if ((b.textContent || "").toLowerCase().includes("mark delivered")) {
-                b.style.display = "";
-                b.disabled = false;
-              }
-            });
-          } else {
-            card.querySelectorAll(".vh-otp-badge").forEach((el) => el.remove());
-          }
-        });
-      };
-    })();
-
-
-    // --- Order Routing & Sync Fix (v1.1.1) ---
-    (function applyOrderRoutingFix() {
-      function normHandle(val) {
-        if (!val) return "";
-        return String(val).trim().replace(/^owner_/, "").replace(/^@+/, "").toLowerCase();
-      }
-
-      function resolveOwnerForOrder(ord, outfit) {
-        const rawOwner =
-          (ord && (ord.ownerId || ord.shopId || ord.sellerId || ord.ownerHandle)) ||
-          (outfit && (outfit.ownerId || outfit.shopId || outfit.sellerId || outfit.ownerHandle)) ||
-          "";
-        const clean = normHandle(rawOwner);
-        let docKey = (ord && ord.ownerDocKey) || (outfit && outfit.ownerDocKey) || "";
-
-        if (!docKey && typeof accountsMap === "object" && accountsMap) {
-          for (const [k, acc] of Object.entries(accountsMap)) {
-            if (!acc || acc.role !== "owner") continue;
-            const accHandle = normHandle(acc.handle || acc.id || k);
-            if (clean && accHandle === clean) {
-              docKey = k;
-              break;
-            }
-          }
-        }
-        if (!docKey && clean && typeof makeAccountKey === "function") {
-          docKey = makeAccountKey("owner", clean);
-        }
-        return {
-          ownerId: rawOwner ? (String(rawOwner).startsWith("@") ? String(rawOwner).trim() : "@" + clean) : (clean ? "@" + clean : ""),
-          ownerDocKey: docKey
-        };
-      }
-
-      function normalizeOrdersCollection() {
-        if (!Array.isArray(appState.orders)) appState.orders = [];
-        const outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
-        for (const ord of appState.orders) {
-          if (!ord) continue;
-          const outfit = outfits.find((o) => o && (o.id === ord.outfitId || (ord.outfitTitle && o.title === ord.outfitTitle)));
-          const resolved = resolveOwnerForOrder(ord, outfit);
-          if (resolved.ownerId && !ord.ownerId) ord.ownerId = resolved.ownerId;
-          if (resolved.ownerDocKey && !ord.ownerDocKey) ord.ownerDocKey = resolved.ownerDocKey;
-          if (!ord.status) ord.status = "Pending";
-        }
-      }
-
-      function orderMatchesCurrentOwner(ord) {
-        if (!sessionUser || sessionUser.role !== "owner" || !ord) return false;
-        const myKey = typeof makeAccountKey === "function" ? makeAccountKey("owner", sessionUser.handle) : "";
-        const myHandle = normHandle(sessionUser.handle);
-        const ordKey = String(ord.ownerDocKey || "").toLowerCase();
-        const ordHandle = normHandle(ord.ownerId || ord.shopId || ord.sellerId);
-        if (myKey && ordKey && ordKey === myKey.toLowerCase()) return true;
-        if (myHandle && ordHandle && ordHandle === myHandle) return true;
-        if (myHandle && ordKey.endsWith("_" + myHandle)) return true;
-        return false;
-      }
-
-      // 1. Intercept order creation / persistence so every order has ownerId + ownerDocKey & syncs to Firestore
-      const origPersist = window.persistState;
-      window.persistState = async function() {
-        normalizeOrdersCollection();
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
-        if (typeof origPersist === "function") {
-          try {
-            return await origPersist.apply(this, arguments);
-          } catch (e) {
-            console.warn("persistState fallback:", e);
-          }
-        }
-        if (typeof db !== "undefined" && db) {
-          try {
-            const safeOrders = (appState.orders || []).map((o) => {
-              const copy = Object.assign({}, o);
-              if (typeof copy.paymentProof === "string" && copy.paymentProof.length > 650000) {
-                copy.paymentProofNote = "Large screenshot kept locally";
-              }
-              return copy;
-            });
-            await db.collection("vastrahub_state").doc("main").set({
-              outfits: appState.outfits || [],
-              orders: safeOrders,
-              reviews: appState.reviews || [],
-              notifications: appState.notifications || [],
-              updatedAt: Date.now()
-            }, { merge: true });
-          } catch (err) {
-            console.error("Firestore order sync error:", err);
-          }
-        }
-      };
-
-      // 2. Patch renderOrders so Owner ALWAYS sees matching incoming orders + history even if ownerDocKey format differs
-      const origRenderOrders = window.renderOrders;
-      window.renderOrders = function() {
-        normalizeOrdersCollection();
-        if (typeof origRenderOrders === "function") {
-          origRenderOrders.apply(this, arguments);
-        }
-        if (!sessionUser || sessionUser.role !== "owner") return;
-
-        const listEl = document.getElementById("shopOrdersList");
-        const histEl = document.getElementById("ownerHistoryList");
-        const myOrders = (appState.orders || []).filter(orderMatchesCurrentOwner);
-
-        if (listEl && (!listEl.children.length || listEl.textContent.trim().toLowerCase().includes("no orders"))) {
-          const activeOrPending = myOrders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled" && o.status !== "Rejected");
-          if (activeOrPending.length) {
-            listEl.innerHTML = activeOrPending.map((ord) => `
-              <div class="order-card urgent-border">
-                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                  <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
-                  <span class="role-pill">${ord.status || "Pending"}</span>
-                </div>
-                <div class="meta-line">Customer: <strong>${(ord.customer && ord.customer.name) || ord.customerId || "Customer"}</strong> · Size: <strong>${ord.size || "Free"}</strong> · ₹${ord.price || 0}</div>
-                <div class="meta-line">Owner: ${ord.ownerId || ""}</div>
-                <div class="btn-row">
-                  ${(ord.paymentProof || ord.paymentImage || ord.paymentScreenshot)
-                    ? `<button type="button" class="btn btn-primary" onclick="openViewPaymentModal('${ord.id}')">View Payment</button>`
-                    : ""}
-                  <button type="button" class="btn btn-ok" onclick="if(typeof acceptOrder==='function')acceptOrder('${ord.id}');else{const x=(appState.orders||[]).find(i=>i.id==='${ord.id}');if(x){x.status='Active';x.stepIndex=1;persistState().then(()=>renderOrders());}}">Accept</button>
-                </div>
-              </div>
-            `).join("");
-          }
-        }
-
-        if (histEl && (!histEl.children.length || histEl.textContent.trim().toLowerCase().includes("no order history"))) {
-          const q = (document.getElementById("ownerHistorySearch")?.value || "").trim().toLowerCase();
-          const filtered = myOrders.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
-          if (filtered.length) {
-            histEl.innerHTML = filtered.map((ord) => `
-              <div class="order-card">
-                <div style="display:flex;justify-content:space-between;gap:8px;">
-                  <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
-                  <span class="price-pill">₹${ord.price || 0}</span>
-                </div>
-                <div class="meta-line">Customer: ${(ord.customer && ord.customer.name) || ord.customerId || ""} · Status: ${ord.status || "Pending"}</div>
-              </div>
-            `).join("");
-          }
-        }
-
-        const sumEl = document.getElementById("ownerOrdersSummaryText");
-        if (sumEl) {
-          const pend = myOrders.filter((o) => o.status === "Pending").length;
-          const act = myOrders.filter((o) => o.status === "Active").length;
-          sumEl.textContent = `${pend} Pending · ${act} Active · ${myOrders.length} Total`;
-        }
-      };
-
-      // 3. Re-render whenever localStorage state changes in another tab/view or on load
-      window.addEventListener("storage", (e) => {
-        if (e.key === STATE_KEY && e.newValue) {
-          try {
-            appState = JSON.parse(e.newValue);
-            if (typeof renderOrders === "function") renderOrders();
-          } catch {}
-        }
-      });
-    })();
-
-
-    // --- Version 1.3 Patch: Instant Incoming Orders sync (same-tab + cross-tab + Firestore snapshot) ---
-    (function applyVastraHubV13IncomingOrders() {
-      const CHANNEL_NAME = "vh_orders_sync_v13";
+    // --- VastraHub v1.3-v4 Clean Runtime Fix (Catalog Publish + Incoming Orders Live Sync) ---
+    (function vhV13V4RuntimeFix() {
+      const STATE_DOC_REF = () => (typeof db !== "undefined" && db) ? db.collection("vastrahub_state").doc("main") : null;
+      const CHANNEL_NAME = "vh_v13_v4_sync";
       let bc = null;
       try {
         if ("BroadcastChannel" in window) {
           bc = new BroadcastChannel(CHANNEL_NAME);
           bc.onmessage = (ev) => {
-            if (ev && ev.data && Array.isArray(ev.data.orders)) {
-              mergeIncomingOrders(ev.data.orders);
-              refreshIncomingOrderViews();
-            }
+            if (!ev || !ev.data) return;
+            if (Array.isArray(ev.data.outfits)) appState.outfits = ev.data.outfits;
+            if (Array.isArray(ev.data.orders)) appState.orders = ev.data.orders;
+            try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+            safeRefreshAll();
           };
         }
       } catch {}
 
-      function normHandle(val) {
-        if (!val) return "";
-        return String(val).trim().replace(/^owner_/, "").replace(/^@+/, "").toLowerCase();
+      function normHandle(v) {
+        if (!v) return "";
+        return String(v).trim().replace(/^owner_/, "").replace(/^@+/, "").toLowerCase();
       }
 
-      function mergeIncomingOrders(incomingList) {
-        if (!Array.isArray(incomingList) || !incomingList.length) return;
+      function currentOwnerHandle() {
+        if (!sessionUser || sessionUser.role !== "owner") return "";
+        return normHandle(sessionUser.handle || sessionUser.id || sessionUser.email || "");
+      }
+
+      function currentOwnerDocKey() {
+        const h = currentOwnerHandle();
+        if (!h) return "";
+        return typeof makeAccountKey === "function" ? makeAccountKey("owner", h) : ("owner_" + h);
+      }
+
+      function normalizeOutfitsAndOrders() {
+        appState.outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
         appState.orders = Array.isArray(appState.orders) ? appState.orders : [];
-        const byId = new Map();
-        for (const o of appState.orders) {
-          if (o && o.id) byId.set(o.id, o);
-        }
-        for (const inc of incomingList) {
-          if (!inc || !inc.id) continue;
-          const cur = byId.get(inc.id);
-          if (!cur) {
-            appState.orders.unshift(Object.assign({ status: "Pending", stepIndex: 0 }, inc));
-          } else {
-            const curStep = Number(cur.stepIndex || 0);
-            const incStep = Number(inc.stepIndex || 0);
-            if (incStep >= curStep || inc.status === "Cancelled" || inc.status === "Rejected" || inc.status === "Delivered") {
-              Object.assign(cur, inc);
-            } else {
-              if (!cur.paymentProof && (inc.paymentProof || inc.paymentImage || inc.paymentScreenshot)) {
-                cur.paymentProof = inc.paymentProof || inc.paymentImage || inc.paymentScreenshot;
-              }
-            }
+        const myH = currentOwnerHandle();
+        const myKey = currentOwnerDocKey();
+
+        for (const o of appState.outfits) {
+          if (!o) continue;
+          const oh = normHandle(o.ownerId || o.ownerHandle || o.ownerDocKey);
+          if (!o.ownerId && oh) o.ownerId = "@" + oh;
+          if (!o.ownerDocKey && oh && typeof makeAccountKey === "function") o.ownerDocKey = makeAccountKey("owner", oh);
+          if (!o.ownerId && myH) o.ownerId = "@" + myH;
+          if (!o.ownerDocKey && myKey) o.ownerDocKey = myKey;
+          if (o.inStock === undefined) o.inStock = true;
+          if (!Array.isArray(o.photos) || !o.photos.length) {
+            o.photos = o.image ? [o.image] : [];
           }
+          if (!o.image && o.photos.length) o.image = o.photos[0];
         }
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+
+        const outfitMap = new Map();
+        for (const o of appState.outfits) {
+          if (o && o.id) outfitMap.set(o.id, o);
+        }
+
+        for (const ord of appState.orders) {
+          if (!ord) continue;
+          const refOutfit = ord.outfitId ? outfitMap.get(ord.outfitId) : null;
+          const oh = normHandle(ord.ownerId || ord.shopId || ord.sellerId || (refOutfit && refOutfit.ownerId));
+          if (!ord.ownerId && oh) ord.ownerId = "@" + oh;
+          if (!ord.ownerDocKey && oh && typeof makeAccountKey === "function") ord.ownerDocKey = makeAccountKey("owner", oh);
+          if (!ord.status) ord.status = "Pending";
+          if (ord.stepIndex === undefined) ord.stepIndex = 0;
+        }
       }
 
-      function matchesOwner(ord) {
+      function matchesOwnerOrder(ord) {
         if (!sessionUser || sessionUser.role !== "owner" || !ord) return false;
-        const myHandle = normHandle(sessionUser.handle);
-        const myKey = typeof makeAccountKey === "function" ? String(makeAccountKey("owner", sessionUser.handle) || "").toLowerCase() : "";
+        const myH = currentOwnerHandle();
+        const myKey = currentOwnerDocKey().toLowerCase();
         const ordKey = String(ord.ownerDocKey || "").toLowerCase();
-        const ordOwner = normHandle(ord.ownerId || ord.shopId || ord.sellerId);
+        const ordH = normHandle(ord.ownerId || ord.shopId || ord.sellerId);
         if (myKey && ordKey && myKey === ordKey) return true;
-        if (myHandle && ordOwner && myHandle === ordOwner) return true;
-        if (myHandle && ordKey.endsWith("_" + myHandle)) return true;
-        // Fallback: match against owner's published outfits
+        if (myH && ordH && myH === ordH) return true;
+        if (myH && ordKey.endsWith("_" + myH)) return true;
         const myOutfitIds = new Set(
           (appState.outfits || [])
-            .filter((o) => normHandle(o.ownerId) === myHandle)
+            .filter((o) => normHandle(o.ownerId || o.ownerDocKey) === myH)
             .map((o) => o.id)
         );
         if (ord.outfitId && myOutfitIds.has(ord.outfitId)) return true;
         return false;
       }
 
-      function renderOwnerIncomingNow() {
+      function renderOwnerCatalogSafe() {
+        if (!sessionUser || sessionUser.role !== "owner") return;
+        const grid = document.getElementById("ownerCatalogGrid");
+        if (!grid) return;
+        const myH = currentOwnerHandle();
+        const mine = (appState.outfits || []).filter((o) => {
+          const oh = normHandle(o.ownerId || o.ownerDocKey);
+          return !oh || oh === myH;
+        });
+        if (!mine.length) {
+          grid.innerHTML = `<div class="panel"><div class="meta-line">No outfits published yet. Use "Add Outfit" tab to publish.</div></div>`;
+          return;
+        }
+        grid.innerHTML = mine.map((o) => {
+          const img = (Array.isArray(o.photos) && o.photos[0]) || o.image || "";
+          const price = o.onlinePrice || o.price || 0;
+          return `
+            <div class="card">
+              <div class="card-img-wrap">
+                ${img ? `<img src="${img}" alt="${o.title || "Outfit"}" onclick="openVhLightbox(['${String(img).replace(/'/g, "")}'], 0, '${String(o.title || "Outfit").replace(/'/g, "")}')" />` : ""}
+                <span class="status-tag ${o.inStock === false ? "status-closed" : "status-open"}">${o.inStock === false ? "Out of Stock" : "In Stock"}</span>
+              </div>
+              <div class="card-body">
+                <div class="card-title-clamp">${o.title || "Outfit"}</div>
+                <div class="meta-line">${o.category || "All"} · Sizes: ${(o.sizes || ["Free"]).join(", ")}</div>
+                <div class="price-pair">
+                  <span class="price-main">₹${price}</span>
+                  ${o.storePrice ? `<span class="price-sub">Store ₹${o.storePrice}</span>` : ""}
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-danger" onclick="vhDeleteOutfitV4('${o.id}')">Delete</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      window.vhDeleteOutfitV4 = async function(outfitId) {
+        appState.outfits = (appState.outfits || []).filter((o) => o.id !== outfitId);
+        await window.persistStateV4();
+        safeRefreshAll();
+        if (typeof showToast === "function") showToast("Outfit deleted.");
+      };
+
+      function renderOwnerIncomingSafe() {
         if (!sessionUser || sessionUser.role !== "owner") return;
         const listEl = document.getElementById("shopOrdersList");
         const bannerEl = document.getElementById("ownerPendingAlertBanner");
         const sumEl = document.getElementById("ownerOrdersSummaryText");
         if (!listEl) return;
 
-        const myOrders = (appState.orders || []).filter(matchesOwner);
+        const myOrders = (appState.orders || []).filter(matchesOwnerOrder);
         const incoming = myOrders.filter((o) => {
           const st = String(o.status || "Pending");
-          return st === "Pending" || st === "Active" || (!o.status && Number(o.stepIndex || 0) < 4);
+          return st === "Pending" || st === "Active";
         });
-
         const pendingCount = incoming.filter((o) => (o.status || "Pending") === "Pending").length;
         const activeCount = incoming.filter((o) => o.status === "Active").length;
 
-        if (sumEl) {
-          sumEl.textContent = `${pendingCount} Pending · ${activeCount} Active · ${myOrders.length} Total`;
-        }
+        if (sumEl) sumEl.textContent = `${pendingCount} Pending · ${activeCount} Active · ${myOrders.length} Total`;
         if (bannerEl) {
-          if (pendingCount > 0) {
-            bannerEl.style.display = "block";
-            bannerEl.textContent = `You have ${pendingCount} new incoming order${pendingCount > 1 ? "s" : ""} waiting for confirmation.`;
-          } else {
-            bannerEl.style.display = "none";
-          }
+          bannerEl.style.display = pendingCount > 0 ? "block" : "none";
+          bannerEl.textContent = `New incoming order${pendingCount > 1 ? "s" : ""}: ${pendingCount} waiting for confirmation.`;
         }
 
         if (!incoming.length) {
@@ -3627,30 +2158,26 @@
 
         listEl.innerHTML = incoming.map((ord) => {
           const step = Math.max(0, Math.min(Number(ord.stepIndex || 0), ORDER_STEPS.length - 1));
-          const proof = ord.paymentProof || ord.paymentImage || ord.paymentScreenshot || (ord.payment && (ord.payment.image || ord.payment.proof || ord.payment.screenshot)) || "";
+          const proof = ord.paymentProof || ord.paymentImage || ord.paymentScreenshot || "";
           const custName = (ord.customer && ord.customer.name) || ord.customerId || "Customer";
           const custPhone = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
-          const custAddr = (ord.customer && ord.customer.address) || "";
-          const statusLabel = ord.status || "Pending";
-          const isPending = statusLabel === "Pending";
-
+          const st = ord.status || "Pending";
           return `
-            <div class="order-card ${isPending ? "urgent-border" : ""}">
+            <div class="order-card ${st === "Pending" ? "urgent-border" : ""}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
-                <span class="role-pill">${statusLabel}</span>
+                <span class="role-pill">${st}</span>
               </div>
               <div class="meta-line">Customer: <strong>${custName}</strong>${custPhone ? ` · ${custPhone}` : ""} · Size: <strong>${ord.size || "Free"}</strong> · <strong>₹${ord.price || 0}</strong></div>
-              ${custAddr ? `<div class="meta-line">Address: ${custAddr}</div>` : ""}
               <div class="steps">
                 ${ORDER_STEPS.map((lbl, idx) => `<div class="step ${idx <= step ? "done" : ""}">${lbl}</div>`).join("")}
               </div>
               <div class="btn-row">
-                ${proof ? `<button type="button" class="btn btn-primary" onclick="openViewPaymentModal('${ord.id}')">View Payment</button>` : ""}
-                ${isPending
-                  ? `<button type="button" class="btn btn-ok" onclick="if(typeof acceptOrder==='function')acceptOrder('${ord.id}');else{const x=(appState.orders||[]).find(i=>i.id==='${ord.id}');if(x){x.status='Active';x.stepIndex=1;persistState().then(()=>refreshIncomingOrderViews());}}">Accept Order</button>
-                     <button type="button" class="btn btn-danger" onclick="if(typeof rejectOrder==='function')rejectOrder('${ord.id}');else{const x=(appState.orders||[]).find(i=>i.id==='${ord.id}');if(x){x.status='Rejected';persistState().then(()=>refreshIncomingOrderViews());}}">Reject</button>`
-                  : `<button type="button" class="btn btn-primary" onclick="if(typeof advanceOrder==='function')advanceOrder('${ord.id}');">${step < 2 ? "Mark Packed" : (step === 2 ? "Out for Delivery" : "Update Status")}</button>`
+                ${proof ? `<button type="button" class="btn" onclick="openViewPaymentModal('${ord.id}')">View Payment</button>` : ""}
+                ${st === "Pending"
+                  ? `<button type="button" class="btn btn-ok" onclick="vhAcceptOrderV4('${ord.id}')">Accept Order</button>
+                     <button type="button" class="btn btn-danger" onclick="vhRejectOrderV4('${ord.id}')">Reject</button>`
+                  : `<button type="button" class="btn btn-primary" onclick="if(typeof advanceOrder==='function')advanceOrder('${ord.id}')">Next Step</button>`
                 }
               </div>
             </div>
@@ -3658,175 +2185,152 @@
         }).join("");
       }
 
-      window.refreshIncomingOrderViews = function() {
-        try {
-          const raw = localStorage.getItem(STATE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.orders)) {
-              mergeIncomingOrders(parsed.orders);
-            }
-          }
-        } catch {}
-        renderOwnerIncomingNow();
-        // Also update bottom nav badge if present
-        const badge = document.querySelector("#bottomNav .tab-badge");
-        if (badge && sessionUser && sessionUser.role === "owner") {
-          const cnt = (appState.orders || []).filter((o) => matchesOwner(o) && (o.status || "Pending") === "Pending").length;
-          badge.textContent = String(cnt);
-          badge.style.display = cnt > 0 ? "inline-block" : "none";
+      window.vhAcceptOrderV4 = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        ord.status = "Active";
+        ord.stepIndex = Math.max(Number(ord.stepIndex || 0), 1);
+        await window.persistStateV4();
+        safeRefreshAll();
+      };
+
+      window.vhRejectOrderV4 = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        ord.status = "Rejected";
+        await window.persistStateV4();
+        safeRefreshAll();
+      };
+
+      function safeRefreshAll() {
+        normalizeOutfitsAndOrders();
+        if (sessionUser && sessionUser.role === "owner") {
+          renderOwnerCatalogSafe();
+          renderOwnerIncomingSafe();
         }
-      };
-
-      // Broadcast & sync immediately on persistState
-      const origPersist = window.persistState;
-      window.persistState = async function() {
-        const res = typeof origPersist === "function" ? await origPersist.apply(this, arguments) : undefined;
-        try {
-          if (bc) bc.postMessage({ orders: appState.orders || [], updatedAt: Date.now() });
-        } catch {}
-        refreshIncomingOrderViews();
-        return res;
-      };
-
-      // Wrap renderOrders so Incoming Orders always stays populated
-      const origRenderOrders = window.renderOrders;
-      window.renderOrders = function() {
-        if (typeof origRenderOrders === "function") origRenderOrders.apply(this, arguments);
-        renderOwnerIncomingNow();
-      };
-
-      // Attach Firestore real-time listener if db is available
-      let firestoreUnsub = null;
-      function attachLiveFirestoreOrders() {
-        if (firestoreUnsub || typeof db === "undefined" || !db) return;
-        try {
-          firestoreUnsub = db.collection("vastrahub_state").doc("main").onSnapshot((doc) => {
-            if (!doc || !doc.exists) return;
-            const data = doc.data() || {};
-            if (Array.isArray(data.orders)) {
-              mergeIncomingOrders(data.orders);
-              refreshIncomingOrderViews();
-            }
-          }, (err) => console.warn("Live orders snapshot error:", err));
-        } catch {}
+        if (typeof renderExploreAndCatalog === "function") {
+          try { renderExploreAndCatalog(); } catch {}
+        }
       }
 
-      // Poll lightly for same-device state updates & Firestore readiness
-      setInterval(() => {
-        attachLiveFirestoreOrders();
-        if (sessionUser && sessionUser.role === "owner") {
-          refreshIncomingOrderViews();
+      window.persistStateV4 = async function() {
+        normalizeOutfitsAndOrders();
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+        try {
+          if (bc) bc.postMessage({ outfits: appState.outfits || [], orders: appState.orders || [], ts: Date.now() });
+        } catch {}
+        const ref = STATE_DOC_REF();
+        if (ref) {
+          try {
+            await ref.set({
+              outfits: appState.outfits || [],
+              orders: appState.orders || [],
+              reviews: appState.reviews || [],
+              notifications: appState.notifications || [],
+              updatedAt: Date.now()
+            }, { merge: true });
+          } catch (err) {
+            console.warn("Firestore sync warning:", err);
+          }
         }
+      };
+
+      // Reliable non-throwing publish handler
+      window.addOutfit = async function(e) {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        const btn = document.getElementById("publishOutfitBtn");
+        if (btn) btn.disabled = true;
+        try {
+          if (!sessionUser || sessionUser.role !== "owner") {
+            if (typeof showToast === "function") showToast("Login as Shop Owner to publish.");
+            return;
+          }
+          const title = (document.getElementById("outfitTitle")?.value || "").trim();
+          const description = (document.getElementById("outfitDesc")?.value || "").trim();
+          const onlinePrice = Number(document.getElementById("outfitOnlinePrice")?.value || 0);
+          const storePrice = Number(document.getElementById("outfitStorePrice")?.value || onlinePrice);
+          const category = document.getElementById("outfitCategory")?.value || "Men";
+          const wearType = document.getElementById("outfitWearType")?.value || "Topwear / Dress";
+          const tagsRaw = (document.getElementById("outfitTags")?.value || "").trim();
+          const tags = tagsRaw ? tagsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+          const customSize = (document.getElementById("outfitCustomSize")?.value || "").trim();
+          const sizes = Array.from((typeof selectedAddSizes !== "undefined" && selectedAddSizes) ? selectedAddSizes : ["S", "M", "L", "XL"]);
+          if (customSize && !sizes.includes(customSize)) sizes.push(customSize);
+
+          if (!title || onlinePrice <= 0) {
+            if (typeof showToast === "function") showToast("Enter title and valid price.");
+            return;
+          }
+
+          const photos = (typeof draftPhotos !== "undefined" && Array.isArray(draftPhotos)) ? draftPhotos.slice(0, 10) : [];
+          const myH = currentOwnerHandle();
+          const newOutfit = {
+            id: "OUTFIT-" + Date.now(),
+            title,
+            description,
+            tags,
+            category,
+            wearType,
+            sizes: sizes.length ? sizes : ["Free Size"],
+            price: onlinePrice,
+            onlinePrice,
+            storePrice: storePrice || onlinePrice,
+            inStock: true,
+            photos,
+            image: photos[0] || "",
+            ownerId: myH ? "@" + myH : (sessionUser.handle || ""),
+            ownerDocKey: currentOwnerDocKey(),
+            createdAt: Date.now()
+          };
+
+          appState.outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
+          appState.outfits.unshift(newOutfit);
+
+          if (typeof draftPhotos !== "undefined") draftPhotos = [];
+          const prevEl = document.getElementById("photoPreview");
+          if (prevEl) prevEl.innerHTML = "";
+          try { e.target && e.target.reset && e.target.reset(); } catch {}
+
+          await window.persistStateV4();
+          safeRefreshAll();
+          if (typeof showToast === "function") showToast("Outfit published!");
+          if (typeof switchMainTab === "function") {
+            const btns = document.querySelectorAll("nav.bottom button");
+            switchMainTab("tab-secondary", btns[1] || null);
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      // Attach live Firestore listener for instant incoming orders & catalog updates
+      let attached = false;
+      function attachSnapshot() {
+        if (attached) return;
+        const ref = STATE_DOC_REF();
+        if (!ref) return;
+        attached = true;
+        ref.onSnapshot((snap) => {
+          if (!snap || !snap.exists) return;
+          const data = snap.data() || {};
+          if (Array.isArray(data.outfits) && data.outfits.length) appState.outfits = data.outfits;
+          if (Array.isArray(data.orders)) appState.orders = data.orders;
+          try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+          safeRefreshAll();
+        }, (err) => console.warn("Snapshot error:", err));
+      }
+
+      setInterval(() => {
+        attachSnapshot();
+        safeRefreshAll();
       }, 1500);
 
       window.addEventListener("DOMContentLoaded", () => {
         setTimeout(() => {
-          attachLiveFirestoreOrders();
-          refreshIncomingOrderViews();
-        }, 400);
+          attachSnapshot();
+          safeRefreshAll();
+        }, 500);
       });
-    })();
-
-
-    // --- v1.3-v3 Catalog Publish & Order Routing Recovery ---
-    (function applyVastraHubV13V3Recovery() {
-      function normHandle(v) {
-        if (!v) return "";
-        return String(v).trim().replace(/^owner_/, "").replace(/^@+/, "").toLowerCase();
-      }
-
-      // Wrap addOutfit with safe fallback if original throws or leaves button disabled
-      const origAddOutfit = window.addOutfit;
-      if (typeof origAddOutfit === "function") {
-        window.addOutfit = async function(e) {
-          const btn = document.getElementById("publishOutfitBtn");
-          try {
-            const ret = await origAddOutfit.apply(this, arguments);
-            if (btn) btn.disabled = false;
-            return ret;
-          } catch (err) {
-            console.error("addOutfit recovery triggered:", err);
-            if (btn) btn.disabled = false;
-            if (e && typeof e.preventDefault === "function") e.preventDefault();
-            if (!sessionUser || sessionUser.role !== "owner") return;
-
-            const title = (document.getElementById("outfitTitle")?.value || "").trim();
-            if (!title) return;
-            const desc = (document.getElementById("outfitDesc")?.value || "").trim();
-            const onlinePrice = Number(document.getElementById("outfitOnlinePrice")?.value || 0);
-            const storePrice = Number(document.getElementById("outfitStorePrice")?.value || onlinePrice);
-            const category = document.getElementById("outfitCategory")?.value || "Men";
-            const wearType = document.getElementById("outfitWearType")?.value || "Topwear / Dress";
-            const tagsRaw = (document.getElementById("outfitTags")?.value || "").trim();
-            const tags = tagsRaw ? tagsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
-            const customSize = (document.getElementById("outfitCustomSize")?.value || "").trim();
-            const sizes = Array.from(selectedAddSizes || []);
-            if (customSize && !sizes.includes(customSize)) sizes.push(customSize);
-
-            const photos = Array.isArray(draftPhotos) && draftPhotos.length ? draftPhotos.slice(0, 10) : [];
-            const handle = normHandle(sessionUser.handle);
-            const ownerId = handle ? "@" + handle : (sessionUser.handle || "");
-            const ownerDocKey = typeof makeAccountKey === "function" ? makeAccountKey("owner", handle) : "";
-
-            appState.outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
-            const newOutfit = {
-              id: "OUTFIT-" + Date.now(),
-              title,
-              description: desc,
-              tags,
-              category,
-              wearType,
-              sizes: sizes.length ? sizes : ["Free Size"],
-              price: onlinePrice || storePrice || 0,
-              onlinePrice: onlinePrice || storePrice || 0,
-              storePrice: storePrice || onlinePrice || 0,
-              inStock: true,
-              photos,
-              image: photos[0] || "",
-              ownerId,
-              ownerDocKey,
-              createdAt: Date.now()
-            };
-            appState.outfits.unshift(newOutfit);
-            if (typeof draftPhotos !== "undefined") draftPhotos = [];
-            const prevEl = document.getElementById("photoPreview");
-            if (prevEl) prevEl.innerHTML = "";
-            try { e.target && e.target.reset && e.target.reset(); } catch {}
-
-            if (typeof persistState === "function") {
-              try { await persistState(); } catch {}
-            }
-            if (typeof renderExploreAndCatalog === "function") {
-              try { renderExploreAndCatalog(); } catch {}
-            }
-            if (typeof showToast === "function") showToast("Outfit published!");
-          }
-        };
-      }
-
-      // Ensure every outfit has ownerId + ownerDocKey when persisting
-      const prevPersist = window.persistState;
-      window.persistState = async function() {
-        if (sessionUser && sessionUser.role === "owner" && Array.isArray(appState.outfits)) {
-          const handle = normHandle(sessionUser.handle);
-          const ownerId = handle ? "@" + handle : "";
-          const ownerDocKey = typeof makeAccountKey === "function" ? makeAccountKey("owner", handle) : "";
-          for (const o of appState.outfits) {
-            if (!o) continue;
-            if (!o.ownerId && ownerId) o.ownerId = ownerId;
-            if (!o.ownerDocKey && ownerDocKey) o.ownerDocKey = ownerDocKey;
-          }
-        }
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
-        if (typeof prevPersist === "function") {
-          try {
-            return await prevPersist.apply(this, arguments);
-          } catch (e) {
-            console.warn("persistState non-fatal error:", e);
-          }
-        }
-      };
     })();
 
     function buildDynamicUpiQrUrl(upiId, storeName, amount) {
