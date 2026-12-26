@@ -4009,6 +4009,170 @@
       };
     })();
 
+
+    // --- Order Routing & Sync Fix (v1.1.1) ---
+    (function applyOrderRoutingFix() {
+      function normHandle(val) {
+        if (!val) return "";
+        return String(val).trim().replace(/^owner_/, "").replace(/^@+/, "").toLowerCase();
+      }
+
+      function resolveOwnerForOrder(ord, outfit) {
+        const rawOwner =
+          (ord && (ord.ownerId || ord.shopId || ord.sellerId || ord.ownerHandle)) ||
+          (outfit && (outfit.ownerId || outfit.shopId || outfit.sellerId || outfit.ownerHandle)) ||
+          "";
+        const clean = normHandle(rawOwner);
+        let docKey = (ord && ord.ownerDocKey) || (outfit && outfit.ownerDocKey) || "";
+
+        if (!docKey && typeof accountsMap === "object" && accountsMap) {
+          for (const [k, acc] of Object.entries(accountsMap)) {
+            if (!acc || acc.role !== "owner") continue;
+            const accHandle = normHandle(acc.handle || acc.id || k);
+            if (clean && accHandle === clean) {
+              docKey = k;
+              break;
+            }
+          }
+        }
+        if (!docKey && clean && typeof makeAccountKey === "function") {
+          docKey = makeAccountKey("owner", clean);
+        }
+        return {
+          ownerId: rawOwner ? (String(rawOwner).startsWith("@") ? String(rawOwner).trim() : "@" + clean) : (clean ? "@" + clean : ""),
+          ownerDocKey: docKey
+        };
+      }
+
+      function normalizeOrdersCollection() {
+        if (!Array.isArray(appState.orders)) appState.orders = [];
+        const outfits = Array.isArray(appState.outfits) ? appState.outfits : [];
+        for (const ord of appState.orders) {
+          if (!ord) continue;
+          const outfit = outfits.find((o) => o && (o.id === ord.outfitId || (ord.outfitTitle && o.title === ord.outfitTitle)));
+          const resolved = resolveOwnerForOrder(ord, outfit);
+          if (resolved.ownerId && !ord.ownerId) ord.ownerId = resolved.ownerId;
+          if (resolved.ownerDocKey && !ord.ownerDocKey) ord.ownerDocKey = resolved.ownerDocKey;
+          if (!ord.status) ord.status = "Pending";
+        }
+      }
+
+      function orderMatchesCurrentOwner(ord) {
+        if (!sessionUser || sessionUser.role !== "owner" || !ord) return false;
+        const myKey = typeof makeAccountKey === "function" ? makeAccountKey("owner", sessionUser.handle) : "";
+        const myHandle = normHandle(sessionUser.handle);
+        const ordKey = String(ord.ownerDocKey || "").toLowerCase();
+        const ordHandle = normHandle(ord.ownerId || ord.shopId || ord.sellerId);
+        if (myKey && ordKey && ordKey === myKey.toLowerCase()) return true;
+        if (myHandle && ordHandle && ordHandle === myHandle) return true;
+        if (myHandle && ordKey.endsWith("_" + myHandle)) return true;
+        return false;
+      }
+
+      // 1. Intercept order creation / persistence so every order has ownerId + ownerDocKey & syncs to Firestore
+      const origPersist = window.persistState;
+      window.persistState = async function() {
+        normalizeOrdersCollection();
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+        if (typeof origPersist === "function") {
+          try {
+            return await origPersist.apply(this, arguments);
+          } catch (e) {
+            console.warn("persistState fallback:", e);
+          }
+        }
+        if (typeof db !== "undefined" && db) {
+          try {
+            const safeOrders = (appState.orders || []).map((o) => {
+              const copy = Object.assign({}, o);
+              if (typeof copy.paymentProof === "string" && copy.paymentProof.length > 650000) {
+                copy.paymentProofNote = "Large screenshot kept locally";
+              }
+              return copy;
+            });
+            await db.collection("vastrahub_state").doc("main").set({
+              outfits: appState.outfits || [],
+              orders: safeOrders,
+              reviews: appState.reviews || [],
+              notifications: appState.notifications || [],
+              updatedAt: Date.now()
+            }, { merge: true });
+          } catch (err) {
+            console.error("Firestore order sync error:", err);
+          }
+        }
+      };
+
+      // 2. Patch renderOrders so Owner ALWAYS sees matching incoming orders + history even if ownerDocKey format differs
+      const origRenderOrders = window.renderOrders;
+      window.renderOrders = function() {
+        normalizeOrdersCollection();
+        if (typeof origRenderOrders === "function") {
+          origRenderOrders.apply(this, arguments);
+        }
+        if (!sessionUser || sessionUser.role !== "owner") return;
+
+        const listEl = document.getElementById("shopOrdersList");
+        const histEl = document.getElementById("ownerHistoryList");
+        const myOrders = (appState.orders || []).filter(orderMatchesCurrentOwner);
+
+        if (listEl && (!listEl.children.length || listEl.textContent.trim().toLowerCase().includes("no orders"))) {
+          const activeOrPending = myOrders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled" && o.status !== "Rejected");
+          if (activeOrPending.length) {
+            listEl.innerHTML = activeOrPending.map((ord) => `
+              <div class="order-card urgent-border">
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
+                  <span class="role-pill">${ord.status || "Pending"}</span>
+                </div>
+                <div class="meta-line">Customer: <strong>${(ord.customer && ord.customer.name) || ord.customerId || "Customer"}</strong> · Size: <strong>${ord.size || "Free"}</strong> · ₹${ord.price || 0}</div>
+                <div class="meta-line">Owner: ${ord.ownerId || ""}</div>
+                <div class="btn-row">
+                  ${(ord.paymentProof || ord.paymentImage || ord.paymentScreenshot)
+                    ? `<button type="button" class="btn btn-primary" onclick="openViewPaymentModal('${ord.id}')">View Payment</button>`
+                    : ""}
+                  <button type="button" class="btn btn-ok" onclick="if(typeof acceptOrder==='function')acceptOrder('${ord.id}');else{const x=(appState.orders||[]).find(i=>i.id==='${ord.id}');if(x){x.status='Active';x.stepIndex=1;persistState().then(()=>renderOrders());}}">Accept</button>
+                </div>
+              </div>
+            `).join("");
+          }
+        }
+
+        if (histEl && (!histEl.children.length || histEl.textContent.trim().toLowerCase().includes("no order history"))) {
+          const q = (document.getElementById("ownerHistorySearch")?.value || "").trim().toLowerCase();
+          const filtered = myOrders.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
+          if (filtered.length) {
+            histEl.innerHTML = filtered.map((ord) => `
+              <div class="order-card">
+                <div style="display:flex;justify-content:space-between;gap:8px;">
+                  <strong>${ord.id || "Order"} · ${ord.outfitTitle || "Outfit"}</strong>
+                  <span class="price-pill">₹${ord.price || 0}</span>
+                </div>
+                <div class="meta-line">Customer: ${(ord.customer && ord.customer.name) || ord.customerId || ""} · Status: ${ord.status || "Pending"}</div>
+              </div>
+            `).join("");
+          }
+        }
+
+        const sumEl = document.getElementById("ownerOrdersSummaryText");
+        if (sumEl) {
+          const pend = myOrders.filter((o) => o.status === "Pending").length;
+          const act = myOrders.filter((o) => o.status === "Active").length;
+          sumEl.textContent = `${pend} Pending · ${act} Active · ${myOrders.length} Total`;
+        }
+      };
+
+      // 3. Re-render whenever localStorage state changes in another tab/view or on load
+      window.addEventListener("storage", (e) => {
+        if (e.key === STATE_KEY && e.newValue) {
+          try {
+            appState = JSON.parse(e.newValue);
+            if (typeof renderOrders === "function") renderOrders();
+          } catch {}
+        }
+      });
+    })();
+
     function buildDynamicUpiQrUrl(upiId, storeName, amount) {
       const cleanUpi = (upiId || "").trim();
       if (!cleanUpi) return "";
