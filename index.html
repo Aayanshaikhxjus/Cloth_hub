@@ -3686,6 +3686,140 @@
       };
     })();
 
+
+    // --- VastraHub v1 Final Lock: Customer OTP in-app + No link tampering + Owner-only View Payment ---
+    (function applyVastraHubFinalCustomerOtpLock() {
+      const COMPLETED_LOC_MSG = "Order completed. We cannot show the location. Shop more items from our store. THANK YOU ❤️";
+
+      function getOrderById(id) {
+        return (appState.orders || []).find((x) => x.id === id) || null;
+      }
+
+      function genOtp6() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      function getPaymentProofUrl(ord) {
+        if (!ord) return "";
+        return (
+          ord.paymentProof ||
+          ord.paymentImage ||
+          ord.paymentScreenshot ||
+          ord.proofImage ||
+          (ord.payment && (ord.payment.image || ord.payment.proof || ord.payment.screenshot)) ||
+          ""
+        );
+      }
+
+      // Open View Payment for Owner (and never block on customer cards)
+      window.openViewPaymentModal = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord) return showToast("Order not found.");
+        const proof = getPaymentProofUrl(ord);
+        const ref = ord.paymentRef || ord.utr || ord.txnId || (ord.payment && ord.payment.ref) || "Not provided";
+        const body = `
+          <div class="title-text">View Payment — ${ord.id}</div>
+          <div class="meta-line">Customer: <strong>${(ord.customer && ord.customer.name) || ord.customerId || "Customer"}</strong> · Amount: <strong>₹${ord.price || 0}</strong></div>
+          <div class="meta-line">Reference / UTR: <strong>${ref}</strong></div>
+          ${proof
+            ? `<img src="${proof}" alt="Payment Proof" class="vh-detail-hero" onclick="openVhLightbox([this.src], 0, 'Payment Proof — ${ord.id}')" />`
+            : `<div class="banner-warn banner-box">No payment screenshot attached yet.</div>`
+          }
+          <div class="btn-row">
+            ${proof ? `<button type="button" class="btn" id="v1FinalProofBtn">Full Screen</button>` : ""}
+            <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+          </div>
+        `;
+        if (typeof openModal === "function") openModal(body);
+        if (proof) {
+          setTimeout(() => {
+            const b = document.getElementById("v1FinalProofBtn");
+            if (b) b.onclick = () => openVhLightbox([proof], 0, `Payment Proof — ${ord.id}`);
+          }, 0);
+        }
+      };
+
+      const prevRender = window.renderOrders;
+      window.renderOrders = function() {
+        if (typeof prevRender === "function") prevRender.apply(this, arguments);
+        const role = (sessionUser && sessionUser.role) || "customer";
+
+        document.querySelectorAll(".order-card").forEach((card) => {
+          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
+          const ord = m ? getOrderById(m[1]) : null;
+          if (!ord) return;
+
+          const step = Number(ord.stepIndex || 0);
+          const isDelivered = ord.status === "Delivered" || step >= 4;
+          const isOfd = !isDelivered && step === 3;
+          const proof = getPaymentProofUrl(ord);
+
+          // Owner-only View Payment button when customer sent payment image
+          card.querySelectorAll(".vh-v1-view-pay-btn").forEach((el) => {
+            if (role !== "owner") el.remove();
+          });
+          if (role === "owner" && proof && !card.querySelector(".vh-v1-view-pay-btn")) {
+            const btnRow = card.querySelector(".btn-row") || card;
+            const payBtn = document.createElement("button");
+            payBtn.type = "button";
+            payBtn.className = "btn btn-primary vh-v1-view-pay-btn";
+            payBtn.textContent = "View Payment";
+            payBtn.onclick = (ev) => { ev.stopPropagation(); openViewPaymentModal(ord.id); };
+            btnRow.insertBefore(payBtn, btnRow.firstChild);
+          }
+
+          if (isOfd) {
+            const otp = ord.deliveryOtp || (ord.deliveryOtp = genOtp6());
+            let box = card.querySelector(".vh-v1-ofd-box");
+            if (!box) {
+              box = document.createElement("div");
+              box.className = "banner-info banner-box vh-v1-ofd-box";
+              card.appendChild(box);
+            }
+
+            if (role === "customer") {
+              // Customer: NO Change Option / NO link editing; show OTP in-app + Verify OTP to confirm parcel received
+              card.querySelectorAll("button").forEach((b) => {
+                const t = (b.textContent || "").toLowerCase();
+                if (t.includes("change option") || t.includes("reset link") || t.includes("update")) {
+                  b.remove();
+                }
+              });
+              box.innerHTML = `
+                <div><strong>Out for Delivery</strong> — Enter this 6-digit OTP to confirm parcel received:</div>
+                <div class="vh-otp-badge" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:800;">
+                  <span>Your OTP: <strong>${otp}</strong></span>
+                  <button type="button" class="btn" style="flex:none;padding:4px 9px;font-size:0.74rem;" onclick="copyTextToClipboard('${otp}')">Copy OTP</button>
+                </div>
+                <div class="btn-row" style="margin-top:6px;">
+                  <button type="button" class="btn btn-ok" onclick="openVerifyOtpCompleteModal('${ord.id}')">Confirm Parcel Received (OTP)</button>
+                </div>
+              `;
+            } else {
+              // Owner: keep OTP + Verify OTP + Change Option
+              box.innerHTML = `
+                <div><strong>${ord.deliveryMode === "company" ? "Online Courier" : "Self Delivery"}</strong> · OTP: <strong>${otp}</strong></div>
+                <div class="btn-row" style="margin-top:6px;">
+                  <button type="button" class="btn btn-ok" onclick="openVerifyOtpCompleteModal('${ord.id}')">Verify OTP &amp; Complete</button>
+                  <button type="button" class="btn" onclick="openOutForDeliveryModal('${ord.id}')">Change Option</button>
+                </div>
+              `;
+            }
+          }
+
+          if (isDelivered) {
+            card.querySelectorAll(".vh-v1-ofd-box, .vh-v13-track-box, .vh-v2-self-box, .vh-otp-badge").forEach((el) => el.remove());
+            if (!card.querySelector(".vh-v1-done-note")) {
+              const note = document.createElement("div");
+              note.className = "banner-ok banner-box vh-v1-done-note";
+              note.textContent = COMPLETED_LOC_MSG;
+              card.appendChild(note);
+            }
+          }
+        });
+      };
+    })();
+
     function buildDynamicUpiQrUrl(upiId, storeName, amount) {
       const cleanUpi = (upiId || "").trim();
       if (!cleanUpi) return "";
