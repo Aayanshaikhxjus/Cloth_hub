@@ -7089,5 +7089,455 @@
     })();
 
   </script>
+
+  <script>
+    // --- VastraHub Exact Flow Patch (Address Gate -> Approval/5m Timer -> QR Pay -> WA Receipt -> Self/Online OTP) ---
+    (function applyVastraHubExactFlow() {
+      const PAY_MS = 5 * 60 * 1000;
+      const OTP_STORE_KEY = "vh_order_otps_v1";
+
+      function loadOtps() {
+        try { return JSON.parse(localStorage.getItem(OTP_STORE_KEY) || "{}"); } catch { return {}; }
+      }
+      function saveOtps(map) {
+        try { localStorage.setItem(OTP_STORE_KEY, JSON.stringify(map)); } catch {}
+      }
+
+      function generateOtp() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      function ensureOrderOtp(ord) {
+        if (!ord) return "";
+        const map = loadOtps();
+        if (ord.deliveryOtp) {
+          map[ord.id] = ord.deliveryOtp;
+          saveOtps(map);
+          return ord.deliveryOtp;
+        }
+        if (map[ord.id]) {
+          ord.deliveryOtp = map[ord.id];
+          return ord.deliveryOtp;
+        }
+        const otp = generateOtp();
+        ord.deliveryOtp = otp;
+        map[ord.id] = otp;
+        saveOtps(map);
+        return otp;
+      }
+
+      function cleanPhone(p) {
+        const d = String(p || "").replace(/\D/g, "");
+        if (!d) return "";
+        return d.length === 10 ? "91" + d : d;
+      }
+
+      function openWa(phone, text) {
+        const num = cleanPhone(phone);
+        const url = num
+          ? `https://wa.me/${num}?text=${encodeURIComponent(text)}`
+          : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.openExternal === "function") {
+            window.AndroidBridge.openExternal(url);
+            return;
+          }
+        } catch {}
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      function persistAll() {
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+        try { if (sessionUser && sessionUser.docKey && accountsMap) { accountsMap[sessionUser.docKey] = sessionUser; localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsMap)); } } catch {}
+        if (typeof window.persistStateV4 === "function") return window.persistStateV4();
+        if (typeof persistState === "function") return persistState();
+      }
+
+      function getSavedAddresses() {
+        const list = [];
+        if (sessionUser && Array.isArray(sessionUser.savedAddresses)) {
+          sessionUser.savedAddresses.forEach((a) => { if (a && !list.includes(a)) list.push(a); });
+        }
+        if (sessionUser && sessionUser.address && !list.includes(sessionUser.address)) {
+          list.unshift(sessionUser.address);
+        }
+        return list;
+      }
+
+      function saveNewAddress(addr) {
+        const clean = String(addr || "").trim();
+        if (!clean || !sessionUser) return;
+        const arr = getSavedAddresses();
+        if (!arr.includes(clean)) arr.unshift(clean);
+        sessionUser.savedAddresses = arr;
+        sessionUser.address = clean;
+        persistAll();
+      }
+
+      // 1. Address Gate before Order / Payment
+      window.vhStartOrderWithAddressGate = function(outfitId, size, price, mode = "online") {
+        const outfit = (appState.outfits || []).find((o) => o.id === outfitId) || {};
+        const savedAddrs = getSavedAddresses();
+        const hasSaved = savedAddrs.length > 0;
+
+        openModal(`
+          <div class="title-text">Delivery Address — ${outfit.title || "Outfit"}</div>
+          <div class="meta-line">Size: <strong>${size || "Free"}</strong> · Amount: <strong>₹${price || 0}</strong></div>
+          ${hasSaved ? `
+            <label class="reason-option">
+              <input type="radio" name="vhAddrMode" value="saved" checked onchange="vhToggleAddrInput()" />
+              <span>Use Saved Address (${savedAddrs[0]})</span>
+            </label>
+            <label class="reason-option">
+              <input type="radio" name="vhAddrMode" value="new" onchange="vhToggleAddrInput()" />
+              <span>Use New Address</span>
+            </label>
+            <div id="vhSavedAddrSelectWrap">
+              <select id="vhSavedAddrSelect">
+                ${savedAddrs.map((a) => `<option value="${a.replace(/"/g, "&quot;")}">${a}</option>`).join("")}
+              </select>
+            </div>
+            <div id="vhNewAddrWrap" style="display:none;">
+              <textarea id="vhNewAddrInput" rows="2" placeholder="Enter full new delivery address"></textarea>
+            </div>
+          ` : `
+            <div class="banner-warn banner-box">Address is required before payment can continue.</div>
+            <textarea id="vhNewAddrInput" rows="2" placeholder="Enter your delivery address" required></textarea>
+          `}
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhConfirmAddressAndPlaceOrder('${outfitId}','${String(size || "Free").replace(/'/g, "")}',${Number(price || 0)},'${mode}')">Continue to Order &amp; Payment</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhToggleAddrInput = function() {
+        const mode = document.querySelector('input[name="vhAddrMode"]:checked')?.value || "new";
+        const sWrap = document.getElementById("vhSavedAddrSelectWrap");
+        const nWrap = document.getElementById("vhNewAddrWrap");
+        if (sWrap) sWrap.style.display = mode === "saved" ? "block" : "none";
+        if (nWrap) nWrap.style.display = mode === "new" ? "block" : "none";
+      };
+
+      window.vhConfirmAddressAndPlaceOrder = async function(outfitId, size, price, mode) {
+        const savedAddrs = getSavedAddresses();
+        let chosenAddr = "";
+        if (savedAddrs.length > 0) {
+          const m = document.querySelector('input[name="vhAddrMode"]:checked')?.value || "saved";
+          chosenAddr = m === "saved"
+            ? (document.getElementById("vhSavedAddrSelect")?.value || savedAddrs[0])
+            : (document.getElementById("vhNewAddrInput")?.value || "").trim();
+        } else {
+          chosenAddr = (document.getElementById("vhNewAddrInput")?.value || "").trim();
+        }
+        if (!chosenAddr) return alert("Please enter a delivery address to continue.");
+        saveNewAddress(chosenAddr);
+
+        const outfit = (appState.outfits || []).find((o) => o.id === outfitId) || {};
+        const ordId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
+        const ord = {
+          id: ordId,
+          outfitId,
+          outfitTitle: outfit.title || "Outfit",
+          ownerId: outfit.ownerId || "@store",
+          ownerDocKey: outfit.ownerDocKey || "",
+          storeName: outfit.storeName || "VastraHub Store",
+          size: size || "Free",
+          price: Number(price || outfit.onlinePrice || outfit.price || 0),
+          deliveryMode: mode || "online",
+          status: "Pending Approval",
+          stepIndex: 0,
+          deliveryAddress: chosenAddr,
+          customerId: (sessionUser && sessionUser.id) || "@customer",
+          customer: {
+            id: (sessionUser && sessionUser.id) || "@customer",
+            name: (sessionUser && sessionUser.name) || "Customer",
+            phone: (sessionUser && sessionUser.phone) || "",
+            address: chosenAddr
+          },
+          createdAt: Date.now()
+        };
+
+        appState.orders = Array.isArray(appState.orders) ? appState.orders : [];
+        appState.orders.unshift(ord);
+        await persistAll();
+        closeModal();
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Order ${ordId} placed! Waiting for owner approval.`);
+      };
+
+      // 2. Owner Approve -> WA Redirect + Start Exact 5-Min Single-Source Timer
+      window.vhOwnerApproveOrder = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const now = Date.now();
+        ord.status = "Awaiting Payment";
+        ord.approvedAt = now;
+        ord.payDeadline = now + PAY_MS;
+        ord.paymentExpired = false;
+        await persistAll();
+
+        const custPhone = (ord.customer && ord.customer.phone) || "";
+        const msg =
+          `Hello ${ord.customer?.name || "Customer"}, your VastraHub order (${ord.id}) for ${ord.outfitTitle} (${ord.size}, ₹${ord.price}) has been APPROVED. ` +
+          `Please complete UPI payment within 5 minutes in the app.`;
+        openWa(custPhone, msg);
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Approved ${ord.id}. 5-minute payment timer started.`);
+      };
+
+      window.vhOwnerCancelOrder = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        ord.status = "Cancelled";
+        await persistAll();
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Order ${orderId} cancelled.`);
+      };
+
+      // Request Again to Approve (disabled while timer active, enabled after expiry)
+      window.vhRequestAgainToApprove = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const left = Number(ord.payDeadline || 0) - Date.now();
+        if (left > 0 && !ord.paidAt) {
+          return showToast("Payment timer is still active.");
+        }
+        ord.status = "Pending Approval";
+        ord.payDeadline = 0;
+        ord.paymentExpired = false;
+        await persistAll();
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Re-approval requested for ${orderId}.`);
+      };
+
+      // 3. Payment Submit -> WhatsApp Receipt Redirect with full details
+      window.vhSubmitPaymentAndRedirectWa = async function(orderId, refText, proofDataUrl) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const cleanRef = String(refText || "").trim() || ("TXN-" + Date.now().toString().slice(-6));
+        ord.paymentRef = cleanRef;
+        if (proofDataUrl) ord.paymentProof = proofDataUrl;
+        ord.paidAt = Date.now();
+        ord.status = "Payment Verification";
+        ord.stepIndex = Math.max(Number(ord.stepIndex || 0), 1);
+        await persistAll();
+
+        const ownerAcc = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(ord.ownerId) : null) || {};
+        const ownerPhone = ownerAcc.payPhone || ownerAcc.phone || "";
+        const receiptMsg =
+          `VastraHub Payment Receipt\n` +
+          `Order ID: ${ord.id}\n` +
+          `Customer: ${ord.customer?.name || "Customer"} (${ord.customerId || "@customer"})\n` +
+          `Item: ${ord.outfitTitle} (Size: ${ord.size})\n` +
+          `Amount: ₹${ord.price}\n` +
+          `Payment ID / UTR: ${cleanRef}`;
+        closeModal();
+        openWa(ownerPhone, receiptMsg);
+        if (typeof renderOrders === "function") renderOrders();
+      };
+
+      // 4. Out for Delivery OTP Dispatch (Self: 2-option WA with exact English templates; Online: Tracking Link + OTP)
+      window.vhOpenOutForDeliveryModal = function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const otp = ensureOrderOtp(ord);
+        persistAll();
+
+        openModal(`
+          <div class="title-text">Out for Delivery — ${ord.id}</div>
+          <div class="meta-line">Shared OTP (App &amp; WhatsApp): <strong>${otp}</strong></div>
+          <label class="field-lbl">Delivery Mode</label>
+          <select id="vhDelivMode" onchange="vhToggleDelivMode()">
+            <option value="self" ${ord.deliveryMode === "self" ? "selected" : ""}>Self-Delivery (2-Option WhatsApp OTP)</option>
+            <option value="online" ${ord.deliveryMode !== "self" ? "selected" : ""}>Online Courier (Tracking Link + OTP)</option>
+          </select>
+
+          <div id="vhSelfDelivBox" style="display:${ord.deliveryMode === "self" ? "grid" : "none"};gap:8px;">
+            <input id="vhBoyName" placeholder="Delivery Boy Name" value="${ord.deliveryBoyName || ""}" />
+            <input id="vhBoyPhone" placeholder="Delivery Boy WhatsApp Phone" value="${ord.deliveryBoyPhone || ""}" />
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="vhSendSelfOtpToCustomer('${ord.id}')">1. Send OTP to Customer (WA)</button>
+              <button type="button" class="btn btn-ok" onclick="vhSendSelfOtpToBoy('${ord.id}')">2. Send OTP to Delivery Boy (WA)</button>
+            </div>
+          </div>
+
+          <div id="vhOnlineDelivBox" style="display:${ord.deliveryMode !== "self" ? "grid" : "none"};gap:8px;">
+            <input id="vhTrackLink" placeholder="Courier Tracking Link (https://...)" value="${ord.trackingLink || ""}" />
+            <button type="button" class="btn btn-primary" onclick="vhSendOnlineTrackingAndOtp('${ord.id}')">Send Tracking Link &amp; OTP (WA + App)</button>
+          </div>
+
+          <button type="button" class="btn" onclick="closeModal()">Close</button>
+        `);
+      };
+
+      window.vhToggleDelivMode = function() {
+        const m = document.getElementById("vhDelivMode")?.value || "self";
+        const s = document.getElementById("vhSelfDelivBox");
+        const o = document.getElementById("vhOnlineDelivBox");
+        if (s) s.style.display = m === "self" ? "grid" : "none";
+        if (o) o.style.display = m === "self" ? "none" : "grid";
+      };
+
+      window.vhSendSelfOtpToCustomer = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const otp = ensureOrderOtp(ord);
+        const boyName = (document.getElementById("vhBoyName")?.value || ord.deliveryBoyName || "Delivery Partner").trim();
+        const boyPhone = (document.getElementById("vhBoyPhone")?.value || ord.deliveryBoyPhone || "").trim();
+        ord.deliveryMode = "self";
+        ord.deliveryBoyName = boyName;
+        ord.deliveryBoyPhone = boyPhone;
+        ord.otpSentCustomer = true;
+        if (ord.otpSentCustomer && ord.otpSentBoy) {
+          ord.status = "Out for Delivery";
+          ord.stepIndex = 3;
+        }
+        await persistAll();
+
+        const msg =
+          `Hello ${ord.customer?.name || "Customer"}, your VastraHub order (${ord.id}) is Out for Delivery.\n` +
+          `Item: ${ord.outfitTitle} (Size: ${ord.size}) · Amount: ₹${ord.price}\n` +
+          `Delivery Boy: ${boyName} (${boyPhone || "N/A"})\n` +
+          `Delivery OTP: ${otp}\n` +
+          `Please verify this OTP with the delivery boy and mark your order as Delivered in the app.`;
+        openWa(ord.customer?.phone || "", msg);
+        if (typeof renderOrders === "function") renderOrders();
+      };
+
+      window.vhSendSelfOtpToBoy = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const otp = ensureOrderOtp(ord);
+        const boyName = (document.getElementById("vhBoyName")?.value || ord.deliveryBoyName || "Delivery Partner").trim();
+        const boyPhone = (document.getElementById("vhBoyPhone")?.value || ord.deliveryBoyPhone || "").trim();
+        ord.deliveryMode = "self";
+        ord.deliveryBoyName = boyName;
+        ord.deliveryBoyPhone = boyPhone;
+        ord.otpSentBoy = true;
+        if (ord.otpSentCustomer && ord.otpSentBoy) {
+          ord.status = "Out for Delivery";
+          ord.stepIndex = 3;
+        }
+        await persistAll();
+
+        const msg =
+          `Hello ${boyName}, you have a Self-Delivery parcel for VastraHub order (${ord.id}).\n` +
+          `Item: ${ord.outfitTitle} (Size: ${ord.size})\n` +
+          `Customer: ${ord.customer?.name || "Customer"} (${ord.customerId || "@customer"}) · ${ord.customer?.phone || ""}\n` +
+          `Address: ${ord.deliveryAddress || ord.customer?.address || ""}\n` +
+          `Verification OTP: ${otp}\n` +
+          `Check this detail then give parcel, and ask the customer to mark Delivered in the app.`;
+        openWa(boyPhone, msg);
+        if (typeof renderOrders === "function") renderOrders();
+      };
+
+      window.vhSendOnlineTrackingAndOtp = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const otp = ensureOrderOtp(ord);
+        const link = (document.getElementById("vhTrackLink")?.value || "").trim();
+        ord.deliveryMode = "online";
+        ord.trackingLink = link;
+        ord.status = "Out for Delivery";
+        ord.stepIndex = 3;
+        await persistAll();
+
+        const msg =
+          `Hello ${ord.customer?.name || "Customer"}, your VastraHub order (${ord.id}) is Out for Delivery.\n` +
+          `Tracking Link: ${link || "Available in app"}\n` +
+          `Delivery OTP: ${otp}\n` +
+          `Enter this OTP in the app after receiving your parcel to mark Delivered.`;
+        openWa(ord.customer?.phone || "", msg);
+        closeModal();
+        if (typeof renderOrders === "function") renderOrders();
+      };
+
+      // 5. OTP Completion (Customer primary; Owner fallback for online tracking link)
+      window.vhVerifyOtpAndDeliver = async function(orderId, inputOtp, isOwnerFallback = false) {
+        const ord = (appState.orders || []).find((o) => o.id === orderId);
+        if (!ord) return;
+        const expected = ensureOrderOtp(ord);
+        const entered = String(inputOtp || "").trim();
+        if (!entered || entered !== String(expected).trim()) {
+          return alert("OTP does not match. Please check the shared OTP.");
+        }
+        if (isOwnerFallback && ord.deliveryMode === "self") {
+          return alert("Self-delivery is completed by customer OTP verification.");
+        }
+        ord.status = "Delivered";
+        ord.stepIndex = 4;
+        ord.deliveredAt = Date.now();
+        ord.deliveredBy = isOwnerFallback ? "owner_fallback" : "customer_otp";
+        await persistAll();
+        closeModal();
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Order ${ord.id} marked as Delivered!`);
+      };
+
+      // Sync timers, Request Again button state, and OTP visibility across order cards
+      function syncFlowCards() {
+        const now = Date.now();
+        document.querySelectorAll(".order-card").forEach((card) => {
+          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
+          if (!m) return;
+          const ord = (appState.orders || []).find((x) => x.id === m[1]);
+          if (!ord) return;
+
+          const dl = Number(ord.payDeadline || 0);
+          const leftMs = dl ? Math.max(0, dl - now) : 0;
+          const expired = !ord.paidAt && (ord.status === "Awaiting Payment" || ord.status === "Payment Expired") && dl > 0 && leftMs <= 0;
+
+          if (expired && ord.status !== "Payment Expired") {
+            ord.status = "Payment Expired";
+            try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+          }
+
+          const btnRow = card.querySelector(".btn-row") || card;
+          let reqBtn = card.querySelector(".vh-req-again-btn");
+          if (["Awaiting Payment", "Payment Expired"].includes(String(ord.status || "")) && !ord.paidAt) {
+            if (!reqBtn) {
+              reqBtn = document.createElement("button");
+              reqBtn.type = "button";
+              reqBtn.className = "btn vh-req-again-btn";
+              reqBtn.textContent = "Request Again to Approve";
+              reqBtn.onclick = () => window.vhRequestAgainToApprove(ord.id);
+              btnRow.appendChild(reqBtn);
+            }
+            reqBtn.disabled = leftMs > 0;
+          } else if (reqBtn) {
+            reqBtn.remove();
+          }
+
+          if (String(ord.status || "") === "Out for Delivery") {
+            const otp = ensureOrderOtp(ord);
+            let otpBox = card.querySelector(".vh-otp-box");
+            if (!otpBox) {
+              otpBox = document.createElement("div");
+              otpBox.className = "banner-info banner-box vh-otp-box";
+              card.insertBefore(otpBox, btnRow);
+            }
+            const modeLabel = ord.deliveryMode === "self" ? "Self-Delivery" : "Online Courier";
+            const linkText = ord.deliveryMode !== "self" && ord.trackingLink ? ` · <a href="${ord.trackingLink}" target="_blank" rel="noopener">Track Parcel</a>` : "";
+            otpBox.innerHTML = `Delivery OTP: <strong>${otp}</strong> (${modeLabel})${linkText}`;
+          }
+        });
+      }
+
+      const prevRender = window.renderOrders;
+      window.renderOrders = function() {
+        if (typeof prevRender === "function") prevRender.apply(this, arguments);
+        syncFlowCards();
+      };
+
+      setInterval(syncFlowCards, 1000);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => setTimeout(syncFlowCards, 300));
+      } else {
+        setTimeout(syncFlowCards, 300);
+      }
+    })();
+
+  </script>
 </body>
 </html>
