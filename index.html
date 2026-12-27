@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VastraHub — Version 1</title>
+  <title>VastraHub — Version 1.2</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -1962,7 +1962,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v1";
+    const APP_VERSION = "v1.2";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -6533,6 +6533,167 @@
           }
         });
       };
+    })();
+
+  </script>
+
+  <script>
+    // --- VastraHub v1.2 Patch: Live 5-Min Payment Timer + Reorder Same Item on Expiry ---
+    (function applyVastraHubV12PaymentTimerAndReorder() {
+      const PAY_WINDOW_MS = (typeof PAY_WINDOW_MS === "number") ? PAY_WINDOW_MS : 5 * 60 * 1000;
+
+      function getOrderById(id) {
+        return (appState.orders || []).find((x) => x.id === id) || null;
+      }
+
+      function ensureDeadline(ord) {
+        if (!ord) return 0;
+        if (ord.status === "Awaiting Payment") {
+          if (!ord.payDeadline) {
+            const base = Number(ord.approvedAt) || Date.now();
+            ord.payDeadline = base + PAY_WINDOW_MS;
+          }
+          return Number(ord.payDeadline);
+        }
+        return 0;
+      }
+
+      function formatRemaining(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+        const s = String(totalSec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      window.reorderSameOutfitV12 = async function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord) return showToast("Order not found.");
+
+        const outfit = (appState.outfits || []).find((o) => o.id === ord.outfitId) || null;
+        const newId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
+        const now = Date.now();
+
+        const newOrder = {
+          ...ord,
+          id: newId,
+          status: "Pending Approval",
+          stepIndex: 0,
+          createdAt: now,
+          approvedAt: null,
+          payDeadline: null,
+          expired: false,
+          paymentProof: "",
+          paymentImage: "",
+          paymentScreenshot: "",
+          paymentRef: "",
+          paidAt: "",
+          receipt: null,
+          otpVerified: false,
+          deliveryOtp: "",
+          stepTimestamps: { Placed: new Date().toLocaleString() }
+        };
+
+        appState.orders = Array.isArray(appState.orders) ? appState.orders : [];
+        appState.orders.unshift(newOrder);
+
+        const ownerKey = newOrder.ownerDocKey || (typeof makeAccountKey === "function" ? makeAccountKey("owner", newOrder.ownerId) : "");
+        if (ownerKey && typeof pushNotification === "function") {
+          pushNotification(ownerKey, `New reorder request ${newId} for "${newOrder.outfitTitle}" (Size ${newOrder.size || "Free"}).`);
+        }
+
+        if (typeof persistStateV4 === "function") await persistStateV4();
+        else if (typeof persistState === "function") await persistState();
+
+        if (typeof renderOrders === "function") renderOrders();
+        showToast(`Order placed again (${newId}) for ${newOrder.outfitTitle} (${newOrder.size || "Free"})!`);
+      };
+
+      function syncPaymentTimersOnCards() {
+        const now = Date.now();
+        let stateChanged = false;
+
+        document.querySelectorAll(".order-card").forEach((card) => {
+          const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
+          const ord = m ? getOrderById(m[1]) : null;
+          if (!ord) return;
+
+          const isAwaiting = ord.status === "Awaiting Payment";
+          const isExpiredStatus = ord.status === "Payment Expired" || Boolean(ord.expired);
+
+          if (isAwaiting) {
+            const deadline = ensureDeadline(ord);
+            const left = deadline - now;
+
+            if (left <= 0) {
+              ord.status = "Payment Expired";
+              ord.expired = true;
+              stateChanged = true;
+            } else {
+              let timerEl = card.querySelector(".vh-v12-pay-timer");
+              if (!timerEl) {
+                timerEl = document.createElement("div");
+                timerEl.className = "banner-warn banner-box vh-v12-pay-timer";
+                const stepsEl = card.querySelector(".steps");
+                if (stepsEl && stepsEl.parentNode === card) {
+                  card.insertBefore(timerEl, stepsEl);
+                } else {
+                  card.prepend(timerEl);
+                }
+              }
+              timerEl.textContent = `Complete payment within ${formatRemaining(left)} (5 min window)`;
+              return;
+            }
+          }
+
+          if (ord.status === "Payment Expired" || isExpiredStatus) {
+            card.querySelectorAll(".vh-v12-pay-timer").forEach((el) => el.remove());
+
+            // Disable pay buttons on expired order
+            card.querySelectorAll("button, a").forEach((el) => {
+              const txt = (el.textContent || "").toLowerCase();
+              if (txt.includes("pay now") || txt.includes("complete payment") || txt.includes("submit payment")) {
+                el.style.display = "none";
+              }
+            });
+
+            let expBox = card.querySelector(".vh-v12-expired-box");
+            if (!expBox) {
+              expBox = document.createElement("div");
+              expBox.className = "banner-danger banner-box vh-v12-expired-box";
+              expBox.innerHTML = `
+                <div>5-minute payment timer expired.</div>
+                <div class="btn-row" style="margin-top:6px;">
+                  <button type="button" class="btn btn-primary" onclick="reorderSameOutfitV12('${ord.id}')">Order Again</button>
+                </div>
+              `;
+              card.appendChild(expBox);
+            }
+          }
+        });
+
+        if (stateChanged) {
+          saveJson(STATE_KEY, appState);
+          if (typeof renderOrders === "function") {
+            // Avoid infinite recursion by updating DOM directly for expired cards
+          }
+        }
+      }
+
+      const prevRender = window.renderOrders;
+      window.renderOrders = function() {
+        if (typeof prevRender === "function") prevRender.apply(this, arguments);
+        syncPaymentTimersOnCards();
+      };
+
+      // Live 1-second tick so the payment timer visibly counts down
+      if (!window.__vhV12PayTimerInterval) {
+        window.__vhV12PayTimerInterval = setInterval(() => {
+          const hasAwaiting = (appState.orders || []).some((o) => o && o.status === "Awaiting Payment");
+          if (hasAwaiting) {
+            syncPaymentTimersOnCards();
+          }
+        }, 1000);
+      }
     })();
 
   </script>
