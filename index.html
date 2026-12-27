@@ -551,20 +551,68 @@
       });
     }
 
+    const SYNC_CHANNEL = "vh_live_orders_listings_v2";
+    let syncBC = null;
+    try {
+      if ("BroadcastChannel" in window) {
+        syncBC = new BroadcastChannel(SYNC_CHANNEL);
+        syncBC.onmessage = (ev) => {
+          if (!ev || !ev.data) return;
+          if (Array.isArray(ev.data.listings)) listings = ev.data.listings;
+          if (Array.isArray(ev.data.orders)) orders = ev.data.orders;
+          renderAll();
+        };
+      }
+    } catch {}
+
+    function broadcastSync() {
+      try {
+        localStorage.setItem("vh_cache_listings_v2", JSON.stringify(listings));
+        localStorage.setItem("vh_cache_orders_v2", JSON.stringify(orders));
+      } catch {}
+      try {
+        if (syncBC) syncBC.postMessage({ listings, orders, ts: Date.now() });
+      } catch {}
+    }
+
+    function loadCachedSync() {
+      try {
+        const l = JSON.parse(localStorage.getItem("vh_cache_listings_v2") || "[]");
+        const o = JSON.parse(localStorage.getItem("vh_cache_orders_v2") || "[]");
+        if (Array.isArray(l) && l.length && !listings.length) listings = l;
+        if (Array.isArray(o) && o.length && !orders.length) orders = o;
+      } catch {}
+    }
+
     function attachLiveListeners() {
+      loadCachedSync();
       if (!db || !currentUser) return;
       unsubs.push(
-        db.collection(COLS.listings).orderBy("createdAt", "desc").onSnapshot((snap) => {
-          listings = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        db.collection(COLS.listings).onSnapshot((snap) => {
+          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          listings = docs;
+          broadcastSync();
           renderAll();
-        }, (err) => console.warn("Listings listener error:", err))
+        }, (err) => {
+          console.warn("Listings listener error:", err);
+          loadCachedSync();
+          renderAll();
+        })
       );
 
       unsubs.push(
-        db.collection(COLS.orders).orderBy("createdAt", "desc").onSnapshot((snap) => {
-          orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        db.collection(COLS.orders).onSnapshot((snap) => {
+          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          docs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          orders = docs;
+          broadcastSync();
           renderAll();
-        }, (err) => console.warn("Orders listener error:", err))
+        }, (err) => {
+          console.warn("Orders listener error:", err);
+          loadCachedSync();
+          renderAll();
+        })
       );
 
       unsubs.push(
@@ -817,7 +865,8 @@
       const grid = document.getElementById("savedOutfitsGrid");
       if (!grid || !currentUser) return;
       if (currentUser.role === "owner") {
-        const mine = listings.filter((o) => o.ownerUid === currentUser.uid);
+        const myH = normHandle(currentUser.handle || "");
+        const mine = listings.filter((o) => o.ownerUid === currentUser.uid || (myH && normHandle(o.ownerHandle || "") === myH));
         grid.innerHTML = mine.length
           ? mine.map((o) => productCardHtml(o, true)).join("")
           : `<div class="panel"><div class="meta-line">No outfits published yet. Use the Add tab.</div></div>`;
@@ -833,9 +882,10 @@
     function renderOrdersViews() {
       if (!currentUser) return;
       const isOwner = currentUser.role === "owner";
+      const myH = normHandle(currentUser.handle || "");
       const myOrders = isOwner
-        ? orders.filter((o) => o.ownerUid === currentUser.uid)
-        : orders.filter((o) => o.customerUid === currentUser.uid);
+        ? orders.filter((o) => o.ownerUid === currentUser.uid || (myH && normHandle(o.ownerHandle || "") === myH))
+        : orders.filter((o) => o.customerUid === currentUser.uid || (myH && normHandle(o.customerHandle || "") === myH));
 
       const renderCard = (ord) => {
         const step = Math.max(0, Math.min(Number(ord.stepIndex || 0), ORDER_STEPS.length - 1));
@@ -907,16 +957,22 @@
         const onlinePrice = Number(document.getElementById("outfitOnlinePrice").value || 0);
         const storePrice = Number(document.getElementById("outfitStorePrice").value || 0);
 
-        await db.collection(COLS.listings).add({
+        const newDoc = {
           ownerUid: currentUser.uid,
-          ownerHandle: currentUser.handle || "",
+          ownerHandle: normHandle(currentUser.handle || ""),
           storeName: currentUser.storeName || currentUser.name || "Store",
           title, desc, category, tags, onlinePrice, storePrice,
-          sizes: Array.from(selectedSizes),
-          photos: draftPhotos,
+          sizes: selectedSizes.size ? Array.from(selectedSizes) : ["Free Size"],
+          photos: draftPhotos.slice(0, 3),
           inStock: true,
           createdAt: Date.now()
-        });
+        };
+
+        // Optimistic local update so it shows instantly in Catalog & Explore
+        const ref = await db.collection(COLS.listings).add(newDoc);
+        listings.unshift({ id: ref.id, ...newDoc });
+        broadcastSync();
+        renderAll();
 
         e.target.reset();
         draftPhotos = [];
@@ -969,19 +1025,26 @@
       if (!item || !currentUser) return;
       const size = document.getElementById("ordSize").value;
       try {
-        await db.collection(COLS.orders).add({
+        const newOrd = {
           outfitId: item.id,
           outfitTitle: item.title,
-          ownerUid: item.ownerUid,
+          ownerUid: item.ownerUid || "",
+          ownerHandle: normHandle(item.ownerHandle || ""),
           storeName: item.storeName || "Store",
           customerUid: currentUser.uid,
+          customerHandle: normHandle(currentUser.handle || ""),
           customerName: currentUser.name || "Customer",
+          customerPhone: currentUser.phone || "",
           size,
           price: Number(item.onlinePrice || 0),
           status: "Pending Approval",
           stepIndex: 0,
           createdAt: Date.now()
-        });
+        };
+        const ordRef = await db.collection(COLS.orders).add(newOrd);
+        orders.unshift({ id: ordRef.id, ...newOrd });
+        broadcastSync();
+        renderAll();
         await db.collection(COLS.notifications).add({
           targetUid: item.ownerUid,
           text: `New order for ${item.title} (${size}) from ${currentUser.name}`,
