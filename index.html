@@ -2130,7 +2130,7 @@
         if (typeof showToast === "function") showToast("Outfit deleted.");
       };
 
-      function renderOwnerIncomingSafe() {
+      function renderOwnerIncomingSafe() { if (typeof window.vhV3RenderAllOrders === 'function') { window.vhV3RenderAllOrders(); return; }
         if (!sessionUser || sessionUser.role !== "owner") return;
         const listEl = document.getElementById("shopOrdersList");
         const bannerEl = document.getElementById("ownerPendingAlertBanner");
@@ -6538,7 +6538,7 @@
   </script>
 
   <script>
-    // --- VastraHub Version 1.1: Pre-Payment 5-Min Timer + Expired Order Again (Same Item & Size) ---
+    // --- VastraHub Version 3: Pre-Payment 5-Min Timer + Expired Order Again (Same Item & Size) ---
     (function applyVastraHubV11TimerAndOrderAgain() {
       const DEFAULT_PAY_WINDOW_MS = (typeof PAY_WINDOW_MS === "number" && PAY_WINDOW_MS > 0) ? PAY_WINDOW_MS : 5 * 60 * 1000;
 
@@ -6687,7 +6687,7 @@
         syncTimersAndButtons();
       };
 
-      setInterval(syncTimersAndButtons, 1000);
+      /* disabled-by-v3-unified */ void 0;
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", () => setTimeout(syncTimersAndButtons, 400));
       } else {
@@ -6917,11 +6917,11 @@
         syncSingleSourceTimers();
       };
 
-      setInterval(syncSingleSourceTimers, 1000);
+      /* disabled-by-v3-unified */ void 0;
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(syncSingleSourceTimers, 300));
+        document.addEventListener("DOMContentLoaded", () => /* disabled-by-v3-unified */ void 0);
       } else {
-        setTimeout(syncSingleSourceTimers, 300);
+        /* disabled-by-v3-unified */ void 0;
       }
     })();
 
@@ -7530,20 +7530,20 @@
         syncFlowCards();
       };
 
-      setInterval(syncFlowCards, 1000);
+      /* disabled-by-v3-unified */ void 0;
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(syncFlowCards, 300));
+        document.addEventListener("DOMContentLoaded", () => /* disabled-by-v3-unified */ void 0);
       } else {
-        setTimeout(syncFlowCards, 300);
+        /* disabled-by-v3-unified */ void 0;
       }
     })();
 
   </script>
 
   <script>
-    // --- VastraHub Version 1.1 Final Exact Flow Patch ---
+    // --- VastraHub Version 3 Final Exact Flow Patch ---
     (function applyVastraHubV11Flow() {
-      const APP_VER_LABEL = "Version 1.1";
+      const APP_VER_LABEL = "Version 3";
       const PAY_MS = 5 * 60 * 1000;
       const OTP_KEY = "vh_order_otps_v11";
 
@@ -7780,7 +7780,7 @@
         const now = Date.now();
         const rolePill = document.getElementById("rolePill");
         if (rolePill && sessionUser) {
-          rolePill.textContent = (sessionUser.role === "owner" ? "Shop Owner" : "Customer") + " · v1.1";
+          rolePill.textContent = (sessionUser.role === "owner" ? "Shop Owner" : "Customer") + " · v3";
         }
         document.querySelectorAll(".order-card").forEach((card) => {
           const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
@@ -7833,14 +7833,14 @@
         if (typeof prevRender === "function") prevRender.apply(this, arguments);
         syncV11Cards();
       };
-      setInterval(syncV11Cards, 1000);
-      setTimeout(syncV11Cards, 300);
+      /* disabled-by-v3-unified */ void 0;
+      /* disabled-by-v3-unified */ void 0;
     })();
 
   </script>
 
   <script>
-    // --- VastraHub Version 1.1 Permanent Account Deletion Patch ---
+    // --- VastraHub Version 3 Permanent Account Deletion Patch ---
     (function applyVastraHubPermanentDeletePatch() {
       const TOMBSTONE_KEY = "vh_deleted_accounts_v11";
 
@@ -8023,7 +8023,7 @@
 
 
   <script>
-    // --- VastraHub v2.1.1 Owner Tracker + Payment Timer Stop + Clean UI Patch ---
+    // --- VastraHub v3 Owner Tracker + Payment Timer Stop + Clean UI Patch ---
     (function vhV21OwnerTrackerPatch() {
       const PAY_MS = 5 * 60 * 1000;
       const OTP_KEY = "vh_order_otps_v21";
@@ -8140,7 +8140,7 @@
               orders: appState.orders || [],
               reviews: appState.reviews || [],
               notifications: appState.notifications || [],
-              appVersion: "v1.1",
+              appVersion: "v3",
               updatedAt: Date.now()
             }, { merge: true });
           } catch {}
@@ -8485,134 +8485,8 @@
         if (typeof prevRenderOrders === "function") prevRenderOrders.apply(this, arguments);
         renderAllSafe();
       };
-      setInterval(renderAllSafe, 1000);
-      setTimeout(renderAllSafe, 250);
-    })();
-  </script>
-
-  <script>
-    (function vhOwnerTrackerForceFix() {
-      const STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-      const OTP_KEY = "vh_order_otps_v21";
-
-      function readJson(k, fb) {
-        try { const v = JSON.parse(localStorage.getItem(k)); return v !== null ? v : fb; } catch { return fb; }
-      }
-      function writeJson(k, v) {
-        try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
-      }
-      function ensureOtp(ord) {
-        if (!ord) return "";
-        const m = readJson(OTP_KEY, {});
-        if (ord.deliveryOtp) { m[ord.id] = ord.deliveryOtp; writeJson(OTP_KEY, m); return ord.deliveryOtp; }
-        if (m[ord.id]) { ord.deliveryOtp = m[ord.id]; return ord.deliveryOtp; }
-        const otp = String(Math.floor(100000 + Math.random() * 900000));
-        ord.deliveryOtp = otp;
-        m[ord.id] = otp;
-        writeJson(OTP_KEY, m);
-        return otp;
-      }
-      function getStepIdx(ord) {
-        if (!ord) return 0;
-        const st = String(ord.status || "");
-        if (st === "Delivered") return 4;
-        if (st === "Out for Delivery") return 3;
-        if (st === "Packed") return 2;
-        if (st === "Confirmed") return 1;
-        if (st === "Payment Verification" || ord.paidAt) return 1;
-        return Math.max(0, Math.min(Number(ord.stepIndex || 0), 4));
-      }
-      function getThumb(ord) {
-        if (!ord) return "";
-        if (ord.outfitImage && String(ord.outfitImage).trim() && String(ord.outfitImage).trim() !== "0") return ord.outfitImage;
-        if (Array.isArray(ord.outfitPhotos) && ord.outfitPhotos[0]) return ord.outfitPhotos[0];
-        const o = (window.appState && appState.outfits || []).find((x) => x.id === ord.outfitId);
-        if (o) {
-          if (Array.isArray(o.photos) && o.photos[0]) return o.photos[0];
-          if (o.image) return o.image;
-        }
-        return "";
-      }
-
-      function injectTrackerIntoCards() {
-        const vBar = document.getElementById("appVersionBar");
-        if (vBar) vBar.style.setProperty("display", "none", "important");
-
-        const isOwner = Boolean(window.sessionUser && sessionUser.role === "owner");
-        const containers = ["shopOrdersList", "ownerHistoryList", "activeOrdersList", "customerHistoryList"];
-        containers.forEach((cid) => {
-          const box = document.getElementById(cid);
-          if (!box) return;
-          box.querySelectorAll(".order-card").forEach((card) => {
-            const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
-            const ordId = m ? m[1] : "";
-            const ord = (window.appState && appState.orders || []).find((o) => o.id === ordId) || null;
-            const stepIdx = ord ? getStepIdx(ord) : 1;
-
-            // Replace "0" box with clean thumbnail fallback
-            const thumb = getThumb(ord);
-            card.querySelectorAll("div, span, img").forEach((el) => {
-              if (el.tagName === "IMG") {
-                if (thumb && (!el.getAttribute("src") || el.getAttribute("src") === "0")) el.src = thumb;
-              } else if (el.children.length === 0 && (el.textContent || "").trim() === "0") {
-                if (thumb) {
-                  const img = document.createElement("img");
-                  img.src = thumb;
-                  img.alt = (ord && ord.outfitTitle) || "Outfit";
-                  img.style.cssText = "width:54px;height:66px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;";
-                  el.replaceWith(img);
-                } else {
-                  el.textContent = "VH";
-                }
-              }
-            });
-
-            // Always ensure 5-step tracker is visible
-            const stepsHtml = STEPS.map((lbl, idx) => `<div class="step ${idx <= stepIdx ? "done" : ""}">${lbl}</div>`).join("");
-            let stepsEl = card.querySelector(".steps");
-            if (!stepsEl) {
-              stepsEl = document.createElement("div");
-              stepsEl.className = "steps";
-              stepsEl.innerHTML = stepsHtml;
-              const btnRow = card.querySelector(".btn-row");
-              if (btnRow) card.insertBefore(stepsEl, btnRow);
-              else card.appendChild(stepsEl);
-            } else if (stepsEl.innerHTML !== stepsHtml) {
-              stepsEl.innerHTML = stepsHtml;
-            }
-
-            // Owner step buttons (Confirm Payment -> Mark Packed -> Out for Delivery -> Verify OTP & Mark Delivered)
-            if (isOwner && ordId && !card.querySelector(".vh-owner-step-row")) {
-              const row = document.createElement("div");
-              row.className = "btn-row vh-owner-step-row";
-              const st = (ord && ord.status) || "Active";
-              let btns = "";
-              if (st === "Pending Approval") {
-                btns = `<button type="button" class="btn btn-ok" onclick="vhOwnerConfirmPayment('${ordId}')">Confirm Order</button>`;
-              } else if (st === "Payment Verification" || st === "Active" || st === "Awaiting Payment") {
-                btns = `<button type="button" class="btn btn-ok" onclick="vhOwnerConfirmPayment('${ordId}')">Confirm Payment</button>`;
-              } else if (st === "Confirmed") {
-                btns = `<button type="button" class="btn btn-primary" onclick="vhOwnerMarkPacked('${ordId}')">Mark Packed</button>`;
-              } else if (st === "Packed") {
-                btns = `<button type="button" class="btn btn-primary" onclick="vhOpenOutForDeliveryModal('${ordId}')">Out for Delivery (OTP)</button>`;
-              } else if (st === "Out for Delivery") {
-                const otp = ensureOtp(ord || { id: ordId });
-                btns = `<span class="role-pill">OTP: ${otp}</span>` +
-                  (ord && ord.deliveryMode !== "self"
-                    ? `<button type="button" class="btn btn-ok" onclick="vhOwnerMarkDeliveredOnline('${ordId}')">Verify OTP &amp; Mark Delivered</button>`
-                    : "");
-              }
-              if (btns) {
-                row.innerHTML = btns;
-                card.appendChild(row);
-              }
-            }
-          });
-        });
-      }
-
-      setInterval(injectTrackerIntoCards, 800);
-      setTimeout(injectTrackerIntoCards, 200);
+      /* disabled-by-v3-unified */ void 0;
+      /* disabled-by-v3-unified */ void 0;
     })();
   </script>
 
@@ -8624,221 +8498,502 @@
 
   
 
+  
+
+  
+
+  
+
   <script>
-    (function vhV3CleanSinglePatch() {
+    (function vhV3UnifiedOrderEngine() {
       const STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
       const OTP_KEY = "vh_order_otps_v3";
-      let rafPending = false;
+      const CLOSED_STATUSES = ["Delivered", "Cancelled", "Rejected", "Payment Expired"];
+      const PAY_WINDOW = 5 * 60 * 1000;
 
       function readJson(k, fb) {
         try { const v = JSON.parse(localStorage.getItem(k)); return v !== null ? v : fb; } catch { return fb; }
       }
       function writeJson(k, v) {
         try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+      }
+      function normH(v) {
+        return String(v || "").trim().replace(/^owner_/, "").replace(/^customer_/, "").replace(/^@+/, "").toLowerCase();
+      }
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+      function fmtMMSS(ms) {
+        const total = Math.max(0, Math.ceil(ms / 1000));
+        const m = String(Math.floor(total / 60)).padStart(2, "0");
+        const s = String(total % 60).padStart(2, "0");
+        return `${m}:${s}`;
       }
       function getOtp(ord) {
         const m = readJson(OTP_KEY, {});
-        if (ord && ord.deliveryOtp) { m[ord.id] = String(ord.deliveryOtp); writeJson(OTP_KEY, m); return String(ord.deliveryOtp); }
-        if (ord && m[ord.id]) { ord.deliveryOtp = String(m[ord.id]); return ord.deliveryOtp; }
+        if (ord && ord.deliveryOtp) {
+          m[ord.id] = String(ord.deliveryOtp);
+          writeJson(OTP_KEY, m);
+          return String(ord.deliveryOtp);
+        }
+        if (ord && m[ord.id]) {
+          ord.deliveryOtp = String(m[ord.id]);
+          return ord.deliveryOtp;
+        }
         const otp = String(Math.floor(100000 + Math.random() * 900000));
-        if (ord && ord.id) { ord.deliveryOtp = otp; m[ord.id] = otp; writeJson(OTP_KEY, m); }
+        if (ord && ord.id) {
+          ord.deliveryOtp = otp;
+          m[ord.id] = otp;
+          writeJson(OTP_KEY, m);
+        }
         return otp;
+      }
+      function getThumb(ord) {
+        if (!ord) return "";
+        if (ord.outfitPhoto) return ord.outfitPhoto;
+        if (ord.photo) return ord.photo;
+        const o = (appState.outfits || []).find((x) => x && x.id === ord.outfitId);
+        if (!o) return "";
+        return (Array.isArray(o.photos) && o.photos[0]) || o.image || "";
+      }
+      function getDeadline(ord) {
+        if (!ord) return 0;
+        return Number(ord.paymentDeadline || ord.payDeadline || 0);
+      }
+      function isPaid(ord) {
+        if (!ord) return false;
+        const st = String(ord.status || "");
+        return Boolean(
+          ord.paidAt ||
+          ord.paymentProof ||
+          ord.paymentImage ||
+          ord.paymentScreenshot ||
+          ["Payment Verification", "Confirmed", "Packed", "Out for Delivery", "Delivered", "Active"].includes(st)
+        );
+      }
+      function normalizeOrder(ord) {
+        if (!ord) return;
+        const st = String(ord.status || "Pending Approval");
+        // Fix status/step mismatches from older data
+        if (st === "Delivered") {
+          if (ord.otpVerified || ord.deliveredAt) {
+            ord.otpVerified = true;
+            ord.deliveredAt = ord.deliveredAt || Date.now();
+            ord.stepIndex = 4;
+          } else {
+            ord.status = "Out for Delivery";
+            ord.stepIndex = 3;
+          }
+        } else if (st === "Out for Delivery") {
+          ord.stepIndex = 3;
+        } else if (st === "Packed") {
+          ord.stepIndex = 2;
+        } else if (st === "Confirmed" || st === "Active" || st === "Payment Verification") {
+          ord.stepIndex = Math.max(1, Math.min(Number(ord.stepIndex || 1), 3));
+        } else if (st === "Awaiting Payment") {
+          if (!getDeadline(ord)) {
+            const dl = Date.now() + PAY_WINDOW;
+            ord.paymentDeadline = dl;
+            ord.payDeadline = dl;
+          }
+          if (Date.now() >= getDeadline(ord) && !isPaid(ord)) {
+            ord.status = "Payment Expired";
+            ord.paymentDeadline = 0;
+            ord.payDeadline = 0;
+          }
+          ord.stepIndex = 0;
+        } else {
+          ord.stepIndex = 0;
+        }
+
+        if (isPaid(ord) || ["Delivered", "Cancelled", "Rejected", "Payment Expired"].includes(ord.status)) {
+          ord.paymentDeadline = 0;
+          ord.payDeadline = 0;
+        }
       }
 
       function computeStep(ord) {
         if (!ord) return 0;
         const st = String(ord.status || "");
-        if (st === "Delivered" && ord.otpVerified && ord.deliveredAt) return 4;
+        if (st === "Delivered" && (ord.otpVerified || ord.deliveredAt)) return 4;
         if (st === "Out for Delivery") return 3;
         if (st === "Packed") return 2;
-        if (st === "Confirmed") return 1;
-        if (st === "Payment Verification" || ord.paidAt) return Math.max(1, Math.min(Number(ord.stepIndex || 1), 3));
-        return Math.max(0, Math.min(Number(ord.stepIndex || 0), 3));
+        if (st === "Confirmed" || st === "Active" || st === "Payment Verification" || isPaid(ord)) return 1;
+        return 0;
       }
 
-      async function saveState() {
+      function renderStepsHtml(idxDone, isClosedBad) {
+        return `<div class="steps">${STEPS.map((lbl, i) => {
+          const done = !isClosedBad && i <= idxDone;
+          const style = done
+            ? "background:#16a34a !important;color:#ffffff !important;font-weight:800 !important;border:1px solid #15803d !important;"
+            : "background:var(--surface-3) !important;color:var(--muted) !important;font-weight:600 !important;border:1px solid transparent !important;";
+          return `<div class="step ${done ? "done" : ""}" style="${style}">${lbl}</div>`;
+        }).join("")}</div>`;
+      }
+
+      async function saveAll() {
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
         if (typeof window.persistStateV4 === "function") {
           try { await window.persistStateV4(); } catch {}
-        }
-        if (typeof window.persistState === "function") {
+        } else if (typeof window.persistState === "function") {
           try { await window.persistState(); } catch {}
         }
       }
 
-      function openOtpModal(orderId) {
-        const orders = (window.appState && Array.isArray(appState.orders)) ? appState.orders : [];
-        const ord = orders.find((o) => o && o.id === orderId) || { id: orderId };
+      function lockV3Header() {
+        const pill = document.getElementById("rolePill");
+        if (pill && window.sessionUser) {
+          const want = (sessionUser.role === "owner" ? "Shop Owner" : "Customer") + " · v3";
+          if (pill.textContent !== want) pill.textContent = want;
+        }
+        const vBar = document.getElementById("appVersionBar");
+        if (vBar) {
+          vBar.textContent = "Version 3";
+          vBar.style.setProperty("display", "none", "important");
+        }
+      }
+
+      // --- Clean Actions ---
+      window.vhV3OpenOtpModal = function(orderId) {
+        const ord = (appState.orders || []).find((o) => o && o.id === orderId);
+        if (!ord) return;
         const expectedOtp = getOtp(ord);
         const modalBg = document.getElementById("modalBg");
         const modalBox = document.getElementById("modalBox");
+        if (!modalBg || !modalBox) return;
 
-        if (modalBg && modalBox) {
-          modalBox.innerHTML = `
-            <div class="title-text">Delivery OTP Verification — ${orderId}</div>
-            <div class="meta-line">Customer OTP: <strong>${expectedOtp}</strong></div>
-            <input id="vhV3OtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" />
-            <div id="vhV3OtpErr" class="banner-danger banner-box" style="display:none;"></div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-ok" id="vhV3OtpConfirmBtn">Verify &amp; Mark Delivered</button>
-              <button type="button" class="btn" id="vhV3OtpCancelBtn">Cancel</button>
-            </div>
-          `;
-          modalBg.classList.add("open");
-          document.getElementById("vhV3OtpCancelBtn").onclick = () => modalBg.classList.remove("open");
-          document.getElementById("vhV3OtpConfirmBtn").onclick = async () => {
-            const val = (document.getElementById("vhV3OtpInput").value || "").trim();
-            const errEl = document.getElementById("vhV3OtpErr");
-            if (!val || val !== expectedOtp.trim()) {
-              errEl.style.display = "block";
-              errEl.textContent = "Wrong or missing OTP. Tracker stays locked until valid OTP is entered.";
-              return;
-            }
-            ord.otpVerified = true;
-            ord.deliveredAt = Date.now();
-            ord.status = "Delivered";
-            ord.stepIndex = 4;
-            ord.payDeadline = 0;
-            await saveState();
-            modalBg.classList.remove("open");
-            applyOnce();
-            if (typeof showToast === "function") showToast("OTP verified — Order Delivered.");
-          };
-          return;
-        }
-      }
+        modalBox.innerHTML = `
+          <div class="title-text">Verify Delivery OTP — ${esc(orderId)}</div>
+          <div class="meta-line">Order: <strong>${esc(ord.outfitTitle || "Outfit")}</strong> (${esc(ord.size || "Free")}) · ₹${ord.price || 0}</div>
+          <div class="banner-info banner-box">Customer 6-Digit OTP: <strong>${esc(expectedOtp)}</strong></div>
+          <input id="vhV3OtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" autocomplete="off" />
+          <div id="vhV3OtpErr" class="banner-danger banner-box" style="display:none;"></div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ok" id="vhV3OtpConfirmBtn">Verify &amp; Mark Delivered</button>
+            <button type="button" class="btn" id="vhV3OtpCancelBtn">Cancel</button>
+          </div>
+        `;
+        modalBg.classList.add("open");
+        setTimeout(() => {
+          const inp = document.getElementById("vhV3OtpInput");
+          if (inp) inp.focus();
+        }, 60);
+
+        document.getElementById("vhV3OtpCancelBtn").onclick = () => modalBg.classList.remove("open");
+        document.getElementById("vhV3OtpConfirmBtn").onclick = async () => {
+          const val = (document.getElementById("vhV3OtpInput").value || "").trim();
+          const errEl = document.getElementById("vhV3OtpErr");
+          if (!val || val !== expectedOtp.trim()) {
+            errEl.style.display = "block";
+            errEl.textContent = "Galat ya khaali OTP. Sahi 6-digit OTP daalo tabhi Delivered hoga.";
+            return;
+          }
+          ord.otpVerified = true;
+          ord.deliveredAt = Date.now();
+          ord.status = "Delivered";
+          ord.stepIndex = 4;
+          ord.paymentDeadline = 0;
+          ord.payDeadline = 0;
+          await saveAll();
+          modalBg.classList.remove("open");
+          window.vhV3RenderAllOrders();
+          if (typeof showToast === "function") showToast("OTP verified! Order marked Delivered.");
+        };
+      };
+
+      window.vhOwnerMarkDeliveredOnline = window.vhV3OpenOtpModal;
+      window.openVerifyCompleteModal = window.vhV3OpenOtpModal;
+
+      window.vhV3OwnerApprove = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o && o.id === orderId);
+        if (!ord) return;
+        const dl = Date.now() + PAY_WINDOW;
+        ord.status = "Awaiting Payment";
+        ord.approvedAt = Date.now();
+        ord.paymentDeadline = dl;
+        ord.payDeadline = dl;
+        ord.stepIndex = 0;
+        await saveAll();
+        window.vhV3RenderAllOrders();
+        if (typeof showToast === "function") showToast("Order approved! 5-min payment timer started.");
+      };
+
+      window.vhV3OwnerCancel = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o && o.id === orderId);
+        if (!ord) return;
+        ord.status = "Cancelled";
+        ord.paymentDeadline = 0;
+        ord.payDeadline = 0;
+        await saveAll();
+        window.vhV3RenderAllOrders();
+        if (typeof showToast === "function") showToast("Order cancelled.");
+      };
 
       window.vhV3AdvanceStep = async function(orderId, targetStep) {
-        const orders = (window.appState && Array.isArray(appState.orders)) ? appState.orders : [];
-        const ord = orders.find((o) => o && o.id === orderId);
+        const ord = (appState.orders || []).find((o) => o && o.id === orderId);
         if (!ord) return;
         if (targetStep >= 4) {
-          openOtpModal(orderId);
+          window.vhV3OpenOtpModal(orderId);
           return;
         }
         const names = ["Placed", "Confirmed", "Packed", "Out for Delivery"];
-        ord.stepIndex = Math.max(Number(ord.stepIndex || 0), targetStep);
+        ord.stepIndex = Math.max(computeStep(ord), targetStep);
         ord.status = names[ord.stepIndex] || "Confirmed";
         ord.paidAt = ord.paidAt || Date.now();
+        ord.paymentDeadline = 0;
         ord.payDeadline = 0;
-        await saveState();
-        applyOnce();
+        if (ord.status === "Out for Delivery") getOtp(ord);
+        await saveAll();
+        window.vhV3RenderAllOrders();
+        if (typeof showToast === "function") showToast(`Order updated: ${ord.status}`);
       };
 
-      window.vhOwnerMarkDeliveredOnline = function(orderId) {
-        openOtpModal(orderId);
+      window.vhV3RequestAgain = async function(orderId) {
+        const ord = (appState.orders || []).find((o) => o && o.id === orderId);
+        if (!ord) return;
+        ord.status = "Pending Approval";
+        ord.paymentDeadline = 0;
+        ord.payDeadline = 0;
+        ord.stepIndex = 0;
+        await saveAll();
+        window.vhV3RenderAllOrders();
+        if (typeof showToast === "function") showToast("Approval request sent again to shop owner.");
       };
 
-      function applyOnce() {
-        const rolePill = document.getElementById("rolePill");
-        if (rolePill && window.sessionUser) {
-          const want = (sessionUser.role === "owner" ? "Shop Owner" : "Customer") + " · v3";
-          if (rolePill.textContent !== want) rolePill.textContent = want;
+      function matchesOwner(ord) {
+        if (!sessionUser || sessionUser.role !== "owner" || !ord) return false;
+        const myH = normH(sessionUser.handle || sessionUser.id);
+        const myKey = String(sessionUser.docKey || "").toLowerCase();
+        const ordH = normH(ord.ownerId || ord.shopId || ord.sellerId);
+        const ordKey = String(ord.ownerDocKey || "").toLowerCase();
+        if (myKey && ordKey && myKey === ordKey) return true;
+        if (myH && ordH && myH === ordH) return true;
+        if (myH && ordKey.endsWith("_" + myH)) return true;
+        return false;
+      }
+
+      function matchesCustomer(ord) {
+        if (!sessionUser || sessionUser.role !== "customer" || !ord) return false;
+        const myH = normH(sessionUser.handle || sessionUser.id);
+        const myKey = String(sessionUser.docKey || "").toLowerCase();
+        const custH = normH(ord.customerId || (ord.customer && ord.customer.id));
+        const custKey = String(ord.customerDocKey || "").toLowerCase();
+        if (myKey && custKey && myKey === custKey) return true;
+        if (myH && custH && myH === custH) return true;
+        return false;
+      }
+
+      function buildOwnerCard(ord) {
+        const st = String(ord.status || "Pending Approval");
+        const paid = isPaid(ord);
+        const isClosedBad = st === "Cancelled" || st === "Rejected" || st === "Payment Expired";
+        const idxDone = computeStep(ord);
+        const thumb = getThumb(ord);
+        const custName = (ord.customer && ord.customer.name) || ord.customerId || "Customer";
+        const custPhone = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
+        const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "";
+        const proof = ord.paymentProof || ord.paymentImage || ord.paymentScreenshot || "";
+        const dl = getDeadline(ord);
+        const rem = st === "Awaiting Payment" && !paid && dl > 0 ? Math.max(0, dl - Date.now()) : 0;
+        const otp = (st === "Out for Delivery" || st === "Packed" || st === "Confirmed") ? getOtp(ord) : (ord.deliveryOtp || "");
+
+        let controlsHtml = "";
+        if (st === "Pending Approval") {
+          controlsHtml = `
+            <button type="button" class="btn btn-ok" onclick="vhV3OwnerApprove('${esc(ord.id)}')">Approve Order</button>
+            <button type="button" class="btn btn-danger" onclick="vhV3OwnerCancel('${esc(ord.id)}')">Cancel</button>
+          `;
+        } else if (st === "Awaiting Payment") {
+          controlsHtml = `
+            ${proof ? `<button type="button" class="btn" onclick="if(typeof openViewPaymentModal==='function')openViewPaymentModal('${esc(ord.id)}')">View Payment</button>` : ""}
+            <button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${esc(ord.id)}', 1)">Confirm Payment</button>
+            <button type="button" class="btn btn-danger" onclick="vhV3OwnerCancel('${esc(ord.id)}')">Cancel</button>
+          `;
+        } else if (st === "Payment Verification") {
+          controlsHtml = `
+            ${proof ? `<button type="button" class="btn" onclick="if(typeof openViewPaymentModal==='function')openViewPaymentModal('${esc(ord.id)}')">View Payment</button>` : ""}
+            <button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${esc(ord.id)}', 1)">Verify &amp; Confirm</button>
+          `;
+        } else if (st === "Confirmed" || st === "Active") {
+          controlsHtml = `
+            ${proof ? `<button type="button" class="btn" onclick="if(typeof openViewPaymentModal==='function')openViewPaymentModal('${esc(ord.id)}')">View Payment</button>` : ""}
+            <button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${esc(ord.id)}', 2)">Mark Packed</button>
+          `;
+        } else if (st === "Packed") {
+          controlsHtml = `
+            <button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${esc(ord.id)}', 3)">Out for Delivery</button>
+            <button type="button" class="btn btn-primary" onclick="vhV3OpenOtpModal('${esc(ord.id)}')">Verify OTP</button>
+          `;
+        } else if (st === "Out for Delivery") {
+          controlsHtml = `
+            <span class="role-pill">OTP: ${esc(otp)}</span>
+            <button type="button" class="btn btn-primary" onclick="vhV3OpenOtpModal('${esc(ord.id)}')">Verify OTP &amp; Mark Delivered</button>
+          `;
+        } else if (st === "Delivered") {
+          controlsHtml = `<span class="banner-ok banner-box">Delivered (OTP Verified)</span>`;
+        } else if (st === "Payment Expired") {
+          controlsHtml = `<span class="banner-danger banner-box">Payment Expired</span>`;
+        } else {
+          controlsHtml = `<span class="banner-danger banner-box">${esc(st)}</span>`;
         }
 
-        const vBar = document.getElementById("appVersionBar");
-        if (vBar) vBar.style.setProperty("display", "none", "important");
-
-        const orders = (window.appState && Array.isArray(appState.orders)) ? appState.orders : [];
-        orders.forEach((o) => {
-          if (!o) return;
-          if (o.status === "Delivered" && !o.otpVerified) {
-            o.status = "Out for Delivery";
-            o.stepIndex = 3;
-          }
-          if (o.paidAt || ["Confirmed", "Packed", "Out for Delivery", "Delivered"].includes(o.status)) {
-            o.payDeadline = 0;
-          }
-        });
-
-        const isOwner = Boolean(window.sessionUser && sessionUser.role === "owner");
-        ["shopOrdersList", "ownerHistoryList", "activeOrdersList", "customerHistoryList"].forEach((cid) => {
-          const box = document.getElementById(cid);
-          if (!box) return;
-          box.querySelectorAll(".order-card").forEach((card) => {
-            const m = /(ORD-[A-Za-z0-9_-]+)/.exec(card.textContent || "");
-            const ordId = m ? m[1] : "";
-            const ord = orders.find((x) => x && x.id === ordId) || null;
-            const isCancelled = (ord && ord.status === "Cancelled") || /\bCancelled\b/i.test(card.textContent || "");
-            const isExpired = (ord && ord.status === "Payment Expired") || /\bPayment Expired\b/i.test(card.textContent || "");
-            const idxDone = computeStep(ord);
-            const sig = `${ordId}|${ord ? ord.status : ""}|${idxDone}|${ord && ord.otpVerified ? 1 : 0}|${isOwner ? 1 : 0}|${isCancelled ? 1 : 0}|${isExpired ? 1 : 0}`;
-            if (card.getAttribute("data-vhv3-sig") === sig) return;
-            card.setAttribute("data-vhv3-sig", sig);
-
-            let stepsEl = card.querySelector(".steps");
-            if (!stepsEl) {
-              stepsEl = document.createElement("div");
-              stepsEl.className = "steps";
-              stepsEl.innerHTML = STEPS.map((lbl) => `<div class="step">${lbl}</div>`).join("");
-              const btnRow = card.querySelector(".btn-row");
-              if (btnRow) card.insertBefore(stepsEl, btnRow);
-              else card.appendChild(stepsEl);
-            } else if (stepsEl.children.length !== 5) {
-              stepsEl.innerHTML = STEPS.map((lbl) => `<div class="step">${lbl}</div>`).join("");
-            }
-
-            Array.from(stepsEl.children).forEach((el, i) => {
-              const done = i <= idxDone;
-              el.classList.toggle("done", done);
-              if (done) {
-                el.style.setProperty("background", "#16a34a", "important");
-                el.style.setProperty("color", "#ffffff", "important");
-                el.style.setProperty("font-weight", "800", "important");
-                el.style.setProperty("border", "1px solid #15803d", "important");
-              } else {
-                el.style.setProperty("background", isCancelled || isExpired ? "#e5e7eb" : "var(--surface-3)", "important");
-                el.style.setProperty("color", "var(--muted)", "important");
-                el.style.setProperty("font-weight", "600", "important");
-                el.style.setProperty("border", "1px solid transparent", "important");
-              }
-            });
-
-            if (ord && (ord.paidAt || idxDone >= 1)) {
-              card.querySelectorAll(".timer-pill").forEach((t) => t.remove());
-            }
-
-            if (isOwner && ordId && !isCancelled && !isExpired) {
-              let bar = card.querySelector(".vh-v3-controls");
-              if (!bar) {
-                bar = document.createElement("div");
-                bar.className = "btn-row vh-v3-controls";
-                card.appendChild(bar);
-              }
-              const otp = getOtp(ord || { id: ordId });
-              const doneVerified = ord && ord.status === "Delivered" && ord.otpVerified;
-              if (doneVerified) {
-                bar.innerHTML = `<span class="banner-ok banner-box">Delivered (OTP Verified)</span>`;
-              } else {
-                const nextBtn = idxDone < 1
-                  ? `<button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${ordId}', 1)">Mark Confirmed</button>`
-                  : idxDone < 2
-                    ? `<button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${ordId}', 2)">Mark Packed</button>`
-                    : `<button type="button" class="btn btn-ok" onclick="vhV3AdvanceStep('${ordId}', 3)">Out for Delivery</button>`;
-                bar.innerHTML =
-                  nextBtn +
-                  `<span class="role-pill">OTP: ${otp}</span>` +
-                  `<button type="button" class="btn btn-primary" onclick="vhV3AdvanceStep('${ordId}', 4)">Verify OTP &amp; Mark Delivered</button>`;
-              }
-            }
-          });
-        });
+        return `
+          <div class="order-card ${st === "Pending Approval" || st === "Payment Verification" ? "urgent-border" : ""}" data-order-id="${esc(ord.id)}">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
+                  <span class="role-pill">${esc(st)}</span>
+                </div>
+                <div class="meta-line">Customer: <strong>${esc(custName)}</strong>${custPhone ? ` · ${esc(custPhone)}` : ""}</div>
+                <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
+                ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
+              </div>
+            </div>
+            ${st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer: ${fmtMMSS(rem)}</div>` : ""}
+            ${renderStepsHtml(idxDone, isClosedBad)}
+            <div class="btn-row">${controlsHtml}</div>
+          </div>
+        `;
       }
 
-      function scheduleApply() {
-        if (rafPending) return;
-        rafPending = true;
-        requestAnimationFrame(() => {
-          rafPending = false;
-          applyOnce();
-        });
+      function buildCustomerCard(ord) {
+        const st = String(ord.status || "Pending Approval");
+        const paid = isPaid(ord);
+        const isClosedBad = st === "Cancelled" || st === "Rejected" || st === "Payment Expired";
+        const idxDone = computeStep(ord);
+        const thumb = getThumb(ord);
+        const dl = getDeadline(ord);
+        const rem = st === "Awaiting Payment" && !paid && dl > 0 ? Math.max(0, dl - Date.now()) : 0;
+        const otp = st === "Out for Delivery" ? getOtp(ord) : "";
+
+        let controlsHtml = "";
+        if (st === "Pending Approval") {
+          controlsHtml = `<span class="banner-warn banner-box">Waiting for shop owner approval</span>`;
+        } else if (st === "Awaiting Payment" && !paid) {
+          controlsHtml = `<button type="button" class="btn btn-primary" onclick="if(typeof openV1PayModal==='function')openV1PayModal('${esc(ord.id)}');else if(typeof openPaymentModal==='function')openPaymentModal('${esc(ord.id)}');">Pay Now &amp; Confirm</button>`;
+        } else if (st === "Payment Expired") {
+          controlsHtml = `<button type="button" class="btn btn-primary" onclick="vhV3RequestAgain('${esc(ord.id)}')">Request Again to Approve</button>`;
+        } else if (st === "Out for Delivery") {
+          controlsHtml = `<span class="banner-info banner-box">Share Delivery OTP: <strong>${esc(otp)}</strong></span>`;
+        } else if (st === "Delivered") {
+          controlsHtml = `<span class="banner-ok banner-box">Delivered (OTP Verified)</span>`;
+        } else if (st === "Cancelled" || st === "Rejected") {
+          controlsHtml = `<span class="banner-danger banner-box">${esc(st)}</span>`;
+        }
+
+        return `
+          <div class="order-card" data-order-id="${esc(ord.id)}">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
+                  <span class="role-pill">${esc(st)}</span>
+                </div>
+                <div class="meta-line">Store: <strong>${esc(ord.storeName || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
+              </div>
+            </div>
+            ${st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer: ${fmtMMSS(rem)}</div>` : ""}
+            ${renderStepsHtml(idxDone, isClosedBad)}
+            ${controlsHtml ? `<div class="btn-row">${controlsHtml}</div>` : ""}
+          </div>
+        `;
       }
 
-      const observer = new MutationObserver(scheduleApply);
+      window.vhV3RenderAllOrders = function() {
+        lockV3Header();
+        if (!window.sessionUser) return;
+        const all = Array.isArray(appState.orders) ? appState.orders : [];
+        all.forEach(normalizeOrder);
+
+        const isOwner = sessionUser.role === "owner";
+        const mine = all.filter(isOwner ? matchesOwner : matchesCustomer);
+        const active = mine.filter((o) => !CLOSED_STATUSES.includes(o.status));
+        const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status));
+
+        if (isOwner) {
+          const sumEl = document.getElementById("ownerOrdersSummaryText");
+          const bannerEl = document.getElementById("ownerPendingAlertBanner");
+          const pendingCnt = active.filter((o) => o.status === "Pending Approval" || o.status === "Payment Verification").length;
+          if (sumEl) sumEl.textContent = `${pendingCnt} Pending · ${active.length} Active · ${mine.length} Total`;
+          if (bannerEl) {
+            bannerEl.style.display = pendingCnt > 0 ? "block" : "none";
+            bannerEl.textContent = `${pendingCnt} order(s) waiting for your approval or payment confirmation.`;
+          }
+
+          const shopEl = document.getElementById("shopOrdersList");
+          if (shopEl) {
+            shopEl.innerHTML = active.length
+              ? active.map(buildOwnerCard).join("")
+              : `<div class="panel"><div class="meta-line">No active incoming orders right now.</div></div>`;
+          }
+
+          const histEl = document.getElementById("ownerHistoryList");
+          if (histEl) {
+            const q = (document.getElementById("ownerHistorySearch")?.value || "").trim().toLowerCase();
+            const filtered = history.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
+            histEl.innerHTML = filtered.length
+              ? filtered.map(buildOwnerCard).join("")
+              : `<div class="panel"><div class="meta-line">No order history yet.</div></div>`;
+          }
+        } else {
+          const activeEl = document.getElementById("activeOrdersList");
+          if (activeEl) {
+            activeEl.innerHTML = active.length
+              ? active.map(buildCustomerCard).join("")
+              : `<div class="panel"><div class="meta-line">No active orders yet.</div></div>`;
+          }
+
+          const histEl = document.getElementById("customerHistoryList");
+          if (histEl) {
+            const q = (document.getElementById("customerHistorySearch")?.value || "").trim().toLowerCase();
+            const filtered = history.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
+            histEl.innerHTML = filtered.length
+              ? filtered.map(buildCustomerCard).join("")
+              : `<div class="panel"><div class="meta-line">No order history yet.</div></div>`;
+          }
+        }
+      };
+
+      // Single source of truth for renderOrders
+      window.renderOrders = window.vhV3RenderAllOrders;
+
+      // Lightweight 1-second timer: ONLY updates countdown text in-place (ZERO DOM rebuild, ZERO flicker)
+      setInterval(() => {
+        lockV3Header();
+        if (!window.sessionUser) return;
+        let expiredNow = false;
+        document.querySelectorAll("[data-vh-countdown]").forEach((el) => {
+          const oid = el.getAttribute("data-vh-countdown");
+          const ord = (appState.orders || []).find((o) => o && o.id === oid);
+          if (!ord || ord.status !== "Awaiting Payment" || isPaid(ord)) {
+            el.remove();
+            return;
+          }
+          const dl = getDeadline(ord);
+          const rem = Math.max(0, dl - Date.now());
+          if (rem <= 0) {
+            ord.status = "Payment Expired";
+            ord.paymentDeadline = 0;
+            ord.payDeadline = 0;
+            expiredNow = true;
+          } else {
+            el.textContent = `Payment Timer: ${fmtMMSS(rem)}`;
+          }
+        });
+        if (expiredNow) {
+          saveAll();
+          window.vhV3RenderAllOrders();
+        }
+      }, 1000);
+
       window.addEventListener("DOMContentLoaded", () => {
-        applyOnce();
-        observer.observe(document.body, { childList: true, subtree: true });
+        setTimeout(window.vhV3RenderAllOrders, 150);
       });
-      setTimeout(applyOnce, 120);
+      setTimeout(window.vhV3RenderAllOrders, 150);
     })();
   </script>
 </body>
