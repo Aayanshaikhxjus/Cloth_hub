@@ -6926,5 +6926,168 @@
     })();
 
   </script>
+
+  <script>
+    // --- VastraHub Auth Role-Isolation & Local/Cloud Account Survival Patch ---
+    (function applyVastraHubAuthRoleIsolation() {
+      const LOCAL_ACCOUNTS_BACKUP_KEY = "vh_accounts_backup_v1";
+      const LOCAL_SESSION_KEY = "vh_session_v12";
+
+      function normEmail(v) {
+        return String(v || "").trim().toLowerCase();
+      }
+      function normHandle(v) {
+        const s = String(v || "").trim().toLowerCase().replace(/\s+/g, "");
+        if (!s) return "";
+        return s.startsWith("@") ? s : "@" + s;
+      }
+      function roleDocKey(role, handleOrEmail) {
+        const r = role === "owner" ? "owner" : "customer";
+        const h = normHandle(handleOrEmail);
+        return `${r}_${h}`;
+      }
+
+      // Backup accounts whenever persisted
+      function backupAccounts() {
+        try {
+          if (accountsMap && typeof accountsMap === "object") {
+            localStorage.setItem(LOCAL_ACCOUNTS_BACKUP_KEY, JSON.stringify(accountsMap));
+          }
+        } catch {}
+      }
+
+      function restoreAccountsFromBackup() {
+        try {
+          const raw = localStorage.getItem(LOCAL_ACCOUNTS_BACKUP_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            accountsMap = { ...parsed, ...(accountsMap || {}) };
+            localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsMap));
+          }
+        } catch {}
+      }
+
+      // Override role-scoped account resolution so same email can belong to BOTH customer & owner independently
+      window.findAccountByEmail = function(email, preferredRole = "") {
+        restoreAccountsFromBackup();
+        const target = normEmail(email);
+        if (!target) return null;
+        const list = Object.values(accountsMap || {}).filter(Boolean);
+        const matchEmail = (a) => normEmail(a.email || a.userEmail || a.googleEmail) === target;
+        if (preferredRole === "owner" || preferredRole === "customer") {
+          return list.find((a) => a.role === preferredRole && matchEmail(a)) || null;
+        }
+        return list.find(matchEmail) || null;
+      };
+
+      const origResolveCloud = window.resolveAccountByEmailCloud;
+      window.resolveAccountByEmailCloud = async function(email, preferredRole = "") {
+        restoreAccountsFromBackup();
+        const target = normEmail(email);
+        if (!target) return null;
+        const localHit = window.findAccountByEmail(target, preferredRole);
+        if (localHit) return localHit;
+        if (typeof origResolveCloud === "function") {
+          const cloudHit = await origResolveCloud(target, preferredRole);
+          if (cloudHit && (!preferredRole || cloudHit.role === preferredRole)) {
+            backupAccounts();
+            return cloudHit;
+          }
+        }
+        return null;
+      };
+
+      // Handle login with strict role isolation + email/handle lookup
+      window.handleLogin = async function(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        restoreAccountsFromBackup();
+
+        const role = (document.getElementById("loginRole")?.value || "customer") === "owner" ? "owner" : "customer";
+        const rawId = String(document.getElementById("loginId")?.value || "").trim();
+        const pass = String(document.getElementById("loginPass")?.value || "");
+        const hint = document.getElementById("loginWrongHint");
+        if (hint) hint.style.display = "none";
+
+        if (!rawId) return alert("Please enter your User ID (@handle) or Email.");
+
+        let acc = null;
+        if (rawId.includes("@") && rawId.includes(".")) {
+          acc = await window.resolveAccountByEmailCloud(rawId, role);
+        } else {
+          const h = normHandle(rawId);
+          const dk = roleDocKey(role, h);
+          acc = (accountsMap && accountsMap[dk]) ||
+            Object.values(accountsMap || {}).find((a) => a && a.role === role && normHandle(a.handle || a.id) === h) || null;
+          if (!acc && typeof db !== "undefined" && db) {
+            try {
+              const snap = await db.collection("vh_accounts_v12").doc(dk).get();
+              if (snap.exists) {
+                acc = { ...snap.data(), docKey: dk };
+                accountsMap[dk] = acc;
+                backupAccounts();
+              }
+            } catch {}
+          }
+        }
+
+        if (!acc || acc.role !== role) {
+          return alert(`No ${role === "owner" ? "Shop Owner" : "Customer"} account found for "${rawId}". Check your role selector or register for ${role}.`);
+        }
+
+        // Password check (skip if Google-only account without password)
+        if (acc.password && pass !== acc.password) {
+          if (hint) hint.style.display = "inline";
+          return alert("Incorrect password for this account.");
+        }
+
+        sessionUser = { ...acc, role };
+        try { localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(sessionUser)); } catch {}
+        backupAccounts();
+        if (typeof syncShell === "function") syncShell();
+        if (typeof showToast === "function") showToast(`Logged in as ${role === "owner" ? "Shop Owner" : "Customer"} (${acc.id})`);
+      };
+
+      // Ensure Logout only clears current session, never accounts/catalog/orders
+      window.logoutAccount = function() {
+        backupAccounts();
+        sessionUser = null;
+        try { localStorage.removeItem(LOCAL_SESSION_KEY); } catch {}
+        try { if (auth && auth.signOut) auth.signOut().catch(() => {}); } catch {}
+        const shell = document.getElementById("appShell");
+        const gate = document.getElementById("authGate");
+        if (shell) shell.style.display = "none";
+        if (gate) gate.style.display = "block";
+        if (typeof showToast === "function") showToast("Logged out. Your saved data is safe.");
+      };
+
+      // In-app permanent account reset (keeps other users & orders safe unless owned by deleted account)
+      window.deleteAccountPermanently = async function() {
+        if (!sessionUser) return;
+        const ok = confirm(`Permanently delete ONLY your ${sessionUser.role} account (${sessionUser.id}) inside VastraHub? Other accounts & store history stay safe.`);
+        if (!ok) return;
+        const dk = sessionUser.docKey || roleDocKey(sessionUser.role, sessionUser.id);
+        try {
+          if (accountsMap && accountsMap[dk]) delete accountsMap[dk];
+          localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsMap || {}));
+          backupAccounts();
+        } catch {}
+        try {
+          if (typeof db !== "undefined" && db && dk) {
+            await db.collection("vh_accounts_v12").doc(dk).delete();
+          }
+        } catch {}
+        window.logoutAccount();
+        if (typeof showToast === "function") showToast("Account deleted inside app.");
+      };
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", restoreAccountsFromBackup);
+      } else {
+        restoreAccountsFromBackup();
+      }
+    })();
+
+  </script>
 </body>
 </html>
