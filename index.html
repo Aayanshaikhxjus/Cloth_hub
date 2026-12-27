@@ -8643,8 +8643,8 @@
 
       function lockV3Header() {
         const pill = document.getElementById("rolePill");
-        if (pill && window.sessionUser) {
-          const want = (sessionUser.role === "owner" ? "Shop Owner" : "Customer") + " · v3";
+        const su = (typeof sessionUser !== 'undefined' ? sessionUser : window.sessionUser); if (pill && su) {
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v3";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
@@ -8905,7 +8905,7 @@
 
       window.vhV3RenderAllOrders = function() {
         lockV3Header();
-        if (!window.sessionUser) return;
+        const su = (typeof sessionUser !== 'undefined' ? sessionUser : window.sessionUser); if (!su) return;
         const all = Array.isArray(appState.orders) ? appState.orders : [];
         all.forEach(normalizeOrder);
 
@@ -8964,7 +8964,7 @@
       // Lightweight 1-second timer: ONLY updates countdown text in-place (ZERO DOM rebuild, ZERO flicker)
       setInterval(() => {
         lockV3Header();
-        if (!window.sessionUser) return;
+        const su = (typeof sessionUser !== 'undefined' ? sessionUser : window.sessionUser); if (!su) return;
         let expiredNow = false;
         document.querySelectorAll("[data-vh-countdown]").forEach((el) => {
           const oid = el.getAttribute("data-vh-countdown");
