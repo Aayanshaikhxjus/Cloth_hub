@@ -2247,7 +2247,11 @@
           if (!snap || !snap.exists) return;
           const data = snap.data() || {};
           if (Array.isArray(data.outfits) && data.outfits.length) appState.outfits = data.outfits;
-          if (Array.isArray(data.orders)) appState.orders = data.orders;
+          if (Array.isArray(data.orders)) {
+            appState.orders = typeof window.vhV11MergeCloudOrders === "function"
+              ? window.vhV11MergeCloudOrders(data.orders)
+              : data.orders;
+          }
           try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
           safeRefreshAll();
         }, (err) => console.warn("Snapshot error:", err));
@@ -2898,9 +2902,15 @@
             const d = doc.data();
             const prevNotifs = appState.notifications || [];
             appState.outfits = Array.isArray(d.outfits) ? d.outfits : [];
-            appState.orders = Array.isArray(d.orders) ? d.orders : [];
+            const incomingOrders = Array.isArray(d.orders) ? d.orders : [];
+            appState.orders = typeof window.vhV11MergeCloudOrders === "function"
+              ? window.vhV11MergeCloudOrders(incomingOrders)
+              : incomingOrders;
             appState.reviews = Array.isArray(d.reviews) ? d.reviews : [];
-            appState.notifications = Array.isArray(d.notifications) ? d.notifications : [];
+            const incomingNotifs = Array.isArray(d.notifications) ? d.notifications : [];
+            appState.notifications = typeof window.vhV11FilterClearedNotifs === "function"
+              ? window.vhV11FilterClearedNotifs(incomingNotifs)
+              : incomingNotifs;
             saveJson(STATE_KEY, appState);
             if (sessionUser) {
               const prevIds = new Set(prevNotifs.map((x) => x.id));
@@ -6310,13 +6320,15 @@
   
 
   <script>
-    // --- VastraHub v1.1 Unified Order Flow + Clear History + Notification Clear Engine ---
+    // --- VastraHub v1.1-v2 Unified Order Flow + Anti-Revert Cloud Sync + Home Cross (X) Dismiss ---
     (function vhV11OrderEngine() {
       const STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
       const CLOSED_STATUSES = ["Delivered", "Cancelled", "Rejected", "Payment Expired (Closed)"];
       const PAY_WINDOW_MS_V11 = 5 * 60 * 1000;
       const OTP_STORE_KEY = "vh_v21_otps";
       const ADDR_STORE_KEY = "vh_v21_saved_addrs";
+      const ORDER_PATCH_KEY = "vh_v11_order_patches";
+      const CLEARED_NOTIFS_KEY = "vh_v11_cleared_notifs";
 
       // Fast Splash Boot
       function dismissSplashFast() {
@@ -6428,13 +6440,177 @@
         if (typeof ord.paymentProof === "string") return ord.paymentProof;
         return ord.paymentImage || ord.paymentScreenshot || "";
       }
-      async function saveAll() {
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
-        if (typeof window.persistStateV4 === "function") {
-          try { await window.persistStateV4(); return; } catch {}
+
+      // ============================================================
+      // ANTI-REVERT PERSISTENCE & MERGE ENGINE (FIXES ALL VIDEO BUGS)
+      // ============================================================
+      function stripUndefined(obj) {
+        try { return JSON.parse(JSON.stringify(obj)); } catch { return obj; }
+      }
+
+      function compactOrderForCloud(ord) {
+        const copy = stripUndefined(ord || {});
+        // Remove giant redundant base64 outfitImage if outfitId exists (UI looks it up from appState.outfits)
+        if (copy.outfitId && typeof copy.outfitImage === "string" && copy.outfitImage.startsWith("data:image/") && copy.outfitImage.length > 8000) {
+          copy.outfitImage = "";
         }
-        if (typeof persistState === "function") {
-          try { await persistState(); } catch {}
+        if (copy.outfitId && typeof copy.outfitPhoto === "string" && copy.outfitPhoto.startsWith("data:image/") && copy.outfitPhoto.length > 8000) {
+          copy.outfitPhoto = "";
+        }
+        return copy;
+      }
+
+      function saveLocalOrderPatch(ord) {
+        if (!ord || !ord.id) return;
+        ord.updatedAt = Date.now();
+        const patches = readJson(ORDER_PATCH_KEY, {});
+        patches[ord.id] = compactOrderForCloud(ord);
+        // Keep patch map reasonable (last 120 orders)
+        const keys = Object.keys(patches);
+        if (keys.length > 120) {
+          keys.sort((a, b) => Number(patches[a]?.updatedAt || 0) - Number(patches[b]?.updatedAt || 0));
+          keys.slice(0, keys.length - 120).forEach((k) => delete patches[k]);
+        }
+        writeJson(ORDER_PATCH_KEY, patches);
+      }
+
+      function pickNewerOrder(cloudOrd, localOrd) {
+        if (!cloudOrd) return localOrd;
+        if (!localOrd) return cloudOrd;
+        const cTs = Number(cloudOrd.updatedAt || 0);
+        const lTs = Number(localOrd.updatedAt || 0);
+
+        // Always keep per-role home-screen dismiss flags once set
+        const hiddenOwner = Boolean(cloudOrd.hiddenFromOwnerHome || localOrd.hiddenFromOwnerHome);
+        const hiddenCust = Boolean(cloudOrd.hiddenFromCustomerHome || localOrd.hiddenFromCustomerHome);
+        // Always keep WA sent flags once set
+        const selfCustSent = Boolean(cloudOrd.selfCustomerWaSent || localOrd.selfCustomerWaSent);
+        const selfBoySent = Boolean(cloudOrd.selfBoyWaSent || localOrd.selfBoyWaSent);
+
+        const winner = lTs > cTs ? { ...cloudOrd, ...localOrd } : { ...localOrd, ...cloudOrd };
+        if (hiddenOwner) winner.hiddenFromOwnerHome = true;
+        if (hiddenCust) winner.hiddenFromCustomerHome = true;
+        if (selfCustSent) winner.selfCustomerWaSent = true;
+        if (selfBoySent) winner.selfBoyWaSent = true;
+        winner.updatedAt = Math.max(cTs, lTs);
+        return winner;
+      }
+
+      window.vhV11MergeCloudOrders = function(cloudOrders) {
+        const patches = readJson(ORDER_PATCH_KEY, {});
+        const curMap = new Map();
+        (appState.orders || []).forEach((o) => { if (o && o.id) curMap.set(o.id, o); });
+
+        const mergedMap = new Map();
+        (Array.isArray(cloudOrders) ? cloudOrders : []).forEach((co) => {
+          if (!co || !co.id) return;
+          let best = co;
+          if (curMap.has(co.id)) best = pickNewerOrder(best, curMap.get(co.id));
+          if (patches[co.id]) best = pickNewerOrder(best, patches[co.id]);
+          mergedMap.set(co.id, best);
+        });
+
+        // Also keep any freshly created local orders not yet in vh_state_v12/main
+        Object.values(patches).forEach((po) => {
+          if (!po || !po.id) return;
+          if (!mergedMap.has(po.id)) {
+            mergedMap.set(po.id, po);
+          }
+        });
+
+        return Array.from(mergedMap.values()).sort((a, b) => {
+          const ta = Number(a.createdAtMs || a.approvedAt || a.updatedAt || 0);
+          const tb = Number(b.createdAtMs || b.approvedAt || b.updatedAt || 0);
+          return tb - ta;
+        });
+      };
+
+      window.vhV11FilterClearedNotifs = function(notifs) {
+        const cleared = new Set(readJson(CLEARED_NOTIFS_KEY, []));
+        if (!cleared.size) return Array.isArray(notifs) ? notifs : [];
+        return (Array.isArray(notifs) ? notifs : []).filter((n) => n && !cleared.has(n.id));
+      };
+
+      // Per-order Firestore sync collection (never hits 1MB limit!)
+      let ordersSubAttached = false;
+      function attachPerOrderCloudSync() {
+        if (ordersSubAttached || typeof db === "undefined" || !db) return;
+        ordersSubAttached = true;
+        try {
+          db.collection("vh_orders_v11").onSnapshot((snap) => {
+            if (!snap || snap.empty) return;
+            const byId = new Map();
+            (appState.orders || []).forEach((o) => { if (o && o.id) byId.set(o.id, o); });
+            const patches = readJson(ORDER_PATCH_KEY, {});
+            let changed = false;
+
+            snap.forEach((doc) => {
+              const d = doc.data();
+              if (!d || !d.id) return;
+              const existing = byId.get(d.id);
+              let best = existing ? pickNewerOrder(d, existing) : d;
+              if (patches[d.id]) best = pickNewerOrder(best, patches[d.id]);
+              byId.set(d.id, best);
+              changed = true;
+            });
+
+            if (changed) {
+              appState.orders = Array.from(byId.values());
+              try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+              window.vhV21RenderAllOrders();
+            }
+          }, (err) => console.warn("vh_orders_v11 listener note:", err));
+        } catch {}
+      }
+
+      async function syncSingleOrderToCloud(ord) {
+        if (!ord || !ord.id) return;
+        saveLocalOrderPatch(ord);
+        if (typeof db !== "undefined" && db) {
+          try {
+            const cleanOrd = compactOrderForCloud(ord);
+            await db.collection("vh_orders_v11").doc(ord.id).set(cleanOrd, { merge: true });
+          } catch (err) {
+            console.warn("vh_orders_v11 write warning:", err);
+          }
+        }
+      }
+
+      async function saveAll(changedOrder) {
+        if (changedOrder && changedOrder.id) {
+          saveLocalOrderPatch(changedOrder);
+        }
+        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+
+        // 1. Always write the changed order to its own tiny Firestore doc first
+        if (changedOrder && changedOrder.id) {
+          await syncSingleOrderToCloud(changedOrder);
+        }
+
+        // 2. Write compact size-safe state to vh_state_v12/main (keeps doc well under 1MB)
+        if (typeof db !== "undefined" && db) {
+          try {
+            const compactOrders = (appState.orders || []).map(compactOrderForCloud);
+            let payload = stripUndefined({
+              outfits: appState.outfits || [],
+              orders: compactOrders,
+              reviews: appState.reviews || [],
+              notifications: (appState.notifications || []).slice(0, 60),
+              updatedAt: Date.now()
+            });
+            // Safety guard against Firestore 1MB limit
+            if (JSON.stringify(payload).length > 820000) {
+              payload.orders = payload.orders.map((o) => {
+                if (CLOSED_STATUSES.includes(o.status) && o.paymentProof && o.paymentProof.image) {
+                  return { ...o, paymentProof: { ...o.paymentProof, image: "" } };
+                }
+                return o;
+              });
+            }
+            await db.collection("vh_state_v12").doc("main").set(payload, { merge: true });
+          } catch (err) {
+            console.warn("Compact main state sync warning:", err);
+          }
         }
       }
 
@@ -6459,6 +6635,7 @@
         } else {
           ord.status = "Payment Expired";
         }
+        saveLocalOrderPatch(ord);
       }
 
       // --- Saved Addresses Helper (Step 1) ---
@@ -6514,17 +6691,36 @@
       }
 
       // ============================================================
+      // CROSS (✕) DISMISS FROM HOME SCREEN -> CONTINUES IN HISTORY
+      // ============================================================
+      window.vhV11DismissFromHome = async function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || !ord) return;
+        if (su.role === "owner") {
+          ord.hiddenFromOwnerHome = true;
+        } else {
+          ord.hiddenFromCustomerHome = true;
+        }
+        saveLocalOrderPatch(ord);
+        window.vhV21RenderAllOrders();
+        showToast("Removed from Home screen — saved in Order History.");
+        await saveAll(ord);
+      };
+
+      // ============================================================
       // NOTIFICATIONS MODAL: SELECT INDIVIDUAL & CLEAR SELECTED / CLEAR ALL
       // ============================================================
       window.openNotificationsModal = function() {
         const su = getSU();
         if (!su) return;
-        const mine = (appState.notifications || []).filter((n) => n && n.targetDocKey === su.docKey);
+        appState.notifications = window.vhV11FilterClearedNotifs(appState.notifications || []);
+        const mine = appState.notifications.filter((n) => n && n.targetDocKey === su.docKey);
         localStorage.setItem(NOTIF_SEEN_KEY + "_" + su.docKey, String(mine.length));
         if (typeof updateNotifBadge === "function") updateNotifBadge();
 
         const pendingList = su.role === "owner"
-          ? (appState.orders || []).filter((o) => matchesOwner(o) && ["Pending Approval", "Payment Verification"].includes(o.status))
+          ? (appState.orders || []).filter((o) => matchesOwner(o) && !o.hiddenFromOwnerHome && ["Pending Approval", "Payment Verification"].includes(o.status))
           : [];
 
         openModal(`
@@ -6580,32 +6776,40 @@
         document.querySelectorAll(".vh-notif-chk").forEach((cb) => { cb.checked = Boolean(checked); });
       };
 
+      function rememberClearedNotifIds(ids) {
+        const cur = new Set(readJson(CLEARED_NOTIFS_KEY, []));
+        ids.forEach((id) => { if (id) cur.add(id); });
+        const arr = Array.from(cur).slice(-300);
+        writeJson(CLEARED_NOTIFS_KEY, arr);
+      }
+
       window.vhClearSelectedNotifs = async function() {
         const su = getSU();
         if (!su) return;
-        const selectedIds = new Set(
-          Array.from(document.querySelectorAll(".vh-notif-chk:checked")).map((cb) => cb.value)
-        );
-        if (!selectedIds.size) {
+        const selectedIds = Array.from(document.querySelectorAll(".vh-notif-chk:checked")).map((cb) => cb.value);
+        if (!selectedIds.length) {
           showToast("Select at least one notification to clear.");
           return;
         }
+        rememberClearedNotifIds(selectedIds);
+        const selSet = new Set(selectedIds);
         appState.notifications = (appState.notifications || []).filter(
-          (n) => !(n && n.targetDocKey === su.docKey && selectedIds.has(n.id))
+          (n) => !(n && n.targetDocKey === su.docKey && selSet.has(n.id))
         );
         const remaining = appState.notifications.filter((n) => n && n.targetDocKey === su.docKey).length;
         localStorage.setItem(NOTIF_SEEN_KEY + "_" + su.docKey, String(remaining));
         await saveAll();
         if (typeof updateNotifBadge === "function") updateNotifBadge();
-        showToast(`Cleared ${selectedIds.size} notification(s).`);
+        showToast(`Cleared ${selectedIds.length} notification(s).`);
         window.openNotificationsModal();
       };
 
       window.vhClearAllNotifs = async function() {
         const su = getSU();
         if (!su) return;
-        const mineCount = (appState.notifications || []).filter((n) => n && n.targetDocKey === su.docKey).length;
-        if (!mineCount) return;
+        const mine = (appState.notifications || []).filter((n) => n && n.targetDocKey === su.docKey);
+        if (!mine.length) return;
+        rememberClearedNotifIds(mine.map((n) => n.id));
         appState.notifications = (appState.notifications || []).filter((n) => !(n && n.targetDocKey === su.docKey));
         localStorage.setItem(NOTIF_SEEN_KEY + "_" + su.docKey, "0");
         await saveAll();
@@ -6718,14 +6922,13 @@
           phone: "",
           address: ""
         };
-        const mainImg = (Array.isArray(o.photos) && o.photos[0]) || o.image || defaultAvatar(o.title);
         const stamp = nowFormattedStamp();
 
-        appState.orders.unshift({
+        const newOrd = {
           id: orderId,
           outfitId: o.id,
           outfitTitle: o.title,
-          outfitImage: mainImg,
+          outfitImage: "",
           price: o.onlinePrice,
           size,
           mode: "Buy Online",
@@ -6743,6 +6946,8 @@
           deliveryOtp: "",
           otpVerified: false,
           approvalCount: 0,
+          hiddenFromOwnerHome: false,
+          hiddenFromCustomerHome: false,
           status: "Pending Approval",
           approvedAt: null,
           paymentDeadline: 0,
@@ -6752,6 +6957,8 @@
           rejectReason: "",
           reviewed: false,
           createdAt: stamp,
+          createdAtMs: Date.now(),
+          updatedAt: Date.now(),
           customerId: su.id,
           customerDocKey: su.docKey,
           ownerId: o.ownerId,
@@ -6768,14 +6975,16 @@
             phone: owner.phone || "",
             address: owner.address || ""
           }
-        });
+        };
+
+        appState.orders.unshift(newOrd);
 
         pushNotification(owner.docKey, `NEW ORDER ${orderId}: "${o.title}" (${size}) from ${su.name} (${su.id}). Approve or Cancel now!`);
         pushNotification(su.docKey, `Order ${orderId} placed! Waiting for ${owner.storeName || o.ownerId} to approve.`);
 
-        await saveAll();
         closeModal();
         window.vhV21RenderAllOrders();
+        await saveAll(newOrd);
         showToast("Order placed! Waiting for shop owner approval.");
         const navBtns = document.querySelectorAll("nav.bottom button");
         if (navBtns[3]) switchMainTab("tab-secondary", navBtns[3]);
@@ -6797,8 +7006,9 @@
 
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
         pushNotification(custKey, `Order ${ord.id} APPROVED (${ord.approvalCount}/2) by ${ord.store?.name || ord.ownerId}! Pay ₹${ord.price} within 5 minutes.`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
+        await saveAll(ord);
         showToast(`Order approved (${ord.approvalCount}/2)! 5-min timer started & opening WhatsApp...`);
 
         const custPhone = (ord.customer && ord.customer.phone) || "";
@@ -6818,9 +7028,10 @@
         ord.payDeadline = 0;
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
         pushNotification(custKey, `Order ${ord.id} ("${ord.outfitTitle}") was cancelled by ${ord.store?.name || ord.ownerId} and moved to History.`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
         showToast("Order cancelled & moved to History.");
+        await saveAll(ord);
       };
 
       window.vhV21CustomerCancel = async function(orderId) {
@@ -6839,9 +7050,10 @@
         ord.payDeadline = 0;
         const ownerKey = ord.ownerDocKey || makeAccountKey("owner", ord.ownerId);
         pushNotification(ownerKey, `Order ${ord.id} ("${ord.outfitTitle}") was cancelled by ${su.name || ord.customerId} and moved to History.`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
         showToast("Order cancelled & moved to History.");
+        await saveAll(ord);
       };
       window.cancelCustomerOrder = window.vhV21CustomerCancel;
 
@@ -6856,7 +7068,7 @@
         if (Number(ord.approvalCount || 0) >= 2) {
           expireOrderPayment(ord);
           window.vhV21RenderAllOrders();
-          await saveAll();
+          await saveAll(ord);
           showToast("Order closed after 2 unpaid approvals and moved to History.");
           return;
         }
@@ -6866,8 +7078,9 @@
         ord.stepIndex = 0;
         const ownerKey = ord.ownerDocKey || makeAccountKey("owner", ord.ownerId);
         pushNotification(ownerKey, `Customer ${ord.customer?.name || ord.customerId} requested approval again (Final 2/2) for ${ord.id} ("${ord.outfitTitle}").`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
+        await saveAll(ord);
         showToast("Approval request sent again to shop owner.");
       };
 
@@ -6881,7 +7094,7 @@
         const rem = Math.max(0, dl - Date.now());
         if (rem <= 0) {
           expireOrderPayment(ord);
-          saveAll();
+          saveAll(ord);
           window.vhV21RenderAllOrders();
           alert(Number(ord.approvalCount || 1) >= 2
             ? "Payment timer expired after 2nd approval. Order has been closed and moved to History."
@@ -6934,7 +7147,7 @@
         const dl = getDeadline(ord);
         if (dl > 0 && Date.now() > dl) {
           expireOrderPayment(ord);
-          await saveAll();
+          await saveAll(ord);
           closeModal();
           window.vhV21RenderAllOrders();
           alert(Number(ord.approvalCount || 1) >= 2
@@ -6975,9 +7188,10 @@
           const su = getSU();
           const ownerKey = ord.ownerDocKey || makeAccountKey("owner", ord.ownerId);
           pushNotification(ownerKey, `PAYMENT SUBMITTED for ${ord.id}: ₹${ord.price} · UTR: ${utr}. Verify & Confirm order!`);
+          saveLocalOrderPatch(ord);
           closeModal();
           window.vhV21RenderAllOrders();
-          await saveAll();
+          await saveAll(ord);
           showToast("Payment submitted! Redirecting to WhatsApp receipt...");
 
           const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(ord.ownerId)) || {};
@@ -7034,9 +7248,10 @@
 
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
         pushNotification(custKey, `Payment verified! Order ${ord.id} ("${ord.outfitTitle}") is now CONFIRMED.`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
         showToast("Payment verified — Order Confirmed!");
+        await saveAll(ord);
       };
 
       window.vhV21MarkPacked = async function(orderId) {
@@ -7050,9 +7265,10 @@
 
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
         pushNotification(custKey, `Order ${ord.id} ("${ord.outfitTitle}") has been PACKED and is ready for dispatch.`);
+        saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        await saveAll();
         showToast("Order marked Packed!");
+        await saveAll(ord);
       };
 
       // ============================================================
@@ -7123,17 +7339,20 @@
           ord.deliveryMode = "self";
           ord.status = "Out for Delivery";
           ord.stepIndex = 3;
+          ord.outForDeliveryAt = Date.now();
           ord.stepTimestamps = ord.stepTimestamps || {};
           ord.stepTimestamps["Out for Delivery"] = stamp;
           const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
           pushNotification(custKey, `Order ${ord.id} is Out for Delivery (Self-Delivery by ${ord.deliveryBoyName}, ${ord.deliveryBoyPhone}). Your OTP: ${ord.deliveryOtp}.`);
+          saveLocalOrderPatch(ord);
           closeModal();
           window.vhV21RenderAllOrders();
-          await saveAll();
           showToast("Both WhatsApp OTPs sent — Order locked to Out for Delivery!");
+          await saveAll(ord);
         } else {
-          await saveAll();
+          saveLocalOrderPatch(ord);
           window.vhV21OpenOfdModal(ord.id);
+          await saveAll(ord);
         }
       }
 
@@ -7151,6 +7370,7 @@
         ord.deliveryBoyPhone = boyPhone;
         ord.deliveryMode = "self";
         ord.selfCustomerWaSent = true;
+        saveLocalOrderPatch(ord);
 
         const custPhone = (ord.customer && ord.customer.phone) || "";
         const msg = [
@@ -7164,8 +7384,8 @@
           `Please verify this OTP with the delivery boy when receiving your parcel, then enter this OTP in the VastraHub app to mark the order Delivered.`
         ].join("\n");
 
-        openWhatsApp(custPhone, msg);
         await checkSelfDeliveryLock(ord);
+        openWhatsApp(custPhone, msg);
       };
 
       window.vhV21SendSelfBoyWa = async function(orderId) {
@@ -7182,6 +7402,7 @@
         ord.deliveryBoyPhone = boyPhone;
         ord.deliveryMode = "self";
         ord.selfBoyWaSent = true;
+        saveLocalOrderPatch(ord);
 
         const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "N/A";
         const msg = [
@@ -7194,8 +7415,8 @@
           `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel to confirm it is reaching the right person and address. After handover, ask the customer to enter this OTP in the VastraHub app to mark the order Delivered.`
         ].join("\n");
 
-        openWhatsApp(boyPhone, msg);
         await checkSelfDeliveryLock(ord);
+        openWhatsApp(boyPhone, msg);
       };
 
       window.vhV21DispatchOnline = async function(orderId) {
@@ -7225,13 +7446,12 @@
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
         pushNotification(custKey, `Order ${ord.id} is Out for Delivery via ${partner}. Tracking link & OTP (${otp}) synced.`);
 
-        // Immediately persist locally & turn Out for Delivery GREEN before WhatsApp redirect
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(appState)); } catch {}
+        saveLocalOrderPatch(ord);
         closeModal();
         window.vhV21RenderAllOrders();
         showToast("Out for Delivery marked GREEN! Opening WhatsApp...");
 
-        await saveAll();
+        await saveAll(ord);
         window.vhV21RenderAllOrders();
 
         const custPhone = (ord.customer && ord.customer.phone) || "";
@@ -7311,10 +7531,11 @@
         pushNotification(custKey, `Order ${ord.id} ("${ord.outfitTitle}") is DELIVERED! (OTP Verified)`);
         pushNotification(ownerKey, `Order ${ord.id} ("${ord.outfitTitle}") marked DELIVERED! (OTP Verified)`);
 
+        saveLocalOrderPatch(ord);
         closeModal();
         window.vhV21RenderAllOrders();
-        await saveAll();
         showToast("OTP verified! Order marked Delivered.");
+        await saveAll(ord);
       };
 
       // ============================================================
@@ -7403,6 +7624,11 @@
         return false;
       }
 
+      function renderCrossBtn(ordId, isHistoryCard) {
+        if (isHistoryCard) return "";
+        return `<button type="button" title="Hide from Home (stays in History)" aria-label="Hide from Home" onclick="vhV11DismissFromHome('${esc(ordId)}')" style="border:1px solid var(--border);background:var(--surface-2);color:var(--muted);width:26px;height:26px;border-radius:50%;font-size:0.82rem;font-weight:800;display:inline-grid;place-items:center;cursor:pointer;flex-shrink:0;line-height:1;">✕</button>`;
+      }
+
       function buildOwnerCard(ord, isHistoryCard) {
         const st = String(ord.status || "Pending Approval");
         const isClosedBad = st === "Cancelled" || st === "Rejected" || st === "Payment Expired" || st === "Payment Expired (Closed)";
@@ -7460,9 +7686,12 @@
             <div style="display:flex;gap:10px;align-items:flex-start;">
               ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
               <div style="flex:1;min-width:0;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong>${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
-                  <span class="role-pill">${esc(st)}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <span class="role-pill">${esc(st)}</span>
+                    ${renderCrossBtn(ord.id, isHistoryCard)}
+                  </div>
                 </div>
                 <div class="meta-line">Customer: <strong>${esc(custName)}</strong>${custPhone ? ` · ${esc(custPhone)}` : ""}</div>
                 <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong>${ref ? ` · UTR: ${esc(ref)}` : ""}</div>
@@ -7537,9 +7766,12 @@
             <div style="display:flex;gap:10px;align-items:flex-start;">
               ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
               <div style="flex:1;min-width:0;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong>${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
-                  <span class="role-pill">${esc(st)}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <span class="role-pill">${esc(st)}</span>
+                    ${renderCrossBtn(ord.id, isHistoryCard)}
+                  </div>
                 </div>
                 <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
@@ -7555,15 +7787,19 @@
 
       window.vhV21RenderAllOrders = function() {
         lockV11Header();
+        attachPerOrderCloudSync();
         const su = getSU();
         if (!su) return;
-        const all = Array.isArray(appState.orders) ? appState.orders : [];
+        appState.orders = window.vhV11MergeCloudOrders(appState.orders || []);
+        const all = appState.orders;
         all.forEach(normalizeOrder);
 
         const isOwner = su.role === "owner";
         const mine = all.filter(isOwner ? matchesOwner : matchesCustomer);
-        const active = mine.filter((o) => !CLOSED_STATUSES.includes(o.status));
-        const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status));
+        const isDismissed = (o) => isOwner ? Boolean(o.hiddenFromOwnerHome) : Boolean(o.hiddenFromCustomerHome);
+
+        const active = mine.filter((o) => !CLOSED_STATUSES.includes(o.status) && !isDismissed(o));
+        const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status) || isDismissed(o));
 
         if (isOwner) {
           const sumEl = document.getElementById("ownerOrdersSummaryText");
@@ -7615,7 +7851,7 @@
         lockV11Header();
         const su = getSU();
         if (!su) return;
-        let expiredNow = false;
+        const expiredOrds = [];
         document.querySelectorAll("[data-vh-countdown]").forEach((el) => {
           const oid = el.getAttribute("data-vh-countdown");
           const ord = getOrderById(oid);
@@ -7626,13 +7862,13 @@
           const rem = Math.max(0, getDeadline(ord) - Date.now());
           if (rem <= 0) {
             expireOrderPayment(ord);
-            expiredNow = true;
+            expiredOrds.push(ord);
           } else {
             el.textContent = `Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}`;
           }
         });
-        if (expiredNow) {
-          saveAll();
+        if (expiredOrds.length) {
+          expiredOrds.forEach((o) => saveAll(o));
           window.vhV21RenderAllOrders();
         }
       }, 1000);
