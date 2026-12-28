@@ -7098,7 +7098,37 @@
         return "";
       }
 
-      window.vhV11OpenEditSelfDeliveryModal = function(orderId) {
+      window.vhV11NormalizeUrl = function(raw) {
+        const s = String(raw || "").trim();
+        if (!s) return "";
+        if (/^https?:\/\//i.test(s)) return s;
+        return "https://" + s;
+      };
+
+      window.vhV11PickCourierChip = function(inputId, partnerName, wrapId) {
+        const inp = document.getElementById(inputId);
+        if (inp) inp.value = partnerName;
+        const wrap = document.getElementById(wrapId);
+        if (wrap) {
+          wrap.querySelectorAll("button[data-partner]").forEach((b) => {
+            b.classList.toggle("active", b.getAttribute("data-partner") === partnerName);
+          });
+        }
+      };
+
+      window.vhV11SwitchEditSelfTab = function(tab) {
+        const isBoy = tab === "boy";
+        const pBoy = document.getElementById("v11EditSelfBoyPane");
+        const pOnl = document.getElementById("v11EditSelfOnlinePane");
+        const tBoy = document.getElementById("v11EditSelfTabBoy");
+        const tOnl = document.getElementById("v11EditSelfTabOnline");
+        if (pBoy) pBoy.style.display = isBoy ? "grid" : "none";
+        if (pOnl) pOnl.style.display = isBoy ? "none" : "grid";
+        if (tBoy) tBoy.classList.toggle("active", isBoy);
+        if (tOnl) tOnl.classList.toggle("active", !isBoy);
+      };
+
+      window.vhV11OpenEditSelfDeliveryModal = function(orderId, defaultTab) {
         const su = getSU();
         const ord = getOrderById(orderId);
         if (!su || su.role !== "owner" || !ord) return;
@@ -7108,19 +7138,52 @@
         }
         const curName = ord.deliveryBoyName || "";
         const curPhone = ord.deliveryBoyPhone || "";
+        const curLoc = ord.deliveryBoyLocationLink || "";
         const isValidCur = Boolean(window.vhNormalizePhone10(curPhone));
+        const openOnline = defaultTab === "online";
+        const partners = ["Shadowfax", "Porter", "Delhivery", "Rapido", "Borzo"];
+        const curPartner = ord.deliveryPartner || "Shadowfax";
+
         openModal(`
-          <div class="title-text">Edit Self-Delivery Details — ${esc(ord.id)}</div>
+          <div class="title-text">Edit Self-Delivery — ${esc(ord.id)}</div>
           <div class="meta-line">Item: <strong>${esc(ord.outfitTitle)}</strong> · OTP stays: <strong>${esc(ensureOrderOtp(ord))}</strong></div>
-          ${!isValidCur ? `<div class="banner-danger banner-box">Current saved number (${esc(curPhone || "empty")}) is NOT a valid 10-digit number. Please update it below.</div>` : `<div class="banner-info banner-box">Update Delivery Boy name or 10-digit phone number. It will sync to the Customer app immediately.</div>`}
-          <label class="field-lbl">Delivery Boy Name (Required)</label>
-          <input id="v11EditBoyName" value="${esc(curName)}" placeholder="e.g. Rahul" />
-          <label class="field-lbl">Delivery Boy Phone Number (Exact 10 digits)</label>
-          <input id="v11EditBoyPhone" type="tel" inputmode="numeric" value="${esc(curPhone)}" placeholder="10-digit mobile number" />
-          <div class="vh-phone-hint ${curPhone ? (isValidCur ? "ok" : "err") : ""}">${curPhone ? (isValidCur ? `✓ Valid 10-digit number (${window.vhNormalizePhone10(curPhone)})` : `✗ Enter exact 10 digits (${String(curPhone).replace(/\D/g, "").length}/10)`) : ""}</div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="vhV11SaveSelfDeliveryDetails('${esc(ord.id)}')">Save Updated Details</button>
-            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+
+          <div class="seg-tabs">
+            <button type="button" class="seg-btn ${!openOnline ? "active" : ""}" id="v11EditSelfTabBoy" onclick="vhV11SwitchEditSelfTab('boy')">Edit Delivery Boy</button>
+            <button type="button" class="seg-btn ${openOnline ? "active" : ""}" id="v11EditSelfTabOnline" onclick="vhV11SwitchEditSelfTab('online')">Change Path (Online)</button>
+          </div>
+
+          <!-- Pane 1: Edit Delivery Boy Name, Phone & Location Link -->
+          <div id="v11EditSelfBoyPane" style="display:${!openOnline ? "grid" : "none"};gap:8px;">
+            ${!isValidCur ? `<div class="banner-danger banner-box">Current saved number (${esc(curPhone || "empty")}) is NOT a valid 10-digit number. Please update it below.</div>` : `<div class="banner-info banner-box">Change Delivery Boy Name, 10-digit Phone Number, or Live Location Link. Changes sync to the Customer immediately.</div>`}
+            <label class="field-lbl">Delivery Boy Name (Required)</label>
+            <input id="v11EditBoyName" value="${esc(curName)}" placeholder="e.g. Rahul" />
+            <label class="field-lbl">Delivery Boy Phone Number (Exact 10 digits)</label>
+            <input id="v11EditBoyPhone" type="tel" inputmode="numeric" value="${esc(curPhone)}" placeholder="10-digit mobile number" />
+            <div class="vh-phone-hint ${curPhone ? (isValidCur ? "ok" : "err") : ""}">${curPhone ? (isValidCur ? `✓ Valid 10-digit number (${window.vhNormalizePhone10(curPhone)})` : `✗ Enter exact 10 digits (${String(curPhone).replace(/\D/g, "").length}/10)`) : ""}</div>
+            <label class="field-lbl">Live Location Link (Optional — Maps / WhatsApp URL)</label>
+            <input id="v11EditBoyLocation" type="text" value="${esc(curLoc)}" placeholder="https://maps.google.com/... or live location link" />
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="vhV11SaveSelfDeliveryDetails('${esc(ord.id)}')">Save Updated Details</button>
+              <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Pane 2: Change Path -> Switch to Online Delivery (Shadowfax etc.) -->
+          <div id="v11EditSelfOnlinePane" style="display:${openOnline ? "grid" : "none"};gap:8px;">
+            <div class="banner-warn banner-box">Any problem with Self-Delivery? Switch this parcel to <strong>Online / Courier</strong> (e.g. Shadowfax). The same 6-digit OTP (${esc(ensureOrderOtp(ord))}) stays active.</div>
+            <label class="field-lbl">Quick Select Delivery Partner</label>
+            <div id="v11SwitchPartnerChips" style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${partners.map((p) => `<button type="button" class="chip ${curPartner === p ? "active" : ""}" data-partner="${esc(p)}" onclick="vhV11PickCourierChip('v11SwitchPartnerName','${esc(p)}','v11SwitchPartnerChips')">${esc(p)}</button>`).join("")}
+            </div>
+            <label class="field-lbl">Courier / Delivery Partner Name (Required)</label>
+            <input id="v11SwitchPartnerName" value="${esc(curPartner)}" placeholder="e.g. Shadowfax, Porter, Delhivery" />
+            <label class="field-lbl">Tracking / Live Location Link (Required)</label>
+            <input id="v11SwitchTrackLink" type="text" value="${esc(ord.trackingLink || "")}" placeholder="https://... Shadowfax or courier tracking link" />
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="vhV11SwitchSelfToOnline('${esc(ord.id)}')">Switch to Online Delivery</button>
+              <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            </div>
           </div>
         `);
       };
@@ -7136,6 +7199,7 @@
         }
         const nameEl = document.getElementById("v11EditBoyName");
         const phoneEl = document.getElementById("v11EditBoyPhone");
+        const locEl = document.getElementById("v11EditBoyLocation");
         const newName = (nameEl?.value || "").trim();
         if (!newName) {
           alert("Please enter Delivery Boy Name.");
@@ -7144,14 +7208,17 @@
         }
         const newPhone = window.vhRequirePhone10((phoneEl?.value || "").trim(), "Delivery Boy Phone Number", phoneEl);
         if (!newPhone) return;
+        const rawLoc = (locEl?.value || "").trim();
+        const newLoc = rawLoc ? window.vhV11NormalizeUrl(rawLoc) : "";
 
         const otp = ensureOrderOtp(ord);
         ord.deliveryBoyName = newName;
         ord.deliveryBoyPhone = newPhone;
+        ord.deliveryBoyLocationLink = newLoc;
         ord.updatedAt = Date.now();
 
         const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
-        pushNotification(custKey, `Order ${ord.id}: Self-Delivery details updated — ${newName} (${newPhone}). Delivery OTP: ${otp}.`);
+        pushNotification(custKey, `Order ${ord.id}: Self-Delivery details updated — ${newName} (${newPhone})${newLoc ? " · Live location updated" : ""}. Delivery OTP: ${otp}.`);
 
         saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
@@ -7160,8 +7227,9 @@
 
         openModal(`
           <div class="title-text">✓ Self-Delivery Updated — ${esc(ord.id)}</div>
-          <div class="banner-ok banner-box">
+          <div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">
             Delivery Boy: <strong>${esc(newName)}</strong> · Phone: <strong>${esc(newPhone)}</strong><br/>
+            ${newLoc ? `Location Link: <strong>${esc(newLoc)}</strong><br/>` : ""}
             Delivery OTP: <strong>${esc(otp)}</strong>
           </div>
           <div class="meta-line">Send updated WhatsApp OTP message if needed:</div>
@@ -7173,21 +7241,96 @@
         `);
       };
 
+      window.vhV11SwitchSelfToOnline = async function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || su.role !== "owner" || !ord) return;
+        if (ord.deliveryMode !== "self" || String(ord.status || "") !== "Out for Delivery" || CLOSED_STATUSES.includes(String(ord.status || ""))) {
+          alert("Change Path to Online is available only for active Self-Delivery orders.");
+          closeModal();
+          return;
+        }
+        const partnerEl = document.getElementById("v11SwitchPartnerName");
+        const linkEl = document.getElementById("v11SwitchTrackLink");
+        const partner = (partnerEl?.value || "").trim() || "Shadowfax";
+        const rawLink = (linkEl?.value || "").trim();
+        if (!rawLink || rawLink.length < 4) {
+          alert("Please enter a valid Tracking / Live Location Link.");
+          if (linkEl) try { linkEl.focus(); } catch {}
+          return;
+        }
+        const cleanLink = window.vhV11NormalizeUrl(rawLink);
+        const otp = ensureOrderOtp(ord);
+
+        ord.deliveryMode = "online";
+        ord.deliveryPartner = partner;
+        ord.trackingLink = cleanLink;
+        ord.deliveryBoyName = "";
+        ord.deliveryBoyPhone = "";
+        ord.deliveryBoyLocationLink = "";
+        ord.selfCustomerWaSent = false;
+        ord.selfBoyWaSent = false;
+        ord.status = "Out for Delivery";
+        ord.stepIndex = 3;
+        ord.updatedAt = Date.now();
+
+        const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+        pushNotification(custKey, `Order ${ord.id}: Delivery switched to Online (${partner}). Tracking link & OTP (${otp}) synced.`);
+
+        saveLocalOrderPatch(ord);
+        window.vhV21RenderAllOrders();
+        showToast(`Switched to Online Delivery (${partner})!`);
+        await saveAll(ord);
+
+        openModal(`
+          <div class="title-text">✓ Switched to Online Delivery — ${esc(ord.id)}</div>
+          <div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">
+            Delivery Partner: <strong>${esc(partner)}</strong><br/>
+            Tracking Link: <strong>${esc(cleanLink)}</strong><br/>
+            Delivery OTP: <strong>${esc(otp)}</strong>
+          </div>
+          <div class="meta-line">Send the new tracking link &amp; OTP to the customer on WhatsApp:</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV11ResendOnlineWaCust('${esc(ord.id)}')">Send Tracking &amp; OTP to Customer (WA)</button>
+            <button type="button" class="btn" onclick='openExternalUrl(${JSON.stringify(cleanLink)})'>Open Link</button>
+          </div>
+          <button type="button" class="btn" onclick="closeModal()">Done</button>
+        `);
+      };
+
+      window.vhV11ResendOnlineWaCust = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord || ord.deliveryMode !== "online") return;
+        const otp = ensureOrderOtp(ord);
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
+        const partner = ord.deliveryPartner || "Shadowfax";
+        const msg = [
+          `VastraHub — Delivery Updated to Online (${partner})`,
+          `Order ID: ${ord.id}`,
+          `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
+          `Tracking Link: ${ord.trackingLink || "N/A"}`,
+          `Delivery OTP: ${otp}`,
+          `Your parcel is now dispatched via ${partner}. Once received, please enter this OTP (${otp}) in the VastraHub app to mark the order Delivered.`
+        ].join("\n");
+        openWhatsApp(custPhone, msg);
+      };
+
       window.vhV11ResendSelfWaCust = function(orderId) {
         const ord = getOrderById(orderId);
         if (!ord || ord.deliveryMode !== "self") return;
         const otp = ensureOrderOtp(ord);
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
-        const msg = [
+        const lines = [
           `VastraHub — Updated Delivery Details`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Store: ${ord.store?.name || ord.ownerId}`,
           `Your 6-Digit Delivery OTP: ${otp}`,
-          `Updated Delivery Boy: ${ord.deliveryBoyName} (${ord.deliveryBoyPhone})`,
-          `Please verify this OTP with the delivery boy when receiving your parcel, then enter it in VastraHub to mark the order Delivered.`
-        ].join("\n");
-        openWhatsApp(custPhone, msg);
+          `Updated Delivery Boy: ${ord.deliveryBoyName} (${ord.deliveryBoyPhone})`
+        ];
+        if (ord.deliveryBoyLocationLink) lines.push(`Live Location: ${ord.deliveryBoyLocationLink}`);
+        lines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter it in VastraHub to mark the order Delivered.`);
+        openWhatsApp(custPhone, lines.join("\n"));
       };
 
       window.vhV11ResendSelfWaBoy = function(orderId) {
@@ -7214,15 +7357,17 @@
         if (String(ord.status || "") !== "Out for Delivery") return "";
         const boyName = ord.deliveryBoyName || "Delivery Boy";
         const boyPhone = ord.deliveryBoyPhone || "";
+        const boyLoc = ord.deliveryBoyLocationLink || "";
         const isValid10 = Boolean(window.vhNormalizePhone10(boyPhone));
         const callSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
         const waSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.32-1.66a11.86 11.86 0 0 0 5.74 1.47h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.43zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.46-4.44 9.9-9.9 9.9zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>`;
         const editSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+        const locSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
         const bg = isValid10 ? "#eff6ff" : "#fef2f2";
         const brd = isValid10 ? "#bfdbfe" : "#fca5a5";
         const txtClr = isValid10 ? "#1e3a8a" : "#b91c1c";
         const warnLine = !isValid10
-          ? `<div style="width:100%;font-size:0.7rem;font-weight:700;color:#b91c1c;">⚠ Invalid phone (not 10 digits)${viewerRole === "owner" ? " — tap Edit to fix" : ""}</div>`
+          ? `<div style="width:100%;font-size:0.7rem;font-weight:700;color:#b91c1c;">⚠ Invalid phone (not 10 digits)${viewerRole === "owner" ? " — tap Edit / Change Path to fix" : ""}</div>`
           : "";
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;background:${bg};border:1px solid ${brd};border-radius:9px;">
@@ -7230,7 +7375,8 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
               <button type="button" onclick="vhV11CallDeliveryBoy('${esc(ord.id)}')" title="Call Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #2563eb;background:#ffffff;color:#1d4ed8;font-size:0.74rem;font-weight:800;cursor:pointer;">${callSvg}<span>Call</span></button>
               <button type="button" onclick="vhV11WaDeliveryBoy('${esc(ord.id)}')" title="WhatsApp Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #15803d;background:#16a34a;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;">${waSvg}<span>WhatsApp</span></button>
-              ${viewerRole === "owner" ? `<button type="button" onclick="vhV11OpenEditSelfDeliveryModal('${esc(ord.id)}')" title="Edit Delivery Boy Details" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #b45309;background:#fffbeb;color:#b45309;font-size:0.74rem;font-weight:800;cursor:pointer;">${editSvg}<span>Edit</span></button>` : ""}
+              ${boyLoc ? `<button type="button" onclick='openExternalUrl(${JSON.stringify(boyLoc)})' title="Open Live Location" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #7e22ce;background:#faf5ff;color:#7e22ce;font-size:0.74rem;font-weight:800;cursor:pointer;">${locSvg}<span>Location</span></button>` : ""}
+              ${viewerRole === "owner" ? `<button type="button" onclick="vhV11OpenEditSelfDeliveryModal('${esc(ord.id)}')" title="Edit Delivery Boy Details or Switch to Online" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #b45309;background:#fffbeb;color:#b45309;font-size:0.74rem;font-weight:800;cursor:pointer;">${editSvg}<span>Edit / Change Path</span></button>` : ""}
             </div>
             ${warnLine}
           </div>
@@ -7516,6 +7662,7 @@
           deliveryMode: "",
           deliveryBoyName: "",
           deliveryBoyPhone: "",
+          deliveryBoyLocationLink: "",
           selfCustomerWaSent: false,
           selfBoyWaSent: false,
           deliveryPartner: "",
@@ -7660,7 +7807,7 @@
         await saveAll(ord);
         showToast(`Order approved (${ord.approvalCount}/2)! 5-min timer started & opening WhatsApp...`);
 
-        const custPhone = (ord.customer && ord.customer.phone) || "";
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const msg = `Hello ${ord.customer?.name || ord.customerId}, your VastraHub order ${ord.id} (${ord.outfitTitle}, Size: ${ord.size}, Amount: ₹${ord.price}) has been APPROVED by ${ord.store?.name || ord.ownerId}. Please complete your payment within 5 minutes in the VastraHub app.`;
         if (custPhone) openWhatsApp(custPhone, msg);
       };
@@ -7945,6 +8092,8 @@
             <input id="v21BoyName" value="${esc(ord.deliveryBoyName || "")}" placeholder="e.g. Rahul" />
             <label class="field-lbl">Delivery Boy Phone Number (Exact 10 digits required)</label>
             <input id="v21BoyPhone" type="tel" inputmode="numeric" value="${esc(ord.deliveryBoyPhone || "")}" placeholder="10-digit mobile number" />
+            <label class="field-lbl">Live Location Link (Optional — Maps / WhatsApp URL)</label>
+            <input id="v21BoyLocation" type="text" value="${esc(ord.deliveryBoyLocationLink || "")}" placeholder="https://maps.google.com/... (optional)" />
 
             <div class="btn-row">
               <button type="button" class="btn ${ord.selfCustomerWaSent ? "btn-ok" : "btn-primary"}" id="v21BtnWaCust" onclick="vhV21SendSelfCustomerWa('${esc(ord.id)}')">
@@ -7962,8 +8111,12 @@
           <!-- Online Courier Pane -->
           <div id="v21OfdOnlinePane" style="display:${curMode === "online" ? "grid" : "none"};gap:8px;">
             <div class="meta-line">Tracking link + same 6-digit OTP will sync to the app and mark <strong>Out for Delivery</strong> green immediately.</div>
+            <label class="field-lbl">Quick Select Delivery Partner</label>
+            <div id="v21OfdPartnerChips" style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${["Shadowfax", "Porter", "Delhivery", "Rapido", "Borzo"].map((p) => `<button type="button" class="chip ${(ord.deliveryPartner || "Shadowfax") === p ? "active" : ""}" data-partner="${esc(p)}" onclick="vhV11PickCourierChip('v21CourierName','${esc(p)}','v21OfdPartnerChips')">${esc(p)}</button>`).join("")}
+            </div>
             <label class="field-lbl">Courier / Delivery Partner Name</label>
-            <input id="v21CourierName" value="${esc(ord.deliveryPartner || "")}" placeholder="e.g. Delhivery, Shadowfax, Porter" />
+            <input id="v21CourierName" value="${esc(ord.deliveryPartner || "Shadowfax")}" placeholder="e.g. Shadowfax, Porter, Delhivery" />
             <label class="field-lbl">Tracking Link (Required)</label>
             <input id="v21TrackLink" type="text" value="${esc(ord.trackingLink || "")}" placeholder="https://... or tracking URL" />
             <button type="button" class="btn btn-primary" onclick="vhV21DispatchOnline('${esc(ord.id)}')">Submit Link &amp; Mark Out for Delivery</button>
@@ -8020,24 +8173,29 @@
         const boyPhone = window.vhRequirePhone10(boyPhoneRaw, "Delivery Boy Phone Number", boyPhoneEl);
         if (!boyPhone) return;
 
+        const rawBoyLoc = (document.getElementById("v21BoyLocation")?.value || "").trim();
+        const boyLoc = rawBoyLoc ? window.vhV11NormalizeUrl(rawBoyLoc) : "";
         const otp = ensureOrderOtp(ord);
         ord.deliveryBoyName = boyName;
         ord.deliveryBoyPhone = boyPhone;
+        ord.deliveryBoyLocationLink = boyLoc;
         ord.deliveryMode = "self";
         ord.selfCustomerWaSent = true;
         saveLocalOrderPatch(ord);
 
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
-        const msg = [
+        const custLines = [
           `VastraHub — Order Out for Delivery`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Amount: ₹${ord.price}`,
           `Store: ${ord.store?.name || ord.ownerId}`,
           `Your 6-Digit Delivery OTP: ${otp}`,
-          `Delivery Boy: ${boyName} (${boyPhone})`,
-          `Please verify this OTP with the delivery boy when receiving your parcel, then enter this OTP in the VastraHub app to mark the order Delivered.`
-        ].join("\n");
+          `Delivery Boy: ${boyName} (${boyPhone})`
+        ];
+        if (boyLoc) custLines.push(`Live Location: ${boyLoc}`);
+        custLines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter this OTP in the VastraHub app to mark the order Delivered.`);
+        const msg = custLines.join("\n");
 
         await checkSelfDeliveryLock(ord);
         openWhatsApp(custPhone, msg);
@@ -8057,9 +8215,12 @@
         }
         const boyPhone = window.vhRequirePhone10(boyPhoneRaw, "Delivery Boy Phone Number", boyPhoneEl);
         if (!boyPhone) return;
+        const rawBoyLoc = (document.getElementById("v21BoyLocation")?.value || "").trim();
+        const boyLoc = rawBoyLoc ? window.vhV11NormalizeUrl(rawBoyLoc) : "";
         const otp = ensureOrderOtp(ord);
         ord.deliveryBoyName = boyName;
         ord.deliveryBoyPhone = boyPhone;
+        ord.deliveryBoyLocationLink = boyLoc;
         ord.deliveryMode = "self";
         ord.selfBoyWaSent = true;
         saveLocalOrderPatch(ord);
@@ -8114,7 +8275,7 @@
         await saveAll(ord);
         window.vhV21RenderAllOrders();
 
-        const custPhone = (ord.customer && ord.customer.phone) || "";
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const msg = [
           `VastraHub — Order Out for Delivery (${partner})`,
           `Order ID: ${ord.id}`,
