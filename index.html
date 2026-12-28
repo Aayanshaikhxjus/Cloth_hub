@@ -1867,11 +1867,15 @@
             </div>
           </div>
 
-          <h3 class="sub-heading">Order History — Search &amp; Receipts</h3>
+          <div class="seg-tabs" style="margin:14px 0 10px;">
+            <button type="button" class="seg-btn active" id="ownerHistTabHistory" onclick="vhV11SwitchProfileOrdersTab('owner', 'history')">Order History (<span id="ownerHistCount">0</span>)</button>
+            <button type="button" class="seg-btn" id="ownerHistTabRemoved" onclick="vhV11SwitchProfileOrdersTab('owner', 'removed')">Removed ✕ (<span id="ownerRemovedCount">0</span>)</button>
+          </div>
           <div class="search-bar">
             <input id="ownerHistorySearch" placeholder="Search by customer name, @user id, product, or order ID..." oninput="renderOrders()" />
           </div>
           <div id="ownerHistoryList"></div>
+          <div id="ownerRemovedList" style="display:none;"></div>
 
 
         </div>
@@ -1901,11 +1905,15 @@
             </div>
           </div>
 
-          <h3 class="sub-heading">Order History — Search &amp; Receipts</h3>
+          <div class="seg-tabs" style="margin:14px 0 10px;">
+            <button type="button" class="seg-btn active" id="custHistTabHistory" onclick="vhV11SwitchProfileOrdersTab('customer', 'history')">Order History (<span id="custHistCount">0</span>)</button>
+            <button type="button" class="seg-btn" id="custHistTabRemoved" onclick="vhV11SwitchProfileOrdersTab('customer', 'removed')">Removed ✕ (<span id="custRemovedCount">0</span>)</button>
+          </div>
           <div class="search-bar">
             <input id="customerHistorySearch" placeholder="Search by product name, @user id, store, or order ID..." oninput="renderOrders()" />
           </div>
           <div id="customerHistoryList"></div>
+          <div id="customerRemovedList" style="display:none;"></div>
 
 
         </div>
@@ -6480,16 +6488,9 @@
         const cTs = Number(cloudOrd.updatedAt || 0);
         const lTs = Number(localOrd.updatedAt || 0);
 
-        // Always keep per-role home-screen dismiss flags once set
-        const hiddenOwner = Boolean(cloudOrd.hiddenFromOwnerHome || localOrd.hiddenFromOwnerHome);
-        const hiddenCust = Boolean(cloudOrd.hiddenFromCustomerHome || localOrd.hiddenFromCustomerHome);
-        // Always keep WA sent flags once set
         const selfCustSent = Boolean(cloudOrd.selfCustomerWaSent || localOrd.selfCustomerWaSent);
         const selfBoySent = Boolean(cloudOrd.selfBoyWaSent || localOrd.selfBoyWaSent);
-
-        const winner = lTs > cTs ? { ...cloudOrd, ...localOrd } : { ...localOrd, ...cloudOrd };
-        if (hiddenOwner) winner.hiddenFromOwnerHome = true;
-        if (hiddenCust) winner.hiddenFromCustomerHome = true;
+        const winner = lTs >= cTs ? { ...cloudOrd, ...localOrd } : { ...localOrd, ...cloudOrd };
         if (selfCustSent) winner.selfCustomerWaSent = true;
         if (selfBoySent) winner.selfBoyWaSent = true;
         winner.updatedAt = Math.max(cTs, lTs);
@@ -6693,6 +6694,29 @@
       // ============================================================
       // CROSS (✕) DISMISS FROM HOME SCREEN -> CONTINUES IN HISTORY
       // ============================================================
+      let profileOrdersSubTab = { owner: "history", customer: "history" };
+
+      window.vhV11SwitchProfileOrdersTab = function(role, tab) {
+        const key = role === "owner" ? "owner" : "customer";
+        profileOrdersSubTab[key] = tab === "removed" ? "removed" : "history";
+        const isHist = profileOrdersSubTab[key] === "history";
+        if (key === "owner") {
+          document.getElementById("ownerHistTabHistory")?.classList.toggle("active", isHist);
+          document.getElementById("ownerHistTabRemoved")?.classList.toggle("active", !isHist);
+          const hEl = document.getElementById("ownerHistoryList");
+          const rEl = document.getElementById("ownerRemovedList");
+          if (hEl) hEl.style.display = isHist ? "block" : "none";
+          if (rEl) rEl.style.display = isHist ? "none" : "block";
+        } else {
+          document.getElementById("custHistTabHistory")?.classList.toggle("active", isHist);
+          document.getElementById("custHistTabRemoved")?.classList.toggle("active", !isHist);
+          const hEl = document.getElementById("customerHistoryList");
+          const rEl = document.getElementById("customerRemovedList");
+          if (hEl) hEl.style.display = isHist ? "block" : "none";
+          if (rEl) rEl.style.display = isHist ? "none" : "block";
+        }
+      };
+
       window.vhV11DismissFromHome = async function(orderId) {
         const su = getSU();
         const ord = getOrderById(orderId);
@@ -6704,9 +6728,82 @@
         }
         saveLocalOrderPatch(ord);
         window.vhV21RenderAllOrders();
-        showToast("Removed from Home screen — saved in Order History.");
+        showToast("Removed from Home — moved to Account → Removed (✕) tab.");
         await saveAll(ord);
       };
+
+      window.vhV11RestoreToHome = async function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || !ord) return;
+        if (su.role === "owner") {
+          ord.hiddenFromOwnerHome = false;
+        } else {
+          ord.hiddenFromCustomerHome = false;
+        }
+        saveLocalOrderPatch(ord);
+        window.vhV21RenderAllOrders();
+        showToast("Order restored to Home screen.");
+        await saveAll(ord);
+      };
+
+      function getCounterpartyPhone(ord, viewerRole) {
+        if (!ord) return "";
+        if (viewerRole === "owner") {
+          const direct = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
+          if (direct) return direct;
+          const acc = typeof getAccountByRoleAndHandle === "function" ? getAccountByRoleAndHandle("customer", ord.customerId) : null;
+          return (acc && acc.phone) || "";
+        } else {
+          const owner = typeof getOwnerByHandle === "function" ? getOwnerByHandle(ord.ownerId) : null;
+          return (owner && (owner.phone || owner.payPhone)) || (ord.store && ord.store.phone) || "";
+        }
+      }
+
+      window.vhV11CallCounterparty = function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || !ord) return;
+        const phone = getCounterpartyPhone(ord, su.role);
+        const clean = String(phone || "").replace(/[^\d+]/g, "");
+        if (!clean) {
+          showToast("Phone number not available.");
+          return;
+        }
+        window.location.href = "tel:" + clean;
+      };
+
+      window.vhV11WaCounterparty = function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || !ord) return;
+        const phone = getCounterpartyPhone(ord, su.role);
+        if (!phone) {
+          showToast("WhatsApp phone number not available.");
+          return;
+        }
+        const msg = su.role === "owner"
+          ? `Hello ${ord.customer?.name || ord.customerId}, regarding your VastraHub Order ${ord.id} (${ord.outfitTitle}, Size: ${ord.size}, Status: ${ord.status}).`
+          : `Hello ${ord.store?.name || ord.ownerId}, regarding my VastraHub Order ${ord.id} (${ord.outfitTitle}, Size: ${ord.size}, Status: ${ord.status}).`;
+        openWhatsApp(phone, msg);
+      };
+
+      function renderContactRow(ord, viewerRole) {
+        if (!ord || CLOSED_STATUSES.includes(String(ord.status || ""))) return "";
+        const phone = getCounterpartyPhone(ord, viewerRole);
+        const who = viewerRole === "owner" ? "Customer" : "Shop Owner";
+        const callSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+        const waSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.32-1.66a11.86 11.86 0 0 0 5.74 1.47h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.43zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.46-4.44 9.9-9.9 9.9zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>`;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;">
+            <span class="meta-line" style="font-weight:700;color:var(--text);">Contact ${who}${phone ? ` · ${esc(phone)}` : ""}</span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" onclick="vhV11CallCounterparty('${esc(ord.id)}')" title="Call ${who}" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:0.74rem;font-weight:800;cursor:pointer;">${callSvg}<span>Call</span></button>
+              <button type="button" onclick="vhV11WaCounterparty('${esc(ord.id)}')" title="WhatsApp ${who}" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #15803d;background:#16a34a;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;">${waSvg}<span>WhatsApp</span></button>
+            </div>
+          </div>
+        `;
+      }
 
       // ============================================================
       // NOTIFICATIONS MODAL: SELECT INDIVIDUAL & CLEAR SELECTED / CLEAR ALL
@@ -7474,10 +7571,7 @@
         const ord = getOrderById(orderId);
         if (!su || !ord) return;
 
-        if (ord.deliveryMode === "self" && su.role === "owner") {
-          alert("Self-Delivery orders are marked Delivered by the Customer in their app using the OTP.");
-          return;
-        }
+
 
         ensureOrderOtp(ord);
         const isOwnerOnline = su.role === "owner" && ord.deliveryMode === "online";
@@ -7523,6 +7617,8 @@
         ord.stepIndex = 4;
         ord.paymentDeadline = 0;
         ord.payDeadline = 0;
+        ord.hiddenFromOwnerHome = false;
+        ord.hiddenFromCustomerHome = false;
         ord.stepTimestamps = ord.stepTimestamps || {};
         ord.stepTimestamps["Delivered"] = stamp;
 
@@ -7629,13 +7725,15 @@
         return `<button type="button" title="Hide from Home (stays in History)" aria-label="Hide from Home" onclick="vhV11DismissFromHome('${esc(ordId)}')" style="border:1px solid var(--border);background:var(--surface-2);color:var(--muted);width:26px;height:26px;border-radius:50%;font-size:0.82rem;font-weight:800;display:inline-grid;place-items:center;cursor:pointer;flex-shrink:0;line-height:1;">✕</button>`;
       }
 
-      function buildOwnerCard(ord, isHistoryCard) {
+      function buildOwnerCard(ord, cardMode) {
+        const isHistoryCard = cardMode === "history";
+        const isRemovedCard = cardMode === "removed";
         const st = String(ord.status || "Pending Approval");
         const isClosedBad = st === "Cancelled" || st === "Rejected" || st === "Payment Expired" || st === "Payment Expired (Closed)";
         const idxDone = computeStep(ord);
         const thumb = getThumb(ord);
         const custName = (ord.customer && ord.customer.name) || ord.customerId || "Customer";
-        const custPhone = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
+        const custPhone = getCounterpartyPhone(ord, "owner");
         const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "";
         const ref = getPaymentRef(ord);
         const dl = getDeadline(ord);
@@ -7644,11 +7742,16 @@
         let infoBanner = "";
         if (st === "Out for Delivery" && ord.deliveryMode === "self") {
           infoBanner = `<div class="banner-ok banner-box">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
-        } else if (st === "Out for Delivery" && ord.deliveryMode === "online") {
+        } else if (st === "Out for Delivery") {
           infoBanner = `<div class="banner-ok banner-box">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
+        } else if (st === "Delivered") {
+          infoBanner = `<div class="banner-ok banner-box">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
         } else if (isClosedBad && ord.rejectReason) {
           infoBanner = `<div class="banner-danger banner-box">${esc(ord.rejectReason)}</div>`;
         }
+
+        const pillLabel = st === "Delivered" ? "✓ Completed" : st;
+        const pillStyle = st === "Delivered" ? "background:#16a34a;color:#ffffff;" : "";
 
         let controls = `<button type="button" class="btn" onclick="openOrderReceiptModal('${esc(ord.id)}')">Receipt</button>`;
         if (!isHistoryCard) {
@@ -7672,25 +7775,26 @@
           } else if (st === "Packed") {
             controls += `<button type="button" class="btn btn-primary" onclick="vhV21OpenOfdModal('${esc(ord.id)}')">Out for Delivery (OTP)</button>`;
           } else if (st === "Out for Delivery") {
-            if (ord.deliveryMode === "online") {
-              if (ord.trackingLink) {
-                controls += `<button type="button" class="btn" onclick='openExternalUrl(${JSON.stringify(ord.trackingLink)})'>Tracking Link</button>`;
-              }
-              controls += `<button type="button" class="btn btn-ok" onclick="vhV21OpenOtpCompleteModal('${esc(ord.id)}')">Verify Tracking &amp; OTP Delivered</button>`;
+            if (ord.deliveryMode === "online" && ord.trackingLink) {
+              controls += `<button type="button" class="btn" onclick='openExternalUrl(${JSON.stringify(ord.trackingLink)})'>Tracking Link</button>`;
             }
+            controls += `<button type="button" class="btn btn-ok" onclick="vhV21OpenOtpCompleteModal('${esc(ord.id)}')">Enter OTP &amp; Mark Delivered</button>`;
+          }
+          if (isRemovedCard) {
+            controls += `<button type="button" class="btn" onclick="vhV11RestoreToHome('${esc(ord.id)}')">Restore to Home</button>`;
           }
         }
 
         return `
-          <div class="order-card ${!isHistoryCard && (st === "Pending Approval" || st === "Payment Verification") ? "urgent-border" : ""}" data-order-id="${esc(ord.id)}">
+          <div class="order-card ${cardMode === "active" && (st === "Pending Approval" || st === "Payment Verification") ? "urgent-border" : ""}" data-order-id="${esc(ord.id)}">
             <div style="display:flex;gap:10px;align-items:flex-start;">
               ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
                   <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                    <span class="role-pill">${esc(st)}</span>
-                    ${renderCrossBtn(ord.id, isHistoryCard)}
+                    <span class="role-pill" style="${pillStyle}">${esc(pillLabel)}</span>
+                    ${renderCrossBtn(ord.id, isHistoryCard || isRemovedCard)}
                   </div>
                 </div>
                 <div class="meta-line">Customer: <strong>${esc(custName)}</strong>${custPhone ? ` · ${esc(custPhone)}` : ""}</div>
@@ -7698,6 +7802,7 @@
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
               </div>
             </div>
+            ${renderContactRow(ord, "owner")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
@@ -7706,7 +7811,9 @@
         `;
       }
 
-      function buildCustomerCard(ord, isHistoryCard) {
+      function buildCustomerCard(ord, cardMode) {
+        const isHistoryCard = cardMode === "history";
+        const isRemovedCard = cardMode === "removed";
         const st = String(ord.status || "Pending Approval");
         const isClosedBad = st === "Cancelled" || st === "Rejected" || st === "Payment Expired" || st === "Payment Expired (Closed)";
         const idxDone = computeStep(ord);
@@ -7728,12 +7835,15 @@
             infoBanner = `<div class="banner-ok banner-box">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · Delivery OTP: <strong style="font-size:0.95rem;">${esc(otp)}</strong></div>`;
           }
         } else if (st === "Delivered") {
-          infoBanner = `<div class="banner-ok banner-box">Delivered (OTP Verified)</div>`;
+          infoBanner = `<div class="banner-ok banner-box">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
         } else if (st === "Payment Expired") {
           infoBanner = `<div class="banner-danger banner-box">5-minute payment timer expired (1/2). Request approval one last time, or cancel order.</div>`;
         } else if (isClosedBad && ord.rejectReason) {
           infoBanner = `<div class="banner-danger banner-box">${esc(ord.rejectReason)}</div>`;
         }
+
+        const pillLabel = st === "Delivered" ? "✓ Completed" : st;
+        const pillStyle = st === "Delivered" ? "background:#16a34a;color:#ffffff;" : "";
 
         let controls = `<button type="button" class="btn" onclick="openOrderReceiptModal('${esc(ord.id)}')">Receipt</button>`;
         if (!isHistoryCard) {
@@ -7756,6 +7866,9 @@
             }
             controls += `<button type="button" class="btn btn-ok" onclick="vhV21OpenOtpCompleteModal('${esc(ord.id)}')">Enter OTP &amp; Mark Delivered</button>`;
           }
+          if (isRemovedCard) {
+            controls += `<button type="button" class="btn" onclick="vhV11RestoreToHome('${esc(ord.id)}')">Restore to Home</button>`;
+          }
         }
         if (st === "Delivered" && !ord.reviewed) {
           controls += `<button type="button" class="btn btn-primary" onclick="openReviewModal('${esc(ord.id)}')">★ Rate &amp; Review</button>`;
@@ -7769,14 +7882,15 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(ord.id)} · ${esc(ord.outfitTitle || "Outfit")}</strong>
                   <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                    <span class="role-pill">${esc(st)}</span>
-                    ${renderCrossBtn(ord.id, isHistoryCard)}
+                    <span class="role-pill" style="${pillStyle}">${esc(pillLabel)}</span>
+                    ${renderCrossBtn(ord.id, isHistoryCard || isRemovedCard)}
                   </div>
                 </div>
                 <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
               </div>
             </div>
+            ${renderContactRow(ord, "customer")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
@@ -7799,7 +7913,8 @@
         const isDismissed = (o) => isOwner ? Boolean(o.hiddenFromOwnerHome) : Boolean(o.hiddenFromCustomerHome);
 
         const active = mine.filter((o) => !CLOSED_STATUSES.includes(o.status) && !isDismissed(o));
-        const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status) || isDismissed(o));
+        const removed = mine.filter((o) => !CLOSED_STATUSES.includes(o.status) && isDismissed(o));
+        const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status));
 
         if (isOwner) {
           const sumEl = document.getElementById("ownerOrdersSummaryText");
@@ -7813,32 +7928,60 @@
           const shopEl = document.getElementById("shopOrdersList");
           if (shopEl) {
             shopEl.innerHTML = active.length
-              ? active.map((o) => buildOwnerCard(o, false)).join("")
+              ? active.map((o) => buildOwnerCard(o, "active")).join("")
               : `<div class="panel"><div class="meta-line">No active incoming orders right now.</div></div>`;
           }
+
+          const hc = document.getElementById("ownerHistCount");
+          const rc = document.getElementById("ownerRemovedCount");
+          if (hc) hc.textContent = String(history.length);
+          if (rc) rc.textContent = String(removed.length);
+
+          const q = (document.getElementById("ownerHistorySearch")?.value || "").trim().toLowerCase();
           const histEl = document.getElementById("ownerHistoryList");
           if (histEl) {
-            const q = (document.getElementById("ownerHistorySearch")?.value || "").trim().toLowerCase();
             const filtered = history.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
             histEl.innerHTML = filtered.length
-              ? filtered.map((o) => buildOwnerCard(o, true)).join("")
-              : `<div class="panel"><div class="meta-line">No order history yet.</div></div>`;
+              ? filtered.map((o) => buildOwnerCard(o, "history")).join("")
+              : `<div class="panel"><div class="meta-line">No completed/closed order history yet.</div></div>`;
           }
+          const remEl = document.getElementById("ownerRemovedList");
+          if (remEl) {
+            const filteredRem = removed.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
+            remEl.innerHTML = filteredRem.length
+              ? filteredRem.map((o) => buildOwnerCard(o, "removed")).join("")
+              : `<div class="panel"><div class="meta-line">No orders removed from Home screen.</div></div>`;
+          }
+          window.vhV11SwitchProfileOrdersTab("owner", profileOrdersSubTab.owner);
         } else {
           const activeEl = document.getElementById("activeOrdersList");
           if (activeEl) {
             activeEl.innerHTML = active.length
-              ? active.map((o) => buildCustomerCard(o, false)).join("")
+              ? active.map((o) => buildCustomerCard(o, "active")).join("")
               : `<div class="panel"><div class="meta-line">No active orders yet.</div></div>`;
           }
+
+          const hc = document.getElementById("custHistCount");
+          const rc = document.getElementById("custRemovedCount");
+          if (hc) hc.textContent = String(history.length);
+          if (rc) rc.textContent = String(removed.length);
+
+          const q = (document.getElementById("customerHistorySearch")?.value || "").trim().toLowerCase();
           const histEl = document.getElementById("customerHistoryList");
           if (histEl) {
-            const q = (document.getElementById("customerHistorySearch")?.value || "").trim().toLowerCase();
             const filtered = history.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
             histEl.innerHTML = filtered.length
-              ? filtered.map((o) => buildCustomerCard(o, true)).join("")
-              : `<div class="panel"><div class="meta-line">No order history yet.</div></div>`;
+              ? filtered.map((o) => buildCustomerCard(o, "history")).join("")
+              : `<div class="panel"><div class="meta-line">No completed/closed order history yet.</div></div>`;
           }
+          const remEl = document.getElementById("customerRemovedList");
+          if (remEl) {
+            const filteredRem = removed.filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q));
+            remEl.innerHTML = filteredRem.length
+              ? filteredRem.map((o) => buildCustomerCard(o, "removed")).join("")
+              : `<div class="panel"><div class="meta-line">No orders removed from Home screen.</div></div>`;
+          }
+          window.vhV11SwitchProfileOrdersTab("customer", profileOrdersSubTab.customer);
         }
         if (typeof updateNotifBadge === "function") updateNotifBadge();
       };
