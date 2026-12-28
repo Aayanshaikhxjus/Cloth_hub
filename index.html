@@ -2658,7 +2658,8 @@
       // 1. If user reset password via Security Question (Option 3), check passwordHash strictly
       if (acc.passwordResetViaSecQ && acc.passwordHash) {
         const typedHash = await vhHashPassword(typedPassword, acc.docKey || makeAccountKey(acc.role, acc.id));
-        if (typedHash === acc.passwordHash) {
+        const saltedHash = acc.passwordSalt ? await vhHashPassword(typedPassword, acc.passwordSalt) : "";
+        if (typedHash === acc.passwordHash || (saltedHash && saltedHash === acc.passwordHash)) {
           // Silently sync Auth password if current user is signed in
           if (auth && auth.currentUser && auth.currentUser.email && auth.currentUser.email.toLowerCase() === String(acc.email || "").toLowerCase()) {
             try {
@@ -2709,7 +2710,8 @@
       // 3. Offline / fallback hashed check (or one-time legacy plaintext migration)
       const dk = acc.docKey || makeAccountKey(acc.role, acc.id);
       const typedHash = await vhHashPassword(typedPassword, dk);
-      if (acc.passwordHash && typedHash === acc.passwordHash) {
+      const saltedHash = acc.passwordSalt ? await vhHashPassword(typedPassword, acc.passwordSalt) : "";
+      if (acc.passwordHash && (typedHash === acc.passwordHash || (saltedHash && saltedHash === acc.passwordHash))) {
         return { ok: true, via: "hash" };
       }
       if (acc.password && typedPassword === acc.password) {
@@ -3050,23 +3052,23 @@
     async function resolveAccountByEmailCloud(email, preferredRole = "") {
       const target = (email || "").trim().toLowerCase();
       if (!target) return null;
-      const tombs = (typeof window.vhLoadTombstones === "function")
-        ? new Set(window.vhLoadTombstones().map((x) => String(x).toLowerCase()))
-        : new Set();
       if (sessionUser && String(sessionUser.email || "").trim().toLowerCase() === target) {
         if (!preferredRole || sessionUser.role === preferredRole) return sessionUser;
       }
       const localMatch = findAccountByEmail(target, preferredRole);
-      if (localMatch && !tombs.has(String(localMatch.docKey || "").toLowerCase())) return localMatch;
-      if (!db) return null;
+      if (localMatch && (localMatch.passwordHash || localMatch.authProvider === "google")) return localMatch;
+      if (!db) return localMatch || null;
       const pickBest = (docs) => {
-        const alive = docs.filter((d) => {
+        const matched = docs.filter((d) => {
           const dk = String(d.docKey || "").toLowerCase();
-          return dk && !tombs.has(dk) && String(d.email || d.userEmail || d.googleEmail || "").trim().toLowerCase() === target;
+          return dk && String(d.email || d.userEmail || d.googleEmail || "").trim().toLowerCase() === target;
         });
-        if (!alive.length) return null;
-        if (preferredRole) return alive.find((d) => d.role === preferredRole) || null;
-        return alive[0] || null;
+        if (!matched.length) return null;
+        const chosen = preferredRole ? (matched.find((d) => d.role === preferredRole) || null) : (matched[0] || null);
+        if (chosen && typeof window.vhRemoveTombstones === "function") {
+          window.vhRemoveTombstones([chosen.docKey, target, chosen.firebaseUid].filter(Boolean));
+        }
+        return chosen;
       };
       try {
         const q1 = await db.collection("vh_accounts_v12").where("email", "==", target).get();
@@ -3082,7 +3084,7 @@
         allSnap.forEach((d) => docs.push({ ...d.data(), docKey: (d.data() && d.data().docKey) || d.id }));
         return pickBest(docs);
       } catch {}
-      return null;
+      return localMatch || null;
     }
 
     function getAccountByRoleAndHandle(role, handle) {
@@ -4383,15 +4385,14 @@
         accountsMap[docKey] = acc;
         saveJson(ACCOUNTS_KEY, accountsMap);
 
+        await persistAccount(acc);
         e.target.reset();
         document.getElementById("regAvatarPrev").style.display = "none";
         populate12HourSelects("regOpenHour", "regOpenMin", "regOpenAmPm", "10:00");
         populate12HourSelects("regCloseHour", "regCloseMin", "regCloseAmPm", "21:00");
         toggleOwnerRegFields();
         syncShell();
-        showToast("Account created with Email recovery!");
-
-        await persistAccount(acc);
+        showToast("Account created & synced to cloud!");
       } finally {
         btn.disabled = false;
         btn.textContent = "Create Account";
@@ -4408,8 +4409,9 @@
 
       try {
         const role = document.getElementById("loginRole").value;
+        const otherRole = role === "owner" ? "customer" : "owner";
         const rawLoginId = (document.getElementById("loginId").value || "").trim();
-        const isEmailLogin = rawLoginId.includes("@") && rawLoginId.includes(".");
+        const isEmailLogin = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawLoginId);
         const handle = isEmailLogin ? "" : normalizeHandle(rawLoginId);
         const password = document.getElementById("loginPass").value;
         const docKey = isEmailLogin ? "" : makeAccountKey(role, handle);
@@ -4418,25 +4420,53 @@
           ? findAccountByEmail(rawLoginId, role)
           : accountsMap[docKey];
 
-        if (!acc && db) {
+        // After app reinstall, accountsMap only has stripped public fields (no email/passwordHash),
+        // so always fetch full account doc from Firestore when credentials are missing.
+        const needsCloudFetch = !acc || (!acc.email && !acc.passwordHash && !acc.password);
+        if (needsCloudFetch && db) {
           try {
             if (isEmailLogin) {
-              acc = await resolveAccountByEmailCloud(rawLoginId, role);
+              const cloudAcc = await resolveAccountByEmailCloud(rawLoginId, role);
+              if (cloudAcc) acc = cloudAcc;
             } else {
               const snap = await db.collection("vh_accounts_v12").doc(docKey).get();
               if (snap.exists) {
-                const tombs = (typeof window.vhLoadTombstones === "function")
-                  ? new Set(window.vhLoadTombstones().map((x) => String(x).toLowerCase()))
-                  : new Set();
-                if (!tombs.has(String(docKey).toLowerCase())) {
-                  acc = { ...snap.data(), docKey: (snap.data() && snap.data().docKey) || docKey };
+                acc = { ...snap.data(), docKey: (snap.data() && snap.data().docKey) || docKey };
+              } else {
+                const qh = await db.collection("vh_accounts_v12").where("id", "==", handle).get();
+                if (!qh.empty) {
+                  const hit = qh.docs.map((d) => ({ ...d.data(), docKey: (d.data() && d.data().docKey) || d.id }))
+                    .find((d) => d.role === role);
+                  if (hit) acc = hit;
                 }
               }
             }
           } catch {}
         }
 
+        if (acc && typeof window.vhRemoveTombstones === "function") {
+          window.vhRemoveTombstones([acc.docKey, acc.email, acc.firebaseUid].filter(Boolean));
+        }
+
         if (!acc) {
+          // Check if account exists under the OTHER role so user doesn't get confused
+          let otherAcc = null;
+          if (db) {
+            try {
+              if (isEmailLogin) {
+                otherAcc = await resolveAccountByEmailCloud(rawLoginId, otherRole);
+              } else {
+                const otherKey = makeAccountKey(otherRole, handle);
+                const oSnap = await db.collection("vh_accounts_v12").doc(otherKey).get();
+                if (oSnap.exists) otherAcc = oSnap.data();
+              }
+            } catch {}
+          }
+          if (otherAcc) {
+            const otherLabel = otherRole === "owner" ? "Shop Owner" : "Customer";
+            alert(`Yeh account "${otherLabel}" ke liye registered hai. Upar dropdown mein "${otherLabel}" select karke login karein.`);
+            return;
+          }
           alert(`${role === "owner" ? "Shop Owner" : "Customer"} account not found. Please register first.`);
           return;
         }
@@ -6984,10 +7014,16 @@
         saveTombstones([...loadTombstones(), ...(Array.isArray(cloudList) ? cloudList : [])]);
       };
       window.vhRemoveTombstones = function (items) {
-        const drop = new Set((Array.isArray(items) ? items : [items]).filter(Boolean).map((x) => String(x).toLowerCase()));
+        const rawArr = (Array.isArray(items) ? items : [items]).filter(Boolean);
+        const drop = new Set(rawArr.map((x) => String(x).toLowerCase()));
         if (!drop.size) return;
         const kept = loadTombstones().filter((x) => !drop.has(String(x).toLowerCase()));
         saveTombstones(kept);
+        if (typeof db !== "undefined" && db) {
+          try {
+            db.collection("vh_state_v12").doc("main").set({ deletedAccounts: kept }, { merge: true }).catch(() => {});
+          } catch {}
+        }
       };
 
       window.vhBackupOwnAccount = function (acc) {
