@@ -944,20 +944,101 @@
       width: 100%;
       padding: 16px;
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px;
-      max-height: 90vh;
+      max-height: 88vh;
       overflow-y: auto;
+      overflow-x: hidden;
       box-shadow: var(--shadow-lg);
+    }
+
+    .modal-box > * {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .review-item {
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px;
+      padding: 10px 11px;
       display: grid;
-      gap: 6px;
+      gap: 5px;
       font-size: 0.82rem;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .vh-notif-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .vh-notif-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      max-height: 54vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 2px;
+    }
+
+    .vh-notif-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .vh-notif-card:hover {
+      border-color: var(--accent);
+    }
+
+    .vh-notif-text {
+      font-size: 0.82rem;
+      line-height: 1.4;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .vh-mode-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .vh-mode-self {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+    }
+
+    .vh-mode-online {
+      background: #f3e8ff;
+      color: #7e22ce;
+      border: 1px solid #d8b4fe;
     }
 
     .review-photo-grid {
@@ -6335,6 +6416,7 @@
       const PAY_WINDOW_MS_V11 = 5 * 60 * 1000;
       const OTP_STORE_KEY = "vh_v21_otps";
       const ADDR_STORE_KEY = "vh_v21_saved_addrs";
+      const PHONE_STORE_KEY = "vh_v21_saved_phones";
       const ORDER_PATCH_KEY = "vh_v11_order_patches";
       const CLEARED_NOTIFS_KEY = "vh_v11_cleared_notifs";
 
@@ -6677,7 +6759,44 @@
         }
       }
 
-      function lockV11Header() {
+      function getCustomerSavedPhones() {
+        const su = getSU();
+        if (!su) return [];
+        const allMap = readJson(PHONE_STORE_KEY, {});
+        const key = su.docKey || su.id || "cust";
+        const fromLocal = Array.isArray(allMap[key]) ? allMap[key] : [];
+        const fromUser = Array.isArray(su.savedPhones) ? su.savedPhones : [];
+        const base = su.phone && String(su.phone).trim() ? [String(su.phone).trim()] : [];
+        const merged = [];
+        [...base, ...fromUser, ...fromLocal].forEach((p) => {
+          const clean = String(p || "").trim();
+          if (clean && !merged.some((x) => x.replace(/\D/g, "") === clean.replace(/\D/g, ""))) {
+            merged.push(clean);
+          }
+        });
+        return merged;
+      }
+
+      async function saveCustomerPhone(newPhone) {
+        const su = getSU();
+        const clean = String(newPhone || "").trim();
+        if (!su || !clean) return;
+        const list = getCustomerSavedPhones();
+        if (!list.some((x) => x.replace(/\D/g, "") === clean.replace(/\D/g, ""))) {
+          list.push(clean);
+        }
+        su.savedPhones = list;
+        if (!su.phone) su.phone = clean;
+        const allMap = readJson(PHONE_STORE_KEY, {});
+        allMap[su.docKey || su.id || "cust"] = list;
+        writeJson(PHONE_STORE_KEY, allMap);
+        saveJson(SESSION_KEY, su);
+        if (typeof persistAccount === "function") {
+          try { await persistAccount(su); } catch {}
+        }
+      }
+
+            function lockV11Header() {
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
@@ -6750,7 +6869,7 @@
       function getCounterpartyPhone(ord, viewerRole) {
         if (!ord) return "";
         if (viewerRole === "owner") {
-          const direct = (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
+          const direct = ord.deliveryPhone || (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
           if (direct) return direct;
           const acc = typeof getAccountByRoleAndHandle === "function" ? getAccountByRoleAndHandle("customer", ord.customerId) : null;
           return (acc && acc.phone) || "";
@@ -6805,6 +6924,64 @@
         `;
       }
 
+      window.vhV11CallDeliveryBoy = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord || ord.deliveryMode !== "self") return;
+        const clean = String(ord.deliveryBoyPhone || "").replace(/[^\d+]/g, "");
+        if (!clean) {
+          showToast("Delivery boy phone number not available.");
+          return;
+        }
+        window.location.href = "tel:" + clean;
+      };
+
+      window.vhV11WaDeliveryBoy = function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!ord || ord.deliveryMode !== "self") return;
+        const phone = ord.deliveryBoyPhone || "";
+        if (!phone) {
+          showToast("Delivery boy WhatsApp number not available.");
+          return;
+        }
+        const boyName = ord.deliveryBoyName || "Delivery Partner";
+        const msg = su && su.role === "owner"
+          ? `Hello ${boyName}, update regarding VastraHub Order ${ord.id} (${ord.outfitTitle}, Customer: ${ord.customer?.name || ord.customerId}).`
+          : `Hello ${boyName}, regarding my VastraHub delivery for Order ${ord.id} (${ord.outfitTitle}).`;
+        openWhatsApp(phone, msg);
+      };
+
+      function renderDeliveryModeTag(ord) {
+        if (!ord || !ord.deliveryMode) return "";
+        if (ord.deliveryMode === "self") {
+          return `<span class="vh-mode-tag vh-mode-self">Self-Delivery</span>`;
+        }
+        if (ord.deliveryMode === "online") {
+          const partner = ord.deliveryPartner ? ` · ${esc(ord.deliveryPartner)}` : "";
+          return `<span class="vh-mode-tag vh-mode-online">Online Delivery${partner}</span>`;
+        }
+        return "";
+      }
+
+      function renderDeliveryBoyContactRow(ord) {
+        if (!ord || CLOSED_STATUSES.includes(String(ord.status || ""))) return "";
+        if (ord.deliveryMode !== "self") return "";
+        if (String(ord.status || "") !== "Out for Delivery") return "";
+        const boyName = ord.deliveryBoyName || "Delivery Boy";
+        const boyPhone = ord.deliveryBoyPhone || "";
+        const callSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+        const waSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.32-1.66a11.86 11.86 0 0 0 5.74 1.47h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.43zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.46-4.44 9.9-9.9 9.9zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>`;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;">
+            <span class="meta-line" style="font-weight:700;color:#1e3a8a;min-width:0;overflow-wrap:anywhere;">Delivery Boy: ${esc(boyName)}${boyPhone ? ` · ${esc(boyPhone)}` : ""}</span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" onclick="vhV11CallDeliveryBoy('${esc(ord.id)}')" title="Call Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #2563eb;background:#ffffff;color:#1d4ed8;font-size:0.74rem;font-weight:800;cursor:pointer;">${callSvg}<span>Call</span></button>
+              <button type="button" onclick="vhV11WaDeliveryBoy('${esc(ord.id)}')" title="WhatsApp Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #15803d;background:#16a34a;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;">${waSvg}<span>WhatsApp</span></button>
+            </div>
+          </div>
+        `;
+      }
+
       // ============================================================
       // NOTIFICATIONS MODAL: SELECT INDIVIDUAL & CLEAR SELECTED / CLEAR ALL
       // ============================================================
@@ -6821,49 +6998,55 @@
           : [];
 
         openModal(`
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div class="title-text">Notifications &amp; Alerts (${mine.length})</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--border);">
+            <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+              <span class="title-text" style="font-size:0.98rem;">Notifications</span>
+              <span class="role-pill">${mine.length}</span>
+            </div>
+            <button type="button" onclick="closeModal()" aria-label="Close" style="border:1px solid var(--border);background:var(--surface-2);color:var(--text);width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;display:grid;place-items:center;flex-shrink:0;">✕</button>
           </div>
 
           ${pendingList.length ? `
             <div class="banner-warn banner-box">
-              Action Needed: ${pendingList.length} order(s) waiting for your review/action.
+              Action Needed: ${pendingList.length} order(s) waiting for your review.
             </div>
-            ${pendingList.map((p) => `
-              <div class="review-item" style="border-color:var(--accent);">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${esc(p.id)} · ${esc(p.status)}</strong>
-                  <span class="price-pill">₹${p.price}</span>
+            <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;">
+              ${pendingList.map((p) => `
+                <div class="review-item" style="border-color:var(--accent);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong>${esc(p.id)} · ${esc(p.status)}</strong>
+                    <span class="price-pill">₹${p.price}</span>
+                  </div>
+                  <div class="meta-line">${esc(p.outfitTitle)} (${esc(p.size)}) — ${esc(p.customer?.name || p.customerId)}</div>
+                  <button type="button" class="btn btn-primary" onclick="closeModal();switchMainTab('tab-primary', document.querySelectorAll('nav.bottom button')[0]);">Open Orders Tab</button>
                 </div>
-                <div class="meta-line">${esc(p.outfitTitle)} (${esc(p.size)}) — ${esc(p.customer?.name || p.customerId)}</div>
-                <button type="button" class="btn btn-primary" onclick="closeModal();switchMainTab('tab-primary', document.querySelectorAll('nav.bottom button')[0]);">Open Orders Tab</button>
-              </div>
-            `).join("")}
+              `).join("")}
+            </div>
           ` : ""}
 
           ${mine.length ? `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 8px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;">
-              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="vhNotifSelectAll" style="width:auto;accent-color:var(--accent);" onchange="vhToggleSelectAllNotifs(this.checked)" />
+            <div class="vh-notif-toolbar">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;cursor:pointer;user-select:none;">
+                <input type="checkbox" id="vhNotifSelectAll" style="width:16px;height:16px;accent-color:var(--accent);margin:0;" onchange="vhToggleSelectAllNotifs(this.checked)" />
                 <span>Select All</span>
               </label>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn" style="flex:none;padding:5px 9px;font-size:0.74rem;" onclick="vhClearSelectedNotifs()">Clear Selected</button>
-                <button type="button" class="btn btn-danger" style="flex:none;padding:5px 9px;font-size:0.74rem;" onclick="vhClearAllNotifs()">Clear All</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn" style="flex:none;padding:5px 10px;font-size:0.74rem;" onclick="vhClearSelectedNotifs()">Clear Selected</button>
+                <button type="button" class="btn btn-danger" style="flex:none;padding:5px 10px;font-size:0.74rem;" onclick="vhClearAllNotifs()">Clear All</button>
               </div>
             </div>
-            <div id="vhNotifListWrap" style="display:grid;gap:7px;">
+            <div id="vhNotifListWrap" class="vh-notif-list">
               ${mine.slice(0, 50).map((n) => `
-                <label class="review-item" style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;">
-                  <input type="checkbox" class="vh-notif-chk" value="${esc(n.id)}" style="width:auto;margin-top:3px;accent-color:var(--accent);flex-shrink:0;" />
-                  <div style="flex:1;min-width:0;">
-                    <div>${esc(n.text)}</div>
-                    <div class="meta-line">${esc(n.time)}</div>
+                <label class="vh-notif-card">
+                  <input type="checkbox" class="vh-notif-chk" value="${esc(n.id)}" style="width:16px;height:16px;margin-top:2px;accent-color:var(--accent);flex-shrink:0;" />
+                  <div style="flex:1;min-width:0;display:grid;gap:4px;">
+                    <div class="vh-notif-text">${esc(n.text)}</div>
+                    <div class="meta-line" style="font-size:0.7rem;">${esc(n.time)}</div>
                   </div>
                 </label>
               `).join("")}
             </div>
-          ` : `<p class="meta-line">No notifications right now.</p>`}
+          ` : `<div class="panel" style="margin:4px 0;text-align:center;"><div class="meta-line">No notifications right now.</div></div>`}
 
           <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
         `);
@@ -6941,6 +7124,8 @@
 
         const savedAddrs = getCustomerSavedAddresses();
         const hasSaved = savedAddrs.length > 0;
+        const savedPhones = getCustomerSavedPhones();
+        const hasSavedPhone = savedPhones.length > 0;
         const timingStr = `${formatTime12(owner.openTime || "10:00")} – ${formatTime12(owner.closeTime || "21:00")}`;
 
         openModal(`
@@ -6972,6 +7157,26 @@
             <textarea id="v21NewAddrInput" rows="2" placeholder="Enter full delivery address (House/Flat, Area, Landmark, Pincode)" required></textarea>
           `}
 
+          <label class="field-lbl">Contact Phone Number (Required)</label>
+          ${hasSavedPhone ? `
+            <div style="display:grid;gap:6px;">
+              <label class="reason-option">
+                <input type="radio" name="v21PhoneMode" value="saved" checked onchange="vhV21TogglePhoneMode()" />
+                <span>Saved Phone Number</span>
+              </label>
+              <select id="v21SavedPhoneSelect">
+                ${savedPhones.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+              </select>
+              <label class="reason-option">
+                <input type="radio" name="v21PhoneMode" value="new" onchange="vhV21TogglePhoneMode()" />
+                <span>Use Another Phone Number</span>
+              </label>
+              <input id="v21NewPhoneInput" type="tel" placeholder="Enter another 10-digit phone number" style="display:none;" />
+            </div>
+          ` : `
+            <input id="v21NewPhoneInput" type="tel" placeholder="Enter 10-digit contact phone number" required />
+          `}
+
           <div class="meta-line">Flow: Owner approves → 5-min QR payment timer → WhatsApp receipt → Confirmed → Packed → Out for Delivery (OTP) → Delivered.</div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhV21PlaceOnlineOrder('${esc(o.id)}')">Place Order Request</button>
@@ -6985,6 +7190,15 @@
         const mode = modeEl ? modeEl.value : "new";
         const sel = document.getElementById("v21SavedAddrSelect");
         const inp = document.getElementById("v21NewAddrInput");
+        if (sel) sel.style.display = mode === "saved" ? "block" : "none";
+        if (inp) inp.style.display = mode === "new" ? "block" : "none";
+      };
+
+      window.vhV21TogglePhoneMode = function() {
+        const modeEl = document.querySelector('input[name="v21PhoneMode"]:checked');
+        const mode = modeEl ? modeEl.value : "new";
+        const sel = document.getElementById("v21SavedPhoneSelect");
+        const inp = document.getElementById("v21NewPhoneInput");
         if (sel) sel.style.display = mode === "saved" ? "block" : "none";
         if (inp) inp.style.display = mode === "new" ? "block" : "none";
       };
@@ -7009,7 +7223,22 @@
           return;
         }
 
+        const phoneModeEl = document.querySelector('input[name="v21PhoneMode"]:checked');
+        const phoneMode = phoneModeEl ? phoneModeEl.value : "new";
+        let chosenPhone = "";
+        if (phoneMode === "saved") {
+          chosenPhone = (document.getElementById("v21SavedPhoneSelect")?.value || "").trim();
+        } else {
+          chosenPhone = (document.getElementById("v21NewPhoneInput")?.value || "").trim();
+        }
+        const phoneDigits = chosenPhone.replace(/\D/g, "");
+        if (!chosenPhone || phoneDigits.length < 10) {
+          alert("Please enter a valid 10-digit Contact Phone Number before placing the order.");
+          return;
+        }
+
         await saveCustomerAddress(chosenAddr);
+        await saveCustomerPhone(chosenPhone);
 
         const orderId = "ORD-" + Date.now().toString().slice(-6);
         const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(o.ownerId)) || {
@@ -7030,6 +7259,7 @@
           size,
           mode: "Buy Online",
           deliveryAddress: chosenAddr,
+          deliveryPhone: chosenPhone,
           meta: {},
           stepIndex: 0,
           stepTimestamps: { "Placed": stamp },
@@ -7063,7 +7293,7 @@
           customer: {
             id: su.id,
             name: su.name,
-            phone: su.phone,
+            phone: chosenPhone,
             address: chosenAddr
           },
           store: {
@@ -7085,6 +7315,81 @@
         showToast("Order placed! Waiting for shop owner approval.");
         const navBtns = document.querySelectorAll("nav.bottom button");
         if (navBtns[3]) switchMainTab("tab-secondary", navBtns[3]);
+      };
+
+      // ============================================================
+      // CUSTOMER EDIT ORDER PHONE (ONLY BEFORE OUT FOR DELIVERY)
+      // ============================================================
+      window.vhV11OpenEditOrderPhoneModal = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord) return;
+        const st = String(ord.status || "");
+        if (st === "Out for Delivery" || st === "Delivered" || CLOSED_STATUSES.includes(st)) {
+          const lockMsg = "Product is out for delivery, you cannot edit order. Thank you!";
+          showToast(lockMsg);
+          openModal(`
+            <div class="title-text">Order Locked</div>
+            <div class="banner-warn banner-box" style="font-size:0.86rem;line-height:1.5;">
+              Product is out for delivery, you cannot edit order. Thank you!
+            </div>
+            <button type="button" class="btn btn-primary" onclick="closeModal()">OK</button>
+          `);
+          return;
+        }
+
+        const currentPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
+        const savedPhones = getCustomerSavedPhones();
+        openModal(`
+          <div class="title-text">Edit Order Contact Phone — ${esc(ord.id)}</div>
+          <div class="meta-line">Item: <strong>${esc(ord.outfitTitle)}</strong> · Current Phone: <strong>${esc(currentPhone || "Not set")}</strong></div>
+          <div class="banner-info banner-box">You can change your contact phone number only before the order is Out for Delivery.</div>
+          ${savedPhones.length ? `
+            <label class="field-lbl">Pick Saved Number (Optional)</label>
+            <select id="v11EditPhonePick" onchange="if(this.value){document.getElementById('v11EditPhoneInput').value=this.value;}">
+              <option value="">-- Choose from saved numbers --</option>
+              ${savedPhones.map((p) => `<option value="${esc(p)}" ${p === currentPhone ? "selected" : ""}>${esc(p)}</option>`).join("")}
+            </select>
+          ` : ""}
+          <label class="field-lbl">New Contact Phone Number (Required)</label>
+          <input id="v11EditPhoneInput" type="tel" value="${esc(currentPhone)}" placeholder="Enter 10-digit phone number" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV11SaveOrderPhone('${esc(ord.id)}')">Save Phone Number</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV11SaveOrderPhone = async function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord) return;
+        const st = String(ord.status || "");
+        if (st === "Out for Delivery" || st === "Delivered" || CLOSED_STATUSES.includes(st)) {
+          closeModal();
+          const lockMsg = "Product is out for delivery, you cannot edit order. Thank you!";
+          showToast(lockMsg);
+          alert(lockMsg);
+          return;
+        }
+        const newPhone = (document.getElementById("v11EditPhoneInput")?.value || "").trim();
+        const digits = newPhone.replace(/\D/g, "");
+        if (!newPhone || digits.length < 10) {
+          alert("Please enter a valid 10-digit phone number.");
+          return;
+        }
+
+        ord.deliveryPhone = newPhone;
+        ord.customer = ord.customer || {};
+        ord.customer.phone = newPhone;
+        await saveCustomerPhone(newPhone);
+
+        const ownerKey = ord.ownerDocKey || makeAccountKey("owner", ord.ownerId);
+        pushNotification(ownerKey, `Order ${ord.id}: Customer updated contact phone number to ${newPhone}.`);
+
+        saveLocalOrderPatch(ord);
+        closeModal();
+        window.vhV21RenderAllOrders();
+        showToast("Contact phone number updated!");
+        await saveAll(ord);
       };
 
       // ============================================================
@@ -7741,11 +8046,11 @@
 
         let infoBanner = "";
         if (st === "Out for Delivery" && ord.deliveryMode === "self") {
-          infoBanner = `<div class="banner-ok banner-box">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
+          infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
         } else if (st === "Out for Delivery") {
-          infoBanner = `<div class="banner-ok banner-box">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
+          infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
         } else if (st === "Delivered") {
-          infoBanner = `<div class="banner-ok banner-box">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
+          infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
         } else if (isClosedBad && ord.rejectReason) {
           infoBanner = `<div class="banner-danger banner-box">${esc(ord.rejectReason)}</div>`;
         }
@@ -7797,12 +8102,14 @@
                     ${renderCrossBtn(ord.id, isHistoryCard || isRemovedCard)}
                   </div>
                 </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;">${renderDeliveryModeTag(ord)}</div>
                 <div class="meta-line">Customer: <strong>${esc(custName)}</strong>${custPhone ? ` · ${esc(custPhone)}` : ""}</div>
                 <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong>${ref ? ` · UTR: ${esc(ref)}` : ""}</div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
               </div>
             </div>
             ${renderContactRow(ord, "owner")}
+            ${renderDeliveryBoyContactRow(ord)}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
@@ -7830,12 +8137,12 @@
         } else if (st === "Out for Delivery") {
           const otp = ensureOrderOtp(ord);
           if (ord.deliveryMode === "self") {
-            infoBanner = `<div class="banner-ok banner-box">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · Delivery OTP: <strong style="font-size:0.95rem;">${esc(otp)}</strong></div>`;
+            infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · Delivery OTP: <strong style="font-size:0.95rem;">${esc(otp)}</strong></div>`;
           } else {
-            infoBanner = `<div class="banner-ok banner-box">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · Delivery OTP: <strong style="font-size:0.95rem;">${esc(otp)}</strong></div>`;
+            infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · Delivery OTP: <strong style="font-size:0.95rem;">${esc(otp)}</strong></div>`;
           }
         } else if (st === "Delivered") {
-          infoBanner = `<div class="banner-ok banner-box">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
+          infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
         } else if (st === "Payment Expired") {
           infoBanner = `<div class="banner-danger banner-box">5-minute payment timer expired (1/2). Request approval one last time, or cancel order.</div>`;
         } else if (isClosedBad && ord.rejectReason) {
@@ -7847,6 +8154,7 @@
 
         let controls = `<button type="button" class="btn" onclick="openOrderReceiptModal('${esc(ord.id)}')">Receipt</button>`;
         if (!isHistoryCard) {
+          controls += `<button type="button" class="btn" onclick="vhV11OpenEditOrderPhoneModal('${esc(ord.id)}')">Edit Phone</button>`;
           if (st === "Pending Approval") {
             controls += `<button type="button" class="btn btn-danger" onclick="vhV21CustomerCancel('${esc(ord.id)}')">Cancel Order</button>`;
           } else if (st === "Awaiting Payment") {
@@ -7886,11 +8194,14 @@
                     ${renderCrossBtn(ord.id, isHistoryCard || isRemovedCard)}
                   </div>
                 </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;">${renderDeliveryModeTag(ord)}</div>
                 <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
+                ${(ord.deliveryPhone || ord.customer?.phone) ? `<div class="meta-line">My Contact No: <strong>${esc(ord.deliveryPhone || ord.customer?.phone)}</strong></div>` : ""}
               </div>
             </div>
             ${renderContactRow(ord, "customer")}
+            ${renderDeliveryBoyContactRow(ord)}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
