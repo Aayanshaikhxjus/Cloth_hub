@@ -1041,6 +1041,26 @@
       border: 1px solid #d8b4fe;
     }
 
+    .vh-phone-hint {
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-top: -3px;
+      margin-bottom: 2px;
+      line-height: 1.3;
+    }
+    .vh-phone-hint.ok {
+      color: #15803d;
+    }
+    .vh-phone-hint.err {
+      color: #dc2626;
+    }
+    input.vh-input-ok {
+      border-color: #16a34a !important;
+    }
+    input.vh-input-err {
+      border-color: #dc2626 !important;
+    }
+
     .review-photo-grid {
       display: flex;
       gap: 6px;
@@ -1683,7 +1703,7 @@
         <!-- Step 3: Email + Phone -->
         <div class="reg-step-pane" data-step="3">
           <input id="regEmail" type="email" placeholder="Verified via Google" readonly />
-          <input id="regPhone" placeholder="Contact Phone Number" />
+          <input id="regPhone" type="tel" inputmode="numeric" placeholder="10-digit Contact Phone Number" />
         </div>
 
         <!-- Step 4: Address + Password -->
@@ -1741,7 +1761,7 @@
             </div>
           </div>
           <input id="regUpiId" placeholder="Payment UPI ID (e.g. yourname@okicici)" />
-          <input id="regPayPhone" placeholder="Payment Phone Number (GPay / PhonePe / Paytm)" />
+          <input id="regPayPhone" type="tel" inputmode="numeric" placeholder="10-digit Payment Phone (Optional)" />
           <div>
             <label class="field-lbl">Store Logo (Optional)</label>
             <input id="regAvatar" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewRegFile(event, 'regAvatarPrev')" />
@@ -2494,10 +2514,86 @@
       return `${String(h).padStart(2, "0")}:${mStr} ${ampm}`;
     }
 
+    window.vhNormalizePhone10 = function(raw) {
+      let s = String(raw || "").trim();
+      if (!s) return "";
+      s = s.replace(/[\s\-().]/g, "");
+      if (/^\+91\d{10}$/.test(s)) return s.slice(3);
+      if (/^\d{10}$/.test(s)) return s;
+      return "";
+    };
+
+    window.vhRequirePhone10 = function(raw, label = "Phone Number", inputEl = null) {
+      const valid = window.vhNormalizePhone10(raw);
+      if (!valid) {
+        const str = String(raw || "").trim();
+        const digitsCount = str.replace(/\D/g, "").length;
+        const hasLetters = /[^\d\s\-().+]/.test(str);
+        const msg = hasLetters
+          ? `Invalid ${label}! Only digits are allowed — please enter an exact 10-digit mobile number.`
+          : `Invalid ${label}! Please enter an exact 10-digit mobile number (entered ${digitsCount} digit${digitsCount === 1 ? "" : "s"}).`;
+        alert(msg);
+        if (inputEl) {
+          inputEl.classList.remove("vh-input-ok");
+          inputEl.classList.add("vh-input-err");
+          try { inputEl.focus(); } catch {}
+        }
+        return "";
+      }
+      if (inputEl) {
+        inputEl.classList.remove("vh-input-err");
+        inputEl.classList.add("vh-input-ok");
+      }
+      return valid;
+    };
+
+    // Live 10-digit validation indicator across all phone inputs
+    (function vhAttachLivePhoneHints() {
+      const PHONE_IDS = new Set([
+        "regPhone", "regPayPhone", "gOnbPhone",
+        "editPhone", "editPayPhone",
+        "v21NewPhoneInput", "v11EditPhoneInput",
+        "v21BoyPhone", "v11EditBoyPhone"
+      ]);
+      function updateHint(el) {
+        if (!el || !PHONE_IDS.has(el.id)) return;
+        const val = String(el.value || "").trim();
+        let hint = el.nextElementSibling;
+        if (!hint || !hint.classList || !hint.classList.contains("vh-phone-hint")) {
+          hint = document.createElement("div");
+          hint.className = "vh-phone-hint";
+          el.insertAdjacentElement("afterend", hint);
+        }
+        if (!val) {
+          el.classList.remove("vh-input-ok", "vh-input-err");
+          hint.textContent = "";
+          hint.className = "vh-phone-hint";
+          return;
+        }
+        const norm = window.vhNormalizePhone10(val);
+        if (norm) {
+          el.classList.remove("vh-input-err");
+          el.classList.add("vh-input-ok");
+          hint.textContent = `✓ Valid 10-digit number (${norm})`;
+          hint.className = "vh-phone-hint ok";
+        } else {
+          const digits = val.replace(/\D/g, "").length;
+          const badChar = /[^\d\s\-().+]/.test(val);
+          el.classList.remove("vh-input-ok");
+          el.classList.add("vh-input-err");
+          hint.textContent = badChar
+            ? "✗ Digits only — enter exact 10-digit number"
+            : `✗ Enter exact 10 digits (${digits}/10)`;
+          hint.className = "vh-phone-hint err";
+        }
+      }
+      document.addEventListener("input", (ev) => updateHint(ev.target), true);
+      document.addEventListener("blur", (ev) => updateHint(ev.target), true);
+    })();
+
     function cleanPhoneDigits(phone) {
-      const digits = (phone || "").replace(/\D/g, "");
-      if (digits.length === 10) return "91" + digits;
-      return digits;
+      const p10 = window.vhNormalizePhone10(phone);
+      return p10 ? ("91" + p10) : "";
     }
 
     function buildWhatsAppLink(phone, message) {
@@ -2507,8 +2603,8 @@
     }
 
     function buildCallLink(phone) {
-      const clean = (phone || "").replace(/[^\d+]/g, "");
-      return clean ? `tel:${clean}` : "";
+      const p10 = window.vhNormalizePhone10(phone);
+      return p10 ? `tel:${p10}` : "";
     }
 
     function defaultAvatar(label) {
@@ -2751,9 +2847,10 @@
         if (!id || id.length < 2) return alert("Please enter a valid @handle.");
       } else if (currentRegStep === 3) {
         const em = (document.getElementById("regEmail").value || "").trim();
-        const ph = (document.getElementById("regPhone").value || "").trim();
+        const phEl = document.getElementById("regPhone");
+        const ph = (phEl?.value || "").trim();
         if (!em || !em.includes("@")) return alert("Please enter a valid Email Address.");
-        if (!ph) return alert("Please enter your Contact Phone Number.");
+        if (!window.vhRequirePhone10(ph, "Contact Phone Number", phEl)) return;
       } else if (currentRegStep === 4) {
         const addr = (document.getElementById("regAddress").value || "").trim();
         const pw = document.getElementById("regPass").value || "";
@@ -2934,7 +3031,7 @@
                   </select>
                   <input id="gOnbName" value="${gUser.displayName || ""}" placeholder="Full Name" required />
                   <input id="gOnbHandle" placeholder="Unique @handle (e.g. @myshop)" required />
-                  <input id="gOnbPhone" placeholder="Contact Phone Number" required />
+                  <input id="gOnbPhone" type="tel" inputmode="numeric" placeholder="10-digit Contact Phone Number" required />
                   <input id="gOnbAddress" placeholder="Address" required />
                   <label class="field-lbl">Security Question</label>
                   <select id="gOnbSecQ">${SECURITY_QUESTIONS_EN.map((q) => `<option value="${q}">${q}</option>`).join("")}</select>
@@ -3620,7 +3717,7 @@
           </select>
           <input id="gOnbName" value="${gUser.displayName || ""}" placeholder="Full Name" required />
           <input id="gOnbHandle" placeholder="Unique @handle (e.g. @myshop)" required />
-          <input id="gOnbPhone" placeholder="Contact Phone Number" required />
+          <input id="gOnbPhone" type="tel" inputmode="numeric" placeholder="10-digit Contact Phone Number" required />
           <input id="gOnbAddress" placeholder="${role === "owner" ? "Store Address" : "Delivery Address"}" required />
           <label class="field-lbl">Security Question (Option 3 Password Reset)</label>
           <select id="gOnbSecQ">
@@ -3655,17 +3752,20 @@
         const role = document.getElementById("gOnbRole").value;
         const name = (document.getElementById("gOnbName").value || "").trim();
         const handle = normalizeHandle(document.getElementById("gOnbHandle").value);
-        const phone = (document.getElementById("gOnbPhone").value || "").trim();
+        const gPhoneEl = document.getElementById("gOnbPhone");
+        const phoneRaw = (gPhoneEl?.value || "").trim();
         const address = (document.getElementById("gOnbAddress").value || "").trim();
         const secQ = (document.getElementById("gOnbSecQ")?.value || "").trim();
         const secA = (document.getElementById("gOnbSecA")?.value || "").trim();
         const storeName = (document.getElementById("gOnbStoreName")?.value || "").trim();
         const upiId = (document.getElementById("gOnbUpi")?.value || "").trim();
 
-        if (!name || !handle || handle.length < 2 || !phone || !address || !secA) {
+        if (!name || !handle || handle.length < 2 || !phoneRaw || !address || !secA) {
           alert("Please fill Name, @handle, Phone, Address, and Security Answer.");
           return;
         }
+        const phone = window.vhRequirePhone10(phoneRaw, "Contact Phone Number", gPhoneEl);
+        if (!phone) return;
         if (getAccountByRoleAndHandle(role, handle)) {
           alert(`The username (${handle}) is already taken.`);
           return;
@@ -3729,12 +3829,21 @@
         const storeName = document.getElementById("regStoreName").value.trim();
         const handle = normalizeHandle(document.getElementById("regId").value);
         const email = document.getElementById("regEmail").value.trim().toLowerCase();
-        const phone = document.getElementById("regPhone").value.trim();
+        const regPhoneEl = document.getElementById("regPhone");
+        const phoneRaw = regPhoneEl.value.trim();
+        const phone = window.vhRequirePhone10(phoneRaw, "Contact Phone Number", regPhoneEl);
+        if (!phone) return;
         const address = document.getElementById("regAddress").value.trim();
         const openTime = role === "owner" ? read12HourTo24("regOpenHour", "regOpenMin", "regOpenAmPm") : "";
         const closeTime = role === "owner" ? read12HourTo24("regCloseHour", "regCloseMin", "regCloseAmPm") : "";
         const upiId = role === "owner" ? document.getElementById("regUpiId").value.trim() : "";
-        const payPhone = role === "owner" ? document.getElementById("regPayPhone").value.trim() : "";
+        const regPayEl = document.getElementById("regPayPhone");
+        const payPhoneRaw = role === "owner" ? (regPayEl?.value || "").trim() : "";
+        let payPhone = "";
+        if (role === "owner" && payPhoneRaw) {
+          payPhone = window.vhRequirePhone10(payPhoneRaw, "Payment Phone Number", regPayEl);
+          if (!payPhone) return;
+        }
         const secQuestion = (document.getElementById("regSecQuestion").value || "").trim();
         const secAnswer = (document.getElementById("regSecAnswer").value || "").trim();
         const password = document.getElementById("regPass").value;
@@ -4156,7 +4265,7 @@
           <label class="field-lbl">Email Address (for Password Reset)</label>
           <input id="editEmail" type="email" value="${sessionUser.email || ""}" placeholder="you@gmail.com" />
           <label class="field-lbl">Contact Number</label>
-          <input id="editPhone" value="${sessionUser.phone || ""}" placeholder="Contact Phone Number" />
+          <input id="editPhone" type="tel" inputmode="numeric" value="${sessionUser.phone || ""}" placeholder="10-digit Contact Phone Number" />
           <label class="field-lbl">Store Address</label>
           <input id="editAddress" value="${sessionUser.address || ""}" placeholder="Store Address" />
           <div>
@@ -4178,7 +4287,7 @@
           <label class="field-lbl">Payment UPI ID (Auto-generates QR Code)</label>
           <input id="editUpiId" value="${sessionUser.upiId || ""}" placeholder="e.g. yourname@okicici" />
           <label class="field-lbl">Payment Receiving Phone Number</label>
-          <input id="editPayPhone" value="${sessionUser.payPhone || sessionUser.phone || ""}" placeholder="e.g. 9876543210" />
+          <input id="editPayPhone" type="tel" inputmode="numeric" value="${sessionUser.payPhone || sessionUser.phone || ""}" placeholder="10-digit Pay Phone (e.g. 9876543210)" />
           <label class="field-lbl">Store Logo</label>
           <img id="editAvatarPrev" class="mini-preview-img" src="${sessionUser.avatar || ""}" style="display:${sessionUser.avatar ? "block" : "none"};" alt="Logo" />
           <input id="editAvatarFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'editAvatarPrev')" />
@@ -4205,7 +4314,7 @@
           <label class="field-lbl">Email Address (for Password Reset)</label>
           <input id="editEmail" type="email" value="${sessionUser.email || ""}" placeholder="you@gmail.com" />
           <label class="field-lbl">Phone Number</label>
-          <input id="editPhone" value="${sessionUser.phone || ""}" placeholder="Phone Number" />
+          <input id="editPhone" type="tel" inputmode="numeric" value="${sessionUser.phone || ""}" placeholder="10-digit Phone Number" />
           <label class="field-lbl">Delivery Address</label>
           <input id="editAddress" value="${sessionUser.address || ""}" placeholder="Delivery Address" />
           <label class="field-lbl">Profile Photo (Optional)</label>
@@ -4276,16 +4385,29 @@
           }
           sessionUser.storeName = document.getElementById("editStoreName").value.trim() || sessionUser.storeName;
           sessionUser.name = document.getElementById("editOwnerName").value.trim() || sessionUser.name;
-          sessionUser.phone = document.getElementById("editPhone").value.trim();
+          const editPhoneEl = document.getElementById("editPhone");
+          const editPhone10 = window.vhRequirePhone10(editPhoneEl.value.trim(), "Contact Phone Number", editPhoneEl);
+          if (!editPhone10) return;
+          const editPayEl = document.getElementById("editPayPhone");
+          const editPayRaw = (editPayEl?.value || "").trim();
+          let editPay10 = editPhone10;
+          if (editPayRaw) {
+            editPay10 = window.vhRequirePhone10(editPayRaw, "Payment Phone Number", editPayEl);
+            if (!editPay10) return;
+          }
+          sessionUser.phone = editPhone10;
           sessionUser.address = document.getElementById("editAddress").value.trim();
           sessionUser.openTime = read12HourTo24("editOpenHour", "editOpenMin", "editOpenAmPm");
           sessionUser.closeTime = read12HourTo24("editCloseHour", "editCloseMin", "editCloseAmPm");
           sessionUser.upiId = upiVal;
-          sessionUser.payPhone = document.getElementById("editPayPhone").value.trim() || sessionUser.phone;
+          sessionUser.payPhone = editPay10;
           sessionUser.manualOverride = "";
         } else {
+          const editCustPhoneEl = document.getElementById("editPhone");
+          const editCustPhone10 = window.vhRequirePhone10(editCustPhoneEl.value.trim(), "Phone Number", editCustPhoneEl);
+          if (!editCustPhone10) return;
           sessionUser.name = document.getElementById("editCustName").value.trim() || sessionUser.name;
-          sessionUser.phone = document.getElementById("editPhone").value.trim();
+          sessionUser.phone = editCustPhone10;
           sessionUser.address = document.getElementById("editAddress").value.trim();
         }
 
@@ -5641,7 +5763,7 @@
       const storeAddr = (ord.store && ord.store.address) || ownerLive.address || "N/A";
       const custName = (ord.customer && ord.customer.name) || ord.customerId;
       const custId = (ord.customer && ord.customer.id) || ord.customerId;
-      const custPhone = (ord.customer && ord.customer.phone) || "N/A";
+      const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A";
       const custAddr = (ord.customer && ord.customer.address) || "Store Visit";
       const proof = ord.paymentProof || null;
       const visitSlotStr = (ord.meta && ord.meta.visitDate)
@@ -6458,14 +6580,20 @@
         return `${m}:${s}`;
       }
       function cleanPhone(p) {
-        const d = String(p || "").replace(/\D/g, "");
-        if (d.length === 10) return "91" + d;
-        return d;
+        const p10 = typeof window.vhNormalizePhone10 === "function"
+          ? window.vhNormalizePhone10(p)
+          : ((/^\d{10}$/.test(String(p || "").replace(/[\s\-().]/g, ""))) ? String(p || "").replace(/[\s\-().]/g, "") : "");
+        return p10 ? ("91" + p10) : "";
       }
       function openWhatsApp(phone, msg) {
         const num = cleanPhone(phone);
         if (!num) {
-          if (typeof showToast === "function") showToast("Phone number missing for WhatsApp.");
+          const digitsCount = String(phone || "").replace(/\D/g, "").length;
+          const warn = digitsCount === 0
+            ? "Phone number missing for WhatsApp."
+            : `Invalid phone number (${phone}) — exact 10 digits required for WhatsApp!`;
+          if (typeof showToast === "function") showToast(warn);
+          alert(warn);
           return false;
         }
         const url = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
@@ -6884,12 +7012,14 @@
         const ord = getOrderById(orderId);
         if (!su || !ord) return;
         const phone = getCounterpartyPhone(ord, su.role);
-        const clean = String(phone || "").replace(/[^\d+]/g, "");
-        if (!clean) {
-          showToast("Phone number not available.");
+        const p10 = window.vhNormalizePhone10(phone);
+        if (!p10) {
+          const msg = phone ? `Invalid phone number (${phone}) — exact 10 digits required.` : "Phone number not available.";
+          showToast(msg);
+          alert(msg);
           return;
         }
-        window.location.href = "tel:" + clean;
+        window.location.href = "tel:" + p10;
       };
 
       window.vhV11WaCounterparty = function(orderId) {
@@ -6927,12 +7057,17 @@
       window.vhV11CallDeliveryBoy = function(orderId) {
         const ord = getOrderById(orderId);
         if (!ord || ord.deliveryMode !== "self") return;
-        const clean = String(ord.deliveryBoyPhone || "").replace(/[^\d+]/g, "");
-        if (!clean) {
-          showToast("Delivery boy phone number not available.");
+        const raw = ord.deliveryBoyPhone || "";
+        const p10 = window.vhNormalizePhone10(raw);
+        if (!p10) {
+          const msg = raw
+            ? `Invalid Delivery Boy phone number (${raw}) — exact 10 digits required. Owner can fix it using Edit.`
+            : "Delivery boy phone number not available.";
+          showToast(msg);
+          alert(msg);
           return;
         }
-        window.location.href = "tel:" + clean;
+        window.location.href = "tel:" + p10;
       };
 
       window.vhV11WaDeliveryBoy = function(orderId) {
@@ -6963,21 +7098,141 @@
         return "";
       }
 
-      function renderDeliveryBoyContactRow(ord) {
+      window.vhV11OpenEditSelfDeliveryModal = function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || su.role !== "owner" || !ord) return;
+        if (ord.deliveryMode !== "self" || String(ord.status || "") !== "Out for Delivery" || CLOSED_STATUSES.includes(String(ord.status || ""))) {
+          alert("Edit option is available only for active Self-Delivery orders.");
+          return;
+        }
+        const curName = ord.deliveryBoyName || "";
+        const curPhone = ord.deliveryBoyPhone || "";
+        const isValidCur = Boolean(window.vhNormalizePhone10(curPhone));
+        openModal(`
+          <div class="title-text">Edit Self-Delivery Details — ${esc(ord.id)}</div>
+          <div class="meta-line">Item: <strong>${esc(ord.outfitTitle)}</strong> · OTP stays: <strong>${esc(ensureOrderOtp(ord))}</strong></div>
+          ${!isValidCur ? `<div class="banner-danger banner-box">Current saved number (${esc(curPhone || "empty")}) is NOT a valid 10-digit number. Please update it below.</div>` : `<div class="banner-info banner-box">Update Delivery Boy name or 10-digit phone number. It will sync to the Customer app immediately.</div>`}
+          <label class="field-lbl">Delivery Boy Name (Required)</label>
+          <input id="v11EditBoyName" value="${esc(curName)}" placeholder="e.g. Rahul" />
+          <label class="field-lbl">Delivery Boy Phone Number (Exact 10 digits)</label>
+          <input id="v11EditBoyPhone" type="tel" inputmode="numeric" value="${esc(curPhone)}" placeholder="10-digit mobile number" />
+          <div class="vh-phone-hint ${curPhone ? (isValidCur ? "ok" : "err") : ""}">${curPhone ? (isValidCur ? `✓ Valid 10-digit number (${window.vhNormalizePhone10(curPhone)})` : `✗ Enter exact 10 digits (${String(curPhone).replace(/\D/g, "").length}/10)`) : ""}</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV11SaveSelfDeliveryDetails('${esc(ord.id)}')">Save Updated Details</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV11SaveSelfDeliveryDetails = async function(orderId) {
+        const su = getSU();
+        const ord = getOrderById(orderId);
+        if (!su || su.role !== "owner" || !ord) return;
+        if (ord.deliveryMode !== "self" || String(ord.status || "") !== "Out for Delivery" || CLOSED_STATUSES.includes(String(ord.status || ""))) {
+          alert("Edit option is available only for active Self-Delivery orders.");
+          closeModal();
+          return;
+        }
+        const nameEl = document.getElementById("v11EditBoyName");
+        const phoneEl = document.getElementById("v11EditBoyPhone");
+        const newName = (nameEl?.value || "").trim();
+        if (!newName) {
+          alert("Please enter Delivery Boy Name.");
+          if (nameEl) try { nameEl.focus(); } catch {}
+          return;
+        }
+        const newPhone = window.vhRequirePhone10((phoneEl?.value || "").trim(), "Delivery Boy Phone Number", phoneEl);
+        if (!newPhone) return;
+
+        const otp = ensureOrderOtp(ord);
+        ord.deliveryBoyName = newName;
+        ord.deliveryBoyPhone = newPhone;
+        ord.updatedAt = Date.now();
+
+        const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+        pushNotification(custKey, `Order ${ord.id}: Self-Delivery details updated — ${newName} (${newPhone}). Delivery OTP: ${otp}.`);
+
+        saveLocalOrderPatch(ord);
+        window.vhV21RenderAllOrders();
+        showToast("Self-Delivery details updated!");
+        await saveAll(ord);
+
+        openModal(`
+          <div class="title-text">✓ Self-Delivery Updated — ${esc(ord.id)}</div>
+          <div class="banner-ok banner-box">
+            Delivery Boy: <strong>${esc(newName)}</strong> · Phone: <strong>${esc(newPhone)}</strong><br/>
+            Delivery OTP: <strong>${esc(otp)}</strong>
+          </div>
+          <div class="meta-line">Send updated WhatsApp OTP message if needed:</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV11ResendSelfWaCust('${esc(ord.id)}')">Resend OTP to Customer (WA)</button>
+            <button type="button" class="btn btn-ok" onclick="vhV11ResendSelfWaBoy('${esc(ord.id)}')">Resend OTP to Delivery Boy (WA)</button>
+          </div>
+          <button type="button" class="btn" onclick="closeModal()">Done</button>
+        `);
+      };
+
+      window.vhV11ResendSelfWaCust = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord || ord.deliveryMode !== "self") return;
+        const otp = ensureOrderOtp(ord);
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
+        const msg = [
+          `VastraHub — Updated Delivery Details`,
+          `Order ID: ${ord.id}`,
+          `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
+          `Store: ${ord.store?.name || ord.ownerId}`,
+          `Your 6-Digit Delivery OTP: ${otp}`,
+          `Updated Delivery Boy: ${ord.deliveryBoyName} (${ord.deliveryBoyPhone})`,
+          `Please verify this OTP with the delivery boy when receiving your parcel, then enter it in VastraHub to mark the order Delivered.`
+        ].join("\n");
+        openWhatsApp(custPhone, msg);
+      };
+
+      window.vhV11ResendSelfWaBoy = function(orderId) {
+        const ord = getOrderById(orderId);
+        if (!ord || ord.deliveryMode !== "self") return;
+        const otp = ensureOrderOtp(ord);
+        const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "N/A";
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A";
+        const msg = [
+          `VastraHub — Delivery Boy Dispatch Instructions`,
+          `Order ID: ${ord.id}`,
+          `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
+          `Customer: ${ord.customer?.name || ord.customerId} (${custPhone})`,
+          `Delivery Address: ${addr}`,
+          `Verification OTP: ${otp}`,
+          `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel. After handover, enter this OTP in VastraHub to mark Delivered.`
+        ].join("\n");
+        openWhatsApp(ord.deliveryBoyPhone, msg);
+      };
+
+      function renderDeliveryBoyContactRow(ord, viewerRole) {
         if (!ord || CLOSED_STATUSES.includes(String(ord.status || ""))) return "";
         if (ord.deliveryMode !== "self") return "";
         if (String(ord.status || "") !== "Out for Delivery") return "";
         const boyName = ord.deliveryBoyName || "Delivery Boy";
         const boyPhone = ord.deliveryBoyPhone || "";
+        const isValid10 = Boolean(window.vhNormalizePhone10(boyPhone));
         const callSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
         const waSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.32-1.66a11.86 11.86 0 0 0 5.74 1.47h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.43zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.46-4.44 9.9-9.9 9.9zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>`;
+        const editSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+        const bg = isValid10 ? "#eff6ff" : "#fef2f2";
+        const brd = isValid10 ? "#bfdbfe" : "#fca5a5";
+        const txtClr = isValid10 ? "#1e3a8a" : "#b91c1c";
+        const warnLine = !isValid10
+          ? `<div style="width:100%;font-size:0.7rem;font-weight:700;color:#b91c1c;">⚠ Invalid phone (not 10 digits)${viewerRole === "owner" ? " — tap Edit to fix" : ""}</div>`
+          : "";
         return `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;">
-            <span class="meta-line" style="font-weight:700;color:#1e3a8a;min-width:0;overflow-wrap:anywhere;">Delivery Boy: ${esc(boyName)}${boyPhone ? ` · ${esc(boyPhone)}` : ""}</span>
-            <div style="display:flex;gap:6px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;background:${bg};border:1px solid ${brd};border-radius:9px;">
+            <span class="meta-line" style="font-weight:700;color:${txtClr};min-width:0;overflow-wrap:anywhere;">Delivery Boy: ${esc(boyName)}${boyPhone ? ` · ${esc(boyPhone)}` : ""}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
               <button type="button" onclick="vhV11CallDeliveryBoy('${esc(ord.id)}')" title="Call Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #2563eb;background:#ffffff;color:#1d4ed8;font-size:0.74rem;font-weight:800;cursor:pointer;">${callSvg}<span>Call</span></button>
               <button type="button" onclick="vhV11WaDeliveryBoy('${esc(ord.id)}')" title="WhatsApp Delivery Boy" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #15803d;background:#16a34a;color:#ffffff;font-size:0.74rem;font-weight:800;cursor:pointer;">${waSvg}<span>WhatsApp</span></button>
+              ${viewerRole === "owner" ? `<button type="button" onclick="vhV11OpenEditSelfDeliveryModal('${esc(ord.id)}')" title="Edit Delivery Boy Details" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #b45309;background:#fffbeb;color:#b45309;font-size:0.74rem;font-weight:800;cursor:pointer;">${editSvg}<span>Edit</span></button>` : ""}
             </div>
+            ${warnLine}
           </div>
         `;
       }
@@ -7171,10 +7426,10 @@
                 <input type="radio" name="v21PhoneMode" value="new" onchange="vhV21TogglePhoneMode()" />
                 <span>Use Another Phone Number</span>
               </label>
-              <input id="v21NewPhoneInput" type="tel" placeholder="Enter another 10-digit phone number" style="display:none;" />
+              <input id="v21NewPhoneInput" type="tel" inputmode="numeric" placeholder="Enter another 10-digit phone number" style="display:none;" />
             </div>
           ` : `
-            <input id="v21NewPhoneInput" type="tel" placeholder="Enter 10-digit contact phone number" required />
+            <input id="v21NewPhoneInput" type="tel" inputmode="numeric" placeholder="Enter 10-digit contact phone number" required />
           `}
 
           <div class="meta-line">Flow: Owner approves → 5-min QR payment timer → WhatsApp receipt → Confirmed → Packed → Out for Delivery (OTP) → Delivered.</div>
@@ -7225,17 +7480,12 @@
 
         const phoneModeEl = document.querySelector('input[name="v21PhoneMode"]:checked');
         const phoneMode = phoneModeEl ? phoneModeEl.value : "new";
-        let chosenPhone = "";
-        if (phoneMode === "saved") {
-          chosenPhone = (document.getElementById("v21SavedPhoneSelect")?.value || "").trim();
-        } else {
-          chosenPhone = (document.getElementById("v21NewPhoneInput")?.value || "").trim();
-        }
-        const phoneDigits = chosenPhone.replace(/\D/g, "");
-        if (!chosenPhone || phoneDigits.length < 10) {
-          alert("Please enter a valid 10-digit Contact Phone Number before placing the order.");
-          return;
-        }
+        const phoneEl = phoneMode === "saved"
+          ? document.getElementById("v21SavedPhoneSelect")
+          : document.getElementById("v21NewPhoneInput");
+        const chosenPhoneRaw = (phoneEl?.value || "").trim();
+        const chosenPhone = window.vhRequirePhone10(chosenPhoneRaw, "Contact Phone Number", phoneEl);
+        if (!chosenPhone) return;
 
         await saveCustomerAddress(chosenAddr);
         await saveCustomerPhone(chosenPhone);
@@ -7351,7 +7601,7 @@
             </select>
           ` : ""}
           <label class="field-lbl">New Contact Phone Number (Required)</label>
-          <input id="v11EditPhoneInput" type="tel" value="${esc(currentPhone)}" placeholder="Enter 10-digit phone number" />
+          <input id="v11EditPhoneInput" type="tel" inputmode="numeric" value="${esc(currentPhone)}" placeholder="Enter 10-digit phone number" />
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhV11SaveOrderPhone('${esc(ord.id)}')">Save Phone Number</button>
             <button type="button" class="btn" onclick="closeModal()">Cancel</button>
@@ -7370,12 +7620,9 @@
           alert(lockMsg);
           return;
         }
-        const newPhone = (document.getElementById("v11EditPhoneInput")?.value || "").trim();
-        const digits = newPhone.replace(/\D/g, "");
-        if (!newPhone || digits.length < 10) {
-          alert("Please enter a valid 10-digit phone number.");
-          return;
-        }
+        const editInpEl = document.getElementById("v11EditPhoneInput");
+        const newPhone = window.vhRequirePhone10((editInpEl?.value || "").trim(), "Contact Phone Number", editInpEl);
+        if (!newPhone) return;
 
         ord.deliveryPhone = newPhone;
         ord.customer = ord.customer || {};
@@ -7696,8 +7943,8 @@
             <div class="meta-line">Enter Delivery Boy details and send BOTH WhatsApp OTP messages. Order locks to <strong>Out for Delivery</strong> once both are sent.</div>
             <label class="field-lbl">Delivery Boy Name (Required)</label>
             <input id="v21BoyName" value="${esc(ord.deliveryBoyName || "")}" placeholder="e.g. Rahul" />
-            <label class="field-lbl">Delivery Boy Phone Number (Required)</label>
-            <input id="v21BoyPhone" value="${esc(ord.deliveryBoyPhone || "")}" placeholder="10-digit mobile number" />
+            <label class="field-lbl">Delivery Boy Phone Number (Exact 10 digits required)</label>
+            <input id="v21BoyPhone" type="tel" inputmode="numeric" value="${esc(ord.deliveryBoyPhone || "")}" placeholder="10-digit mobile number" />
 
             <div class="btn-row">
               <button type="button" class="btn ${ord.selfCustomerWaSent ? "btn-ok" : "btn-primary"}" id="v21BtnWaCust" onclick="vhV21SendSelfCustomerWa('${esc(ord.id)}')">
@@ -7761,12 +8008,18 @@
       window.vhV21SendSelfCustomerWa = async function(orderId) {
         const ord = getOrderById(orderId);
         if (!ord) return;
-        const boyName = (document.getElementById("v21BoyName")?.value || "").trim();
-        const boyPhone = (document.getElementById("v21BoyPhone")?.value || "").trim();
-        if (!boyName || !boyPhone) {
-          alert("Please enter Delivery Boy Name and Phone Number first.");
+        const boyNameEl = document.getElementById("v21BoyName");
+        const boyPhoneEl = document.getElementById("v21BoyPhone");
+        const boyName = (boyNameEl?.value || "").trim();
+        const boyPhoneRaw = (boyPhoneEl?.value || "").trim();
+        if (!boyName) {
+          alert("Please enter Delivery Boy Name first.");
+          if (boyNameEl) try { boyNameEl.focus(); } catch {}
           return;
         }
+        const boyPhone = window.vhRequirePhone10(boyPhoneRaw, "Delivery Boy Phone Number", boyPhoneEl);
+        if (!boyPhone) return;
+
         const otp = ensureOrderOtp(ord);
         ord.deliveryBoyName = boyName;
         ord.deliveryBoyPhone = boyPhone;
@@ -7774,7 +8027,7 @@
         ord.selfCustomerWaSent = true;
         saveLocalOrderPatch(ord);
 
-        const custPhone = (ord.customer && ord.customer.phone) || "";
+        const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const msg = [
           `VastraHub — Order Out for Delivery`,
           `Order ID: ${ord.id}`,
@@ -7793,12 +8046,17 @@
       window.vhV21SendSelfBoyWa = async function(orderId) {
         const ord = getOrderById(orderId);
         if (!ord) return;
-        const boyName = (document.getElementById("v21BoyName")?.value || "").trim();
-        const boyPhone = (document.getElementById("v21BoyPhone")?.value || "").trim();
-        if (!boyName || !boyPhone) {
-          alert("Please enter Delivery Boy Name and Phone Number first.");
+        const boyNameEl = document.getElementById("v21BoyName");
+        const boyPhoneEl = document.getElementById("v21BoyPhone");
+        const boyName = (boyNameEl?.value || "").trim();
+        const boyPhoneRaw = (boyPhoneEl?.value || "").trim();
+        if (!boyName) {
+          alert("Please enter Delivery Boy Name first.");
+          if (boyNameEl) try { boyNameEl.focus(); } catch {}
           return;
         }
+        const boyPhone = window.vhRequirePhone10(boyPhoneRaw, "Delivery Boy Phone Number", boyPhoneEl);
+        if (!boyPhone) return;
         const otp = ensureOrderOtp(ord);
         ord.deliveryBoyName = boyName;
         ord.deliveryBoyPhone = boyPhone;
@@ -7811,7 +8069,7 @@
           `VastraHub — Delivery Boy Dispatch Instructions`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
-          `Customer: ${ord.customer?.name || ord.customerId} (${ord.customer?.phone || "N/A"})`,
+          `Customer: ${ord.customer?.name || ord.customerId} (${ord.deliveryPhone || ord.customer?.phone || "N/A"})`,
           `Delivery Address: ${addr}`,
           `Verification OTP: ${otp}`,
           `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel to confirm it is reaching the right person and address. After handover, ask the customer to enter this OTP in the VastraHub app to mark the order Delivered.`
@@ -8109,7 +8367,7 @@
               </div>
             </div>
             ${renderContactRow(ord, "owner")}
-            ${renderDeliveryBoyContactRow(ord)}
+            ${renderDeliveryBoyContactRow(ord, "owner")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
@@ -8201,7 +8459,7 @@
               </div>
             </div>
             ${renderContactRow(ord, "customer")}
-            ${renderDeliveryBoyContactRow(ord)}
+            ${renderDeliveryBoyContactRow(ord, "customer")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
