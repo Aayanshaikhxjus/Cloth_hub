@@ -1,0 +1,11 @@
+{
+  "background_color": "#cf28cf",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Cloth hub",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Cloth hub",
+  "start_url": "/",
+  "theme_color": "#d20d66"
+}
