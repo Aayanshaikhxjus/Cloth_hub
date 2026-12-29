@@ -1675,6 +1675,81 @@
       margin: 34px auto;
       padding: 26px;
     }
+  
+    /* === VastraHub v2.1 Developer, Locked Fee & 15-Day Settlement Styles === */
+    @keyframes vhBlinkPulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(159, 18, 57, 0.45); }
+      50% { opacity: 0.45; box-shadow: 0 0 0 6px rgba(159, 18, 57, 0); }
+    }
+    .vh-blink {
+      animation: vhBlinkPulse 1.15s infinite;
+    }
+    .vh-rupee-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1.5px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 1rem;
+      font-weight: 900;
+      display: none;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .vh-rupee-btn.show {
+      display: grid;
+    }
+    .vh-ledger-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 6px 0;
+    }
+    .vh-ledger-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: grid;
+      gap: 2px;
+    }
+    .vh-ledger-card.dev-accent {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .vh-ledger-card strong {
+      font-size: 1.08rem;
+      font-weight: 900;
+    }
+    .vh-fee-lock-box {
+      background: var(--surface-2);
+      border: 1.5px dashed var(--accent);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 4px;
+      font-size: 0.8rem;
+    }
+    .vh-fee-lock-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .vh-cycle-banner {
+      display: none;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .vh-ledger-log {
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      gap: 6px;
+    }
+
   </style>
 </head>
 <body>
@@ -1715,6 +1790,7 @@
         <select id="loginRole">
           <option value="customer">Customer</option>
           <option value="owner">Shop Owner</option>
+          <option value="developer">Developer</option>
         </select>
         <input id="loginId" placeholder="User ID (@handle) or Email (e.g. @aayan123 / you@gmail.com)" required />
         <div class="pw-wrap">
@@ -1865,6 +1941,7 @@
   <div id="appShell" style="display:none;">
     <header>
       <div class="brand">
+        <button type="button" class="vh-rupee-btn" id="vhRupeeLedgerBtn" onclick="vhOpenRupeeLedgerModal()" title="Owner Price & Platform Fee Ledger">₹</button>
         <img class="vh-brand-logo" src="" alt="V" style="width:32px;height:32px;object-fit:contain;border-radius:9px;background:#fff;padding:2px;border:1px solid var(--border);flex-shrink:0;" />
         <span class="brand-title">ClothHub</span>
         <span class="role-pill" id="rolePill">Customer</span>
@@ -1878,6 +1955,7 @@
     </header>
 
     <main class="container">
+      <div id="vh15DayTopBanner" class="banner-danger banner-box vh-cycle-banner vh-blink" onclick="vhOpenRupeeLedgerModal()"></div>
       <!-- TAB 1: Customer Explore OR Owner Orders -->
       <section id="tab-primary" class="section active">
         <div id="customerExploreView">
@@ -1979,15 +2057,21 @@
             </div>
           </div>
 
-          <div class="two-col">
-            <div>
-              <label class="field-lbl">Online Price (₹)</label>
-              <input id="outfitOnlinePrice" type="number" min="1" placeholder="e.g. 1699" required />
+          <div>
+            <label class="field-lbl">Online Price (₹) — Owner sirf apna price daalega</label>
+            <input id="outfitOnlinePrice" type="number" min="1" placeholder="e.g. 1699" oninput="vhSyncAddFeePreview()" required />
+            <input id="outfitStorePrice" type="hidden" value="0" />
+          </div>
+          <div class="vh-fee-lock-box" id="vhAddFeePreviewBox">
+            <div class="vh-fee-lock-row">
+              <span>App Fee (Auto &amp; Locked — Non-Editable)</span>
+              <strong id="vhPrevAppFee">₹0</strong>
             </div>
-            <div>
-              <label class="field-lbl">Visit &amp; Buy Price (₹)</label>
-              <input id="outfitStorePrice" type="number" min="1" placeholder="e.g. 1499" required />
+            <div class="vh-fee-lock-row">
+              <span>Customer Final Price (Total)</span>
+              <strong id="vhPrevFinalPrice">₹0</strong>
             </div>
+            <div class="meta-line">Note: Yeh platform fee owner ko nahi bharni; publish hote hi lock ho jayegi aur kabhi edit nahi ho sakti.</div>
           </div>
 
           <div>
@@ -6877,7 +6961,650 @@
           <p>Account: ${su.name || ""} (${su.id || ""}) · Exported: ${new Date().toLocaleString()}</p>
           <table><thead><tr><th>Order ID</th><th>Item</th><th>Size</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>${rowsHtml}</tbody></table>
           <script>window.onload=function(){window.print();};<\/script>
-        </body></html>`);
+        
+  <script>
+    // =========================================================================
+    // VastraHub v2.1 — Developer RBAC, Locked App Fee, ₹ Ledger & 15-Day Lock
+    // =========================================================================
+    (function vhDeveloperAndLedgerEngine() {
+      const SETTLEMENT_CFG_KEY = "vh_settlement_config_v21";
+      const DEV_SESSION_KEY = "vh_dev_session_v21";
+      const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const TEN_MIN_MS = 10 * 60 * 1000;
+      const CLOSED_BAD = new Set(["Cancelled", "Rejected", "Payment Expired", "Payment Expired (Closed)"]);
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+      }
+
+      window.vhComputeAppFee = function (onlinePrice) {
+        const p = Math.max(0, Number(onlinePrice || 0));
+        if (!p) return 0;
+        if (p < 500) return 25;
+        if (p < 1500) return 49;
+        if (p < 3000) return 99;
+        return Math.round(p * 0.04);
+      };
+
+      window.vhSyncAddFeePreview = function () {
+        const pEl = document.getElementById("outfitOnlinePrice");
+        const sEl = document.getElementById("outfitStorePrice");
+        const feeEl = document.getElementById("vhPrevAppFee");
+        const totEl = document.getElementById("vhPrevFinalPrice");
+        const p = Math.max(0, Number(pEl && pEl.value ? pEl.value : 0));
+        const fee = window.vhComputeAppFee(p);
+        if (sEl) sEl.value = p > 0 ? String(p) : "1";
+        if (feeEl) feeEl.textContent = "₹" + fee;
+        if (totEl) totEl.textContent = "₹" + (p + fee);
+      };
+
+      function getLocalSettlementCfg() {
+        try {
+          const v = JSON.parse(localStorage.getItem(SETTLEMENT_CFG_KEY) || "null");
+          if (v && typeof v === "object") return v;
+        } catch {}
+        return { upiId: "", devPhone: "", payoutStart: "18:00", payoutEnd: "21:00", updatedAt: 0 };
+      }
+
+      async function loadSettlementCfgCloud() {
+        const cur = getLocalSettlementCfg();
+        if (typeof db === "undefined" || !db) return cur;
+        try {
+          const snap = await db.collection("platformConfig").doc("settlement").get();
+          if (snap.exists) {
+            const merged = { ...cur, ...snap.data() };
+            localStorage.setItem(SETTLEMENT_CFG_KEY, JSON.stringify(merged));
+            return merged;
+          }
+        } catch {}
+        return cur;
+      }
+
+      setTimeout(() => {
+        try {
+          if (typeof db !== "undefined" && db) {
+            db.collection("platformConfig").doc("settlement").onSnapshot((snap) => {
+              if (snap.exists) {
+                const merged = { ...getLocalSettlementCfg(), ...snap.data() };
+                localStorage.setItem(SETTLEMENT_CFG_KEY, JSON.stringify(merged));
+                refreshRupeeHeaderAndBanner();
+              }
+            }, () => {});
+          }
+        } catch {}
+      }, 800);
+
+      async function saveSettlementCfgCloud(upiId, devPhone, payoutStart, payoutEnd) {
+        const cfg = {
+          upiId: String(upiId || "").trim(),
+          devPhone: String(devPhone || "").trim(),
+          payoutStart: payoutStart || "18:00",
+          payoutEnd: payoutEnd || "21:00",
+          updatedAt: Date.now()
+        };
+        localStorage.setItem(SETTLEMENT_CFG_KEY, JSON.stringify(cfg));
+        if (typeof db !== "undefined" && db) {
+          await db.collection("platformConfig").doc("settlement").set(cfg, { merge: true });
+        }
+        return cfg;
+      }
+
+      function isWithinPayoutWindow(cfg) {
+        const now = new Date();
+        const mins = now.getHours() * 60 + now.getMinutes();
+        const toMins = (t, fb) => {
+          const [h, m] = String(t || fb).split(":").map(Number);
+          return (Number.isNaN(h) ? 0 : h) * 60 + (Number.isNaN(m) ? 0 : m);
+        };
+        const s = toMins(cfg.payoutStart, "18:00");
+        const e = toMins(cfg.payoutEnd, "21:00");
+        return e >= s ? (mins >= s && mins <= e) : (mins >= s || mins <= e);
+      }
+
+      window.vhGetOwnerCycleState = function (owner) {
+        if (!owner) {
+          return { elapsedDays: 0, daysLeft: 15, cycleDue: false, inGrace: false, emergencyActive: false, emergencyMinsLeft: 0, settled: false, locked: false };
+        }
+        const startTs = Number(owner.cycleStartAt || owner.createdAt || Date.now());
+        const elapsedMs = Math.max(0, Date.now() - startTs);
+        const elapsedDays = Math.floor(elapsedMs / ONE_DAY_MS);
+        const daysLeft = Math.max(0, 15 - elapsedDays);
+        const cycleDue = elapsedMs >= FIFTEEN_DAYS_MS;
+        const graceUntil = Number(owner.proofGraceUntil || 0);
+        const inGrace = Date.now() < graceUntil;
+        const emergencyUntil = Number(owner.emergencyUnlockUntil || 0);
+        const emergencyActive = Date.now() < emergencyUntil;
+        const emergencyMinsLeft = emergencyActive ? Math.max(1, Math.ceil((emergencyUntil - Date.now()) / 60000)) : 0;
+        const settled = Boolean(owner.cycleSettled);
+        const locked = cycleDue && !settled && !inGrace;
+        return { elapsedDays, daysLeft, cycleDue, inGrace, graceUntil, emergencyActive, emergencyMinsLeft, settled, locked };
+      };
+
+      window.vhComputeOwnerLedger = function (ownerHandle) {
+        const allOrders = (appState.orders || []).filter((o) => {
+          if (!o) return false;
+          if (ownerHandle && o.ownerId !== ownerHandle) return false;
+          return !CLOSED_BAD.has(String(o.status || ""));
+        });
+        const now = Date.now();
+        const parseTs = (o) => Number(o.createdAtTs || o.confirmedAt || o.approvedAt || now);
+        const summarize = (arr) => arr.reduce((acc, o) => {
+          const baseOwner = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - Number(o.appFee != null ? o.appFee : window.vhComputeAppFee(o.price || 0)));
+          const fee = o.appFee != null ? Number(o.appFee) : window.vhComputeAppFee(baseOwner);
+          acc.ownerSum += baseOwner;
+          acc.feeSum += fee;
+          acc.count += 1;
+          return acc;
+        }, { ownerSum: 0, feeSum: 0, count: 0 });
+
+        const byDays = (days) => summarize(allOrders.filter((o) => (now - parseTs(o)) <= days * ONE_DAY_MS));
+        return {
+          orders: allOrders,
+          all: summarize(allOrders),
+          d1: byDays(1),
+          d7: byDays(7),
+          d15: byDays(15)
+        };
+      };
+
+      function refreshRupeeHeaderAndBanner() {
+        const btn = document.getElementById("vhRupeeLedgerBtn");
+        const banner = document.getElementById("vh15DayTopBanner");
+        if (!btn) return;
+        const su = typeof sessionUser !== "undefined" ? sessionUser : null;
+        if (!su || su.role === "customer") {
+          btn.classList.remove("show", "vh-blink");
+          if (banner) banner.style.display = "none";
+          return;
+        }
+        btn.classList.add("show");
+        if (su.role === "owner") {
+          const ownerLive = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su;
+          const cyc = window.vhGetOwnerCycleState(ownerLive);
+          if (cyc.locked || cyc.inGrace) {
+            btn.classList.add("vh-blink");
+            if (banner) {
+              banner.style.display = "block";
+              banner.innerHTML = cyc.locked
+                ? `<strong>Pay the 15 days app fee and continue this app</strong><br/>15 din poore ho gaye hain — naye orders band hain (purane active orders chalte rahenge). Tap karke fee bharein.`
+                : `<strong>1-Day Grace Active — Payment Proof Pending!</strong><br/>Proof submit nahi kiya toh 24 ghante baad app phir lock ho jayegi. Tap karke proof bhejein.`;
+            }
+          } else {
+            btn.classList.remove("vh-blink");
+            if (banner) banner.style.display = "none";
+          }
+        } else if (su.role === "developer") {
+          btn.classList.remove("vh-blink");
+          if (banner) banner.style.display = "none";
+        }
+      }
+
+      const origSyncShell = window.syncShell;
+      if (typeof origSyncShell === "function") {
+        window.syncShell = function () {
+          origSyncShell.apply(this, arguments);
+          refreshRupeeHeaderAndBanner();
+          window.vhSyncAddFeePreview();
+        };
+      }
+      const origRenderAll = window.renderAll;
+      if (typeof origRenderAll === "function") {
+        window.renderAll = function () {
+          origRenderAll.apply(this, arguments);
+          refreshRupeeHeaderAndBanner();
+        };
+      }
+
+      const origAddOutfit = window.addOutfit;
+      if (typeof origAddOutfit === "function") {
+        window.addOutfit = async function (e) {
+          const pEl = document.getElementById("outfitOnlinePrice");
+          const sEl = document.getElementById("outfitStorePrice");
+          const ownerPrice = Math.max(0, Number(pEl && pEl.value ? pEl.value : 0));
+          const lockedFee = window.vhComputeAppFee(ownerPrice);
+          const customerFinalPrice = ownerPrice + lockedFee;
+          if (sEl) sEl.value = String(customerFinalPrice);
+          if (pEl) pEl.value = String(customerFinalPrice);
+          await origAddOutfit.call(this, e);
+          if (appState.outfits && appState.outfits[0]) {
+            appState.outfits[0].ownerNetPrice = ownerPrice;
+            appState.outfits[0].appFee = lockedFee;
+            appState.outfits[0].finalPrice = customerFinalPrice;
+            appState.outfits[0].onlinePrice = customerFinalPrice;
+            appState.outfits[0].storePrice = customerFinalPrice;
+            appState.outfits[0].feeLocked = true;
+            await persistState();
+          }
+          window.vhSyncAddFeePreview();
+        };
+      }
+
+      const origCreateOrder = window.createOrder;
+      if (typeof origCreateOrder === "function") {
+        window.createOrder = async function (outfit, size, mode, finalPrice, meta) {
+          await origCreateOrder.call(this, outfit, size, mode, finalPrice, meta);
+          if (appState.orders && appState.orders[0]) {
+            const ord = appState.orders[0];
+            const lockedFee = outfit && outfit.appFee != null ? Number(outfit.appFee) : window.vhComputeAppFee(finalPrice);
+            const ownerNet = outfit && outfit.ownerNetPrice != null ? Number(outfit.ownerNetPrice) : Math.max(0, Number(finalPrice || 0) - lockedFee);
+            ord.appFee = lockedFee;
+            ord.ownerNetPrice = ownerNet;
+            ord.feeLocked = true;
+            ord.createdAtTs = Date.now();
+            await persistState();
+          }
+        };
+      }
+
+      const origSaveEditedOutfit = window.saveEditedOutfit;
+      if (typeof origSaveEditedOutfit === "function") {
+        window.saveEditedOutfit = async function (outfitId) {
+          const existing = (appState.outfits || []).find((x) => x.id === outfitId);
+          const prevFee = existing && existing.appFee != null ? Number(existing.appFee) : null;
+          await origSaveEditedOutfit.call(this, outfitId);
+          if (existing) {
+            const fee = prevFee != null ? prevFee : window.vhComputeAppFee(existing.onlinePrice);
+            existing.appFee = fee;
+            existing.feeLocked = true;
+            existing.ownerNetPrice = Math.max(0, Number(existing.onlinePrice || 0) - fee);
+            await persistState();
+          }
+        };
+      }
+
+      const origOpenBuyModal = window.openBuyModal;
+      if (typeof origOpenBuyModal === "function") {
+        window.openBuyModal = function (outfitId, mode) {
+          const o = (appState.outfits || []).find((x) => x.id === outfitId);
+          const owner = o && typeof getOwnerByHandle === "function" ? getOwnerByHandle(o.ownerId) : null;
+          if (owner) {
+            const cyc = window.vhGetOwnerCycleState(owner);
+            if (cyc.locked) {
+              openModal(`
+                <div class="title-text">Store Temporarily Paused</div>
+                <div class="banner-danger banner-box">
+                  <strong>${esc(owner.storeName || owner.id)}</strong> par abhi naye orders temporarily paused hain (15-day platform settlement pending).
+                </div>
+                <p class="meta-line">Agar aapka koi order pehle se chal raha hai toh woh bilkul safe hai aur normal deliver hoga.</p>
+                <button type="button" class="btn btn-primary" onclick="closeModal()">OK</button>
+              `);
+              return;
+            }
+          }
+          return origOpenBuyModal.call(this, outfitId, mode);
+        };
+      }
+
+      window.vhOpenRupeeLedgerModal = async function () {
+        const su = typeof sessionUser !== "undefined" ? sessionUser : null;
+        if (!su) return;
+        if (su.role === "developer") {
+          window.vhOpenDeveloperDashboard();
+          return;
+        }
+        const ownerLive = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su;
+        const cfg = await loadSettlementCfgCloud();
+        const led = window.vhComputeOwnerLedger(su.id);
+        const cyc = window.vhGetOwnerCycleState(ownerLive);
+        const canPayNow = isWithinPayoutWindow(cfg) || cyc.emergencyActive;
+        const callDevHref = cfg.devPhone ? ("tel:" + String(cfg.devPhone).replace(/[^\d+]/g, "")) : "";
+
+        const logHtml = led.orders.slice(0, 30).map((o) => {
+          const oNet = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - window.vhComputeAppFee(o.price || 0));
+          const oFee = o.appFee != null ? Number(o.appFee) : window.vhComputeAppFee(oNet);
+          return `
+            <div class="review-item" style="padding:8px 10px;">
+              <div style="display:flex;justify-content:space-between;gap:6px;">
+                <strong>${esc(o.id)} · ${esc(o.outfitTitle || "")}</strong>
+                <span class="meta-line">${esc(o.status || "")}</span>
+              </div>
+              <div class="meta-line">Owner: <strong>₹${oNet}</strong> | Platform Fee: <strong>₹${oFee}</strong> (Locked)</div>
+            </div>
+          `;
+        }).join("") || `<p class="meta-line">Abhi koi order ledger mein nahi hai.</p>`;
+
+        openModal(`
+          <div class="title-text">₹ Ledger — ${esc(ownerLive.storeName || ownerLive.id)}</div>
+          <div class="banner-box ${cyc.locked ? "banner-danger vh-blink" : (cyc.inGrace ? "banner-warn vh-blink" : "banner-info")}">
+            ${cyc.locked
+              ? "Pay the 15 days app fee and continue this app — New orders locked (Purane orders safe)"
+              : (cyc.inGrace
+                  ? "1-Day Proof Grace Active — Valid screenshot + UTR submit karein warna app phir bandh hogi"
+                  : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} din baaki`
+                )
+            }
+          </div>
+          <div class="vh-ledger-grid">
+            <div class="vh-ledger-card">
+              <span class="meta-line">Owner Price (Aapka Hissa)</span>
+              <strong>₹${led.all.ownerSum}</strong>
+            </div>
+            <div class="vh-ledger-card dev-accent">
+              <span class="meta-line">Platform Fee (Locked)</span>
+              <strong>₹${led.all.feeSum}</strong>
+            </div>
+          </div>
+          <div class="meta-line">
+            Daily: <strong>${led.d1.count} ord (Fee ₹${led.d1.feeSum})</strong> ·
+            Weekly: <strong>${led.d7.count} ord (Fee ₹${led.d7.feeSum})</strong> ·
+            15-Day: <strong>${led.d15.count} ord (Fee ₹${led.d15.feeSum})</strong>
+          </div>
+          <div class="banner-info banner-box">
+            <div><strong>Payout Time Window:</strong> ${esc(cfg.payoutStart)} – ${esc(cfg.payoutEnd)} ${cyc.emergencyActive ? `<span class="role-pill">Emergency Unlock: ${cyc.emergencyMinsLeft}m left</span>` : ""}</div>
+            <div><strong>Developer UPI:</strong> ${esc(cfg.upiId || "Not configured yet")}</div>
+          </div>
+          <div class="btn-row">
+            ${canPayNow
+              ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum})">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
+              : `${callDevHref
+                  ? `<a class="btn-link btn-ok" href="${callDevHref}">📞 Call Developer (10m Emergency Unlock)</a>`
+                  : `<button type="button" class="btn btn-warn" onclick="alert('Payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) ke bahar hai. Developer ko call karke 10-min Emergency Unlock maangein.')">Outside Payout Time — Call Developer</button>`
+                }`
+            }
+          </div>
+          <div class="sub-heading">Live Order Ledger</div>
+          <div class="vh-ledger-log">${logHtml}</div>
+          <button type="button" class="btn" onclick="closeModal()">Close</button>
+        `);
+      };
+
+      window.vhOpenOwnerFeePayModal = async function (amount) {
+        const cfg = await loadSettlementCfgCloud();
+        if (!cfg.upiId) {
+          return alert("Developer ne abhi UPI ID set nahi ki hai. Developer ko contact karein.");
+        }
+        const amt = Math.max(0, Number(amount || 0));
+        const qrUrl = typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(cfg.upiId, "ClothHub Platform Fee", amt) : "";
+        const upiLink = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent("ClothHub Platform Fee")}&am=${amt.toFixed(2)}&cu=INR`;
+
+        openModal(`
+          <div class="title-text">Pay 15-Day Platform Fee — ₹${amt}</div>
+          <div class="qr-box-card">
+            <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Scan QR or Pay via UPI</div>
+            ${qrUrl ? `<img src="${qrUrl}" alt="Developer UPI QR" />` : ""}
+            <div style="font-size:0.9rem;font-weight:800;">UPI ID: ${esc(cfg.upiId)}</div>
+            <div class="btn-row" style="justify-content:center;">
+              <button type="button" class="btn" onclick='copyTextToClipboard(${JSON.stringify(cfg.upiId)})'>Copy UPI ID</button>
+              <a class="btn-link btn-primary" href="${upiLink}">Open UPI App</a>
+            </div>
+          </div>
+          <label class="field-lbl">Payment Screenshot (Recommended — bina proof sirf 1 din ka grace milega)</label>
+          <img id="vhOwnerFeeProofPrev" class="mini-preview-img" alt="Proof Preview" />
+          <input id="vhOwnerFeeProofFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'vhOwnerFeeProofPrev')" />
+          <label class="field-lbl">UTR / Transaction ID</label>
+          <input id="vhOwnerFeeUtr" placeholder="12-digit UTR or UPI Ref" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhSubmitOwnerFeeSettlement(${amt})">Confirm Payment &amp; Continue App</button>
+            <button type="button" class="btn" onclick="vhOpenRupeeLedgerModal()">Back</button>
+          </div>
+        `);
+      };
+
+      window.vhSubmitOwnerFeeSettlement = async function (amount) {
+        if (!sessionUser || sessionUser.role !== "owner") return;
+        const fileEl = document.getElementById("vhOwnerFeeProofFile");
+        const utr = (document.getElementById("vhOwnerFeeUtr")?.value || "").trim();
+        let proofImg = "";
+        if (fileEl && fileEl.files && fileEl.files[0]) {
+          proofImg = await fileToCleanDataUrl(fileEl.files[0], 640, 0.78);
+          if (window.vhMediaVault && proofImg) proofImg = await window.vhMediaVault.saveDataUrl(proofImg);
+        }
+
+        const hasFullProof = Boolean(proofImg && utr.length >= 4);
+        const ownerAcc = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(sessionUser.id) : null) || sessionUser;
+        ownerAcc.lastFeeSubmission = {
+          amount: Number(amount || 0),
+          utr,
+          proofImg,
+          hasFullProof,
+          status: hasFullProof ? "Pending Developer Verify" : "Proof Missing (1-Day Grace)",
+          submittedAt: Date.now(),
+          submittedAtText: new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true })
+        };
+
+        if (hasFullProof) {
+          ownerAcc.proofGraceUntil = Date.now() + ONE_DAY_MS;
+          ownerAcc.cycleSettled = false;
+          showToast("Payment proof sent to Developer! App unlocked for verification.");
+        } else {
+          ownerAcc.proofGraceUntil = Date.now() + ONE_DAY_MS;
+          ownerAcc.cycleSettled = false;
+          showToast("Proof missing: App sirf 1 din ke liye khuli hai — proof jaldi upload karein!");
+        }
+
+        sessionUser = { ...sessionUser, ...ownerAcc };
+        saveJson(SESSION_KEY, sessionUser);
+        await persistAccount(ownerAcc);
+        closeModal();
+        refreshRupeeHeaderAndBanner();
+      };
+
+      async function verifyDeveloperRoleInFirestore(uid) {
+        if (typeof db === "undefined" || !db || !uid) return false;
+        try {
+          const snap = await db.collection("users").doc(uid).get();
+          return Boolean(snap.exists && snap.data() && snap.data().role === "developer");
+        } catch {
+          return false;
+        }
+      }
+
+      const origHandleLogin = window.handleLogin;
+      if (typeof origHandleLogin === "function") {
+        window.handleLogin = async function (e) {
+          const role = document.getElementById("loginRole")?.value;
+          if (role !== "developer") return origHandleLogin.call(this, e);
+
+          e.preventDefault();
+          const btn = document.getElementById("loginSubmitBtn");
+          if (btn) { btn.disabled = true; btn.textContent = "Verifying Developer..."; }
+          try {
+            const rawId = (document.getElementById("loginId")?.value || "").trim();
+            const email = rawId.includes("@") ? rawId.toLowerCase() : "admin123@vastrahub.app";
+            const pass = document.getElementById("loginPass")?.value || "";
+            if (typeof auth === "undefined" || !auth) {
+              alert("Firebase Auth ready nahi hai.");
+              return;
+            }
+            const cred = await auth.signInWithEmailAndPassword(email, pass);
+            const uid = cred && cred.user ? cred.user.uid : "";
+            const ok = await verifyDeveloperRoleInFirestore(uid);
+            if (!ok) {
+              try { await auth.signOut(); } catch {}
+              alert("Access Denied: Firestore users/" + uid + " me role: 'developer' nahi mila.");
+              return;
+            }
+            sessionUser = {
+              docKey: "developer_" + uid,
+              firebaseUid: uid,
+              id: "@developer",
+              email,
+              role: "developer",
+              name: "Developer Admin"
+            };
+            saveJson(SESSION_KEY, sessionUser);
+            sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
+            document.getElementById("authGate").style.display = "none";
+            document.getElementById("appShell").style.display = "block";
+            document.getElementById("rolePill").textContent = "Developer";
+            refreshRupeeHeaderAndBanner();
+            showToast("Developer login verified!");
+            window.vhOpenDeveloperDashboard();
+          } catch (err) {
+            alert(err && err.message ? err.message : "Developer login failed.");
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = "Login"; }
+          }
+        };
+      }
+
+      window.vhOpenDeveloperDashboard = async function () {
+        if (!sessionUser || sessionUser.role !== "developer") return;
+        const cfg = await loadSettlementCfgCloud();
+        const owners = Object.values(accountsMap || {}).filter((a) => a && a.role === "owner");
+
+        const storesHtml = owners.length ? owners.map((o) => {
+          const led = window.vhComputeOwnerLedger(o.id);
+          const cyc = window.vhGetOwnerCycleState(o);
+          const sub = o.lastFeeSubmission || null;
+          const callOwnerHref = o.phone ? ("tel:" + String(o.phone).replace(/[^\d+]/g, "")) : "";
+          return `
+            <div class="review-item" style="border-color:${cyc.locked ? "var(--danger-text)" : (sub && sub.status !== "Confirmed" ? "var(--accent)" : "var(--border)")};">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${esc(o.storeName || o.name || o.id)} (${esc(o.id)})</strong>
+                <span class="role-pill">${cyc.locked ? "LOCKED (15d)" : (cyc.inGrace ? "1-DAY GRACE" : `Day ${cyc.elapsedDays}/15`)}</span>
+              </div>
+              <div class="meta-line">
+                1d: ${led.d1.count} ord (₹${led.d1.feeSum}) ·
+                7d: ${led.d7.count} ord (₹${led.d7.feeSum}) ·
+                15d: ${led.d15.count} ord (₹${led.d15.feeSum})
+              </div>
+              <div class="vh-ledger-grid">
+                <div class="vh-ledger-card"><span class="meta-line">Owner Price</span><strong>₹${led.all.ownerSum}</strong></div>
+                <div class="vh-ledger-card dev-accent"><span class="meta-line">Platform Fee</span><strong>₹${led.all.feeSum}</strong></div>
+              </div>
+              ${sub ? `
+                <div class="banner-warn banner-box">
+                  <div><strong>Fee Submission:</strong> ₹${sub.amount} · ${esc(sub.status)} (${esc(sub.submittedAtText || "")})</div>
+                  <div><strong>UTR:</strong> ${esc(sub.utr || "Not provided")}</div>
+                  ${sub.proofImg ? `<button type="button" class="btn" style="margin-top:5px;" onclick='viewFullPhotoModal(${JSON.stringify(sub.proofImg)}, "Owner Fee Proof")'>View Proof Screenshot</button>` : ""}
+                </div>
+              ` : ""}
+              ${cyc.emergencyActive ? `<div class="banner-ok banner-box">Emergency Unlock Active: ${cyc.emergencyMinsLeft} min left</div>` : ""}
+              <div class="btn-row">
+                <button type="button" class="btn btn-ok" onclick="vhDevConfirmOwnerPaid('${esc(o.docKey)}')">Confirm Paid</button>
+                <button type="button" class="btn btn-danger" onclick="vhDevRejectOwnerProof('${esc(o.docKey)}')">Reject (1d Grace)</button>
+                <button type="button" class="btn btn-primary" onclick="vhDevGrantEmergency10m('${esc(o.docKey)}')">Emergency 10m</button>
+                ${callOwnerHref ? `<a class="btn-link" href="${callOwnerHref}">📞 Call</a>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
+
+        openModal(`
+          <div class="title-text">Developer Dashboard (v2.1)</div>
+          <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
+
+          <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
+          <input id="vhDevCfgUpi" value="${esc(cfg.upiId)}" placeholder="e.g. yourname@okicici" />
+          <label class="field-lbl">Developer Contact Phone (Owner 'Call Developer' button ke liye)</label>
+          <input id="vhDevCfgPhone" type="tel" value="${esc(cfg.devPhone)}" placeholder="10-digit phone number" />
+          <div class="two-col">
+            <div>
+              <label class="field-lbl">Payout Start Time</label>
+              <input id="vhDevCfgStart" type="time" value="${esc(cfg.payoutStart || "18:00")}" />
+            </div>
+            <div>
+              <label class="field-lbl">Payout End Time</label>
+              <input id="vhDevCfgEnd" type="time" value="${esc(cfg.payoutEnd || "21:00")}" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="vhDevSaveSettingsClick()">Save UPI, Phone &amp; Payout Time</button>
+
+          <label class="field-lbl">Change Developer Password (Firebase Auth)</label>
+          <div class="btn-row">
+            <input id="vhDevNewPassword" type="password" minlength="6" placeholder="New password (min 6 chars)" />
+            <button type="button" class="btn" style="flex:0 0 auto;" onclick="vhDevUpdatePasswordClick()">Update</button>
+          </div>
+
+          <div class="sub-heading">All Stores Oversight (${owners.length})</div>
+          ${storesHtml}
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-danger" onclick="vhDevLogoutNow()">Logout Developer</button>
+            <button type="button" class="btn" onclick="closeModal()">Close</button>
+          </div>
+        `);
+      };
+
+      window.vhDevSaveSettingsClick = async function () {
+        const upi = document.getElementById("vhDevCfgUpi")?.value || "";
+        const ph = document.getElementById("vhDevCfgPhone")?.value || "";
+        const st = document.getElementById("vhDevCfgStart")?.value || "18:00";
+        const en = document.getElementById("vhDevCfgEnd")?.value || "21:00";
+        try {
+          await saveSettlementCfgCloud(upi, ph, st, en);
+          showToast("Developer UPI & payout window saved to Firestore!");
+        } catch (err) {
+          alert("Save error: " + (err && err.message ? err.message : err));
+        }
+      };
+
+      window.vhDevUpdatePasswordClick = async function () {
+        const pw = (document.getElementById("vhDevNewPassword")?.value || "").trim();
+        if (pw.length < 6) return alert("Password kam se kam 6 characters ka hona chahiye.");
+        if (!auth || !auth.currentUser) return alert("Firebase Auth session expire ho gayi, dobara login karein.");
+        try {
+          await auth.currentUser.updatePassword(pw);
+          document.getElementById("vhDevNewPassword").value = "";
+          showToast("Developer password updated in Firebase Auth!");
+        } catch (err) {
+          alert("Password update error: " + (err && err.message ? err.message : err));
+        }
+      };
+
+      window.vhDevConfirmOwnerPaid = async function (docKey) {
+        const acc = accountsMap[docKey];
+        if (!acc) return;
+        acc.cycleSettled = false;
+        acc.cycleStartAt = Date.now();
+        acc.proofGraceUntil = 0;
+        acc.emergencyUnlockUntil = 0;
+        if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Confirmed";
+        await persistAccount(acc);
+        pushNotification(docKey, "Developer ne aapka 15-day platform fee payment confirm kar diya hai. Naya 15-day cycle start!");
+        await persistState();
+        showToast("Payment confirmed & 15-day cycle reset!");
+        window.vhOpenDeveloperDashboard();
+      };
+
+      window.vhDevRejectOwnerProof = async function (docKey) {
+        const acc = accountsMap[docKey];
+        if (!acc) return;
+        acc.proofGraceUntil = Date.now() + ONE_DAY_MS;
+        acc.cycleSettled = false;
+        if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Rejected (1-Day Grace)";
+        await persistAccount(acc);
+        pushNotification(docKey, "Payment proof reject hua hai. 1-day grace chal raha hai — 24 ghante mein sahi proof bhejein warna naye orders lock ho jayenge.");
+        await persistState();
+        showToast("Proof rejected — 1-day grace started.");
+        window.vhOpenDeveloperDashboard();
+      };
+
+      window.vhDevGrantEmergency10m = async function (docKey) {
+        const acc = accountsMap[docKey];
+        if (!acc) return;
+        acc.emergencyUnlockUntil = Date.now() + TEN_MIN_MS;
+        await persistAccount(acc);
+        pushNotification(docKey, "Developer ne 10 minute ke liye Emergency Fee Unlock on kar diya hai. Abhi ₹ icon se pay kar dein.");
+        await persistState();
+        showToast("10-minute Emergency Unlock granted!");
+        window.vhOpenDeveloperDashboard();
+      };
+
+      window.vhDevLogoutNow = async function () {
+        try { if (auth) await auth.signOut(); } catch {}
+        sessionStorage.removeItem(DEV_SESSION_KEY);
+        sessionUser = null;
+        localStorage.removeItem(SESSION_KEY);
+        closeModal();
+        syncShell();
+        showToast("Developer logged out.");
+      };
+
+      document.addEventListener("DOMContentLoaded", () => {
+        refreshRupeeHeaderAndBanner();
+        window.vhSyncAddFeePreview();
+      });
+      setTimeout(() => {
+        refreshRupeeHeaderAndBanner();
+        window.vhSyncAddFeePreview();
+      }, 600);
+    })();
+  </script>
+
+</body></html>`);
         win.document.close();
       };
 
