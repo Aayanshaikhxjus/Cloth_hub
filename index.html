@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 1.1</title>
+  <title>ClothHub — Version 1.2</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -1750,15 +1750,76 @@
       gap: 6px;
     }
 
+  
+    /* === VastraHub v1.2 Developer 2-Tab Shell, Store Drilldown & Statement UI === */
+    body.vh-dev-mode #tab-secondary,
+    body.vh-dev-mode #tab-add,
+    body.vh-dev-mode #tab-saved {
+      display: none !important;
+    }
+    .vh-dev-home-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 7px;
+      cursor: pointer;
+    }
+    .vh-dev-home-card.locked {
+      border-color: var(--danger-text);
+    }
+    .vh-dev-home-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vh-dev-home-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .vh-dev-home-left img {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--accent);
+      flex-shrink: 0;
+    }
+    .vh-stmt-entry {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.8rem;
+    }
+    .vh-stmt-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 1.1</div>
+  <div class="app-version-bar" id="appVersionBar">Version 1.2</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 1.1</div>
+    <div class="splash-version-pill">Version 1.2</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -1972,6 +2033,7 @@
           <div class="grid" id="outfitGrid"></div>
         </div>
 
+        <div id="vhDevHomeView" style="display:none;"></div>
         <div id="ownerOrdersView" style="display:none;">
           <div class="heading">
             <span>Orders &amp; Store Visits</span>
@@ -2130,6 +2192,7 @@
               </div>
               <div class="btn-row" style="margin-top:6px;">
                 <button type="button" class="btn btn-primary" onclick="openEditProfileModal()">Edit Profile</button>
+                <button type="button" class="btn" onclick="vhOpenOwnerStatementModal()">Statement</button>
               </div>
             </div>
             <img id="ownerAvatarImg" class="ig-avatar-right" alt="Store Logo" />
@@ -2244,7 +2307,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v1.1";
+    const APP_VERSION = "v1.2";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -7598,12 +7661,12 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.1";
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.2";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
         if (vBar) {
-          vBar.textContent = "Version 1.1";
+          vBar.textContent = "Version 1.2";
           vBar.style.setProperty("display", "none", "important");
         }
       }
@@ -10092,24 +10155,45 @@
           if (btn) { btn.disabled = true; btn.textContent = "Verifying Developer..."; }
           try {
             const rawId = (document.getElementById("loginId")?.value || "").trim();
-            const email = rawId.includes("@") ? rawId.toLowerCase() : "admin123@vastrahub.app";
             const pass = document.getElementById("loginPass")?.value || "";
-            if (typeof auth === "undefined" || !auth) {
-              alert("Firebase Auth ready nahi hai.");
+            if (typeof auth === "undefined" || !auth || typeof db === "undefined" || !db) {
+              alert("Firebase ready nahi hai.");
               return;
+            }
+            let email = "";
+            let devUsername = "";
+            if (rawId.includes("@") && rawId.includes(".")) {
+              email = rawId.toLowerCase();
+            } else {
+              const cleanUser = rawId.replace(/^@+/, "").toLowerCase();
+              const qSnap = await db.collection("users").where("username", "==", cleanUser).limit(1).get();
+              if (qSnap.empty) {
+                alert("Developer username nahi mila. Firestore users/{uid} me 'username' aur 'email' check karein.");
+                return;
+              }
+              const uData = qSnap.docs[0].data() || {};
+              email = String(uData.email || "").trim().toLowerCase();
+              devUsername = String(uData.username || cleanUser);
+              if (!email) {
+                alert("Is developer username ke saath Firestore me 'email' field set nahi hai.");
+                return;
+              }
             }
             const cred = await auth.signInWithEmailAndPassword(email, pass);
             const uid = cred && cred.user ? cred.user.uid : "";
-            const ok = await verifyDeveloperRoleInFirestore(uid);
-            if (!ok) {
+            const uSnap = await db.collection("users").doc(uid).get();
+            const uDoc = uSnap.exists ? (uSnap.data() || {}) : null;
+            if (!uDoc || uDoc.role !== "developer") {
               try { await auth.signOut(); } catch {}
               alert("Access Denied: Firestore users/" + uid + " me role: 'developer' nahi mila.");
               return;
             }
+            devUsername = String(uDoc.username || devUsername || "developer");
             sessionUser = {
               docKey: "developer_" + uid,
               firebaseUid: uid,
-              id: "@developer",
+              id: "@" + devUsername,
+              username: devUsername,
               email,
               role: "developer",
               name: "Developer Admin"
@@ -10118,7 +10202,7 @@
             sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
             document.getElementById("authGate").style.display = "none";
             document.getElementById("appShell").style.display = "block";
-            document.getElementById("rolePill").textContent = "Developer · v1.1";
+            document.getElementById("rolePill").textContent = "Developer · v1.2";
             refreshRupeeHeaderAndBanner();
             showToast("Developer login verified!");
             window.vhOpenDeveloperDashboard();
@@ -10174,7 +10258,7 @@
         }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
 
         openModal(`
-          <div class="title-text">Developer Dashboard (v1.1)</div>
+          <div class="title-text">Developer Dashboard (v1.2)</div>
           <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
@@ -10192,6 +10276,12 @@
             </div>
           </div>
           <button type="button" class="btn btn-primary" onclick="vhDevSaveSettingsClick()">Save UPI, Phone &amp; Payout Time</button>
+
+          <label class="field-lbl">Change Developer Username (Firestore)</label>
+          <div class="btn-row">
+            <input id="vhDevNewUsername" value="${esc(sessionUser.username || '')}" placeholder="New username (e.g. admin123)" />
+            <button type="button" class="btn" style="flex:0 0 auto;" onclick="vhDevUpdateUsernameClick()">Update</button>
+          </div>
 
           <label class="field-lbl">Change Developer Password (Firebase Auth)</label>
           <div class="btn-row">
@@ -10219,6 +10309,21 @@
           showToast("Developer UPI & payout window saved to Firestore!");
         } catch (err) {
           alert("Save error: " + (err && err.message ? err.message : err));
+        }
+      };
+
+      window.vhDevUpdateUsernameClick = async function () {
+        const rawU = (document.getElementById("vhDevNewUsername")?.value || "").trim().replace(/^@+/, "").toLowerCase();
+        if (rawU.length < 3) return alert("Username kam se kam 3 characters ka hona chahiye.");
+        if (!db || !sessionUser || !sessionUser.firebaseUid) return alert("Session error, dobara login karein.");
+        try {
+          await db.collection("users").doc(sessionUser.firebaseUid).set({ username: rawU, email: sessionUser.email || "" }, { merge: true });
+          sessionUser.username = rawU;
+          sessionUser.id = "@" + rawU;
+          saveJson(SESSION_KEY, sessionUser);
+          showToast("Developer username updated to " + rawU + "!");
+        } catch (err) {
+          alert("Username update error: " + (err && err.message ? err.message : err));
         }
       };
 
@@ -10292,6 +10397,488 @@
         refreshRupeeHeaderAndBanner();
         window.vhSyncAddFeePreview();
       }, 600);
+    })();
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // VastraHub v1.2 — Developer 2-Tab Shell, Store Search/Drilldown & Statements
+    // =========================================================================
+    (function vhDeveloperV12Engine() {
+      const STMT_LOG_KEY = "vh_settlement_statement_v12";
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const TEN_MIN_MS = 10 * 60 * 1000;
+      let devActiveTab = "home"; // "home" | "account"
+      let devInspectedOwnerKey = "";
+      let statementCache = [];
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+      }
+      function isDev() {
+        return Boolean(typeof sessionUser !== "undefined" && sessionUser && sessionUser.role === "developer");
+      }
+      function getOwnersList() {
+        return Object.values(accountsMap || {}).filter((a) => a && a.role === "owner");
+      }
+      function getLocalStatements() {
+        try {
+          const v = JSON.parse(localStorage.getItem(STMT_LOG_KEY) || "[]");
+          return Array.isArray(v) ? v : [];
+        } catch {
+          return [];
+        }
+      }
+      function saveLocalStatements(arr) {
+        try { localStorage.setItem(STMT_LOG_KEY, JSON.stringify(arr.slice(0, 500))); } catch {}
+      }
+
+      async function appendStatementEntry(entry) {
+        const item = {
+          id: "STMT-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+          ownerDocKey: entry.ownerDocKey || "",
+          ownerId: entry.ownerId || "",
+          storeName: entry.storeName || entry.ownerId || "",
+          amount: Number(entry.amount || 0),
+          mode: entry.mode || "Update", // "With Proof" | "Without Proof (1d Grace)" | "Emergency 10m" | "Confirmed" | "Rejected"
+          utr: entry.utr || "",
+          hasProof: Boolean(entry.hasProof),
+          proofImg: entry.proofImg || "",
+          note: entry.note || "",
+          createdAt: Number(entry.createdAt || Date.now()),
+          createdAtText: new Date(Number(entry.createdAt || Date.now())).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true })
+        };
+        const cur = getLocalStatements();
+        cur.unshift(item);
+        saveLocalStatements(cur);
+        statementCache = cur;
+        if (typeof db !== "undefined" && db) {
+          try {
+            await db.collection("settlementStatements").doc(item.id).set(item, { merge: true });
+          } catch {}
+        }
+        return item;
+      }
+
+      async function loadStatementsForUser(ownerFilterDocKey = "") {
+        let rows = getLocalStatements();
+        if (typeof db !== "undefined" && db) {
+          try {
+            const snap = await db.collection("settlementStatements").orderBy("createdAt", "desc").limit(250).get();
+            const cloudRows = [];
+            snap.forEach((d) => { if (d.exists) cloudRows.push(d.data()); });
+            if (cloudRows.length) {
+              const byId = new Map();
+              [...cloudRows, ...rows].forEach((r) => { if (r && r.id) byId.set(r.id, r); });
+              rows = Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+              saveLocalStatements(rows);
+            }
+          } catch {}
+        }
+        statementCache = rows;
+        if (ownerFilterDocKey) {
+          return rows.filter((r) => r.ownerDocKey === ownerFilterDocKey || r.ownerId === ownerFilterDocKey);
+        }
+        return rows;
+      }
+
+      function renderStatementEntriesHtml(rows) {
+        if (!rows.length) return `<p class="meta-line">Is filter ke mutabik koi statement entry nahi mili.</p>`;
+        return rows.map((r) => `
+          <div class="vh-stmt-entry">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong>${esc(r.storeName || r.ownerId)} (${esc(r.ownerId)}) · ₹${Number(r.amount || 0)}</strong>
+              <span class="vh-stmt-badge">${esc(r.mode)}</span>
+            </div>
+            <div class="meta-line">${esc(r.createdAtText || "")}${r.utr ? ` · UTR: <strong>${esc(r.utr)}</strong>` : ""}</div>
+            ${r.note ? `<div class="meta-line">${esc(r.note)}</div>` : ""}
+            ${r.proofImg ? `<button type="button" class="btn" style="margin-top:4px;width:fit-content;" onclick='viewFullPhotoModal(${JSON.stringify(r.proofImg)}, "Statement Proof")'>View Proof</button>` : ""}
+          </div>
+        `).join("");
+      }
+
+      window.vhOpenStatementFilterModal = async function (fixedOwnerDocKey = "", fixedOwnerHandle = "", title = "Statement") {
+        const allRows = await loadStatementsForUser("");
+        const owners = getOwnersList();
+        const isOwnerScoped = Boolean(fixedOwnerDocKey || fixedOwnerHandle);
+        const scopedRows = isOwnerScoped
+          ? allRows.filter((r) => r.ownerDocKey === fixedOwnerDocKey || r.ownerId === fixedOwnerHandle)
+          : allRows;
+
+        openModal(`
+          <div class="title-text">${esc(title)} (v1.2)</div>
+          <div class="two-col">
+            <div>
+              <label class="field-lbl">From Date</label>
+              <input type="date" id="vhStmtFrom" onchange="vhApplyStatementFilter('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')" />
+            </div>
+            <div>
+              <label class="field-lbl">To Date</label>
+              <input type="date" id="vhStmtTo" onchange="vhApplyStatementFilter('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')" />
+            </div>
+          </div>
+          ${!isOwnerScoped ? `
+            <label class="field-lbl">Filter by Store</label>
+            <select id="vhStmtStoreSel" onchange="vhApplyStatementFilter('','')">
+              <option value="">All Stores (${owners.length})</option>
+              ${owners.map((o) => `<option value="${esc(o.docKey)}">${esc(o.storeName || o.name || o.id)} (${esc(o.id)})</option>`).join("")}
+            </select>
+          ` : `<div class="banner-info banner-box">Personal Statement — sirf aapke store ka record</div>`}
+          <div id="vhStmtSummaryLine" class="meta-line">Entries: ${scopedRows.length}</div>
+          <div id="vhStmtListBox" class="vh-ledger-log" style="max-height:320px;">${renderStatementEntriesHtml(scopedRows)}</div>
+          <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+        `);
+      };
+
+      window.vhApplyStatementFilter = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const fromStr = document.getElementById("vhStmtFrom")?.value || "";
+        const toStr = document.getElementById("vhStmtTo")?.value || "";
+        const selStore = fixedOwnerDocKey || (document.getElementById("vhStmtStoreSel")?.value || "");
+        const fromTs = fromStr ? new Date(fromStr + "T00:00:00").getTime() : 0;
+        const toTs = toStr ? new Date(toStr + "T23:59:59").getTime() : Number.MAX_SAFE_INTEGER;
+
+        const rows = statementCache.filter((r) => {
+          if (fixedOwnerHandle && r.ownerId !== fixedOwnerHandle && r.ownerDocKey !== fixedOwnerDocKey) return false;
+          if (!fixedOwnerHandle && selStore && r.ownerDocKey !== selStore) return false;
+          const ts = Number(r.createdAt || 0);
+          return ts >= fromTs && ts <= toTs;
+        });
+
+        const totalAmt = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+        const sumEl = document.getElementById("vhStmtSummaryLine");
+        if (sumEl) sumEl.textContent = `Entries: ${rows.length} · Total Amount: ₹${totalAmt}`;
+        const box = document.getElementById("vhStmtListBox");
+        if (box) box.innerHTML = renderStatementEntriesHtml(rows);
+      };
+
+      window.vhOpenOwnerStatementModal = function () {
+        if (!sessionUser || sessionUser.role !== "owner") return;
+        window.vhOpenStatementFilterModal(sessionUser.docKey, sessionUser.id, `${sessionUser.storeName || sessionUser.id} — Personal Statement`);
+      };
+
+      // Hook Owner fee submission to record statement (With Proof vs Without Proof 1d Grace)
+      const origSubmitOwnerFee = window.vhSubmitOwnerFeeSettlement;
+      if (typeof origSubmitOwnerFee === "function") {
+        window.vhSubmitOwnerFeeSettlement = async function (amount) {
+          const fileEl = document.getElementById("vhOwnerFeeProofFile");
+          const utr = (document.getElementById("vhOwnerFeeUtr")?.value || "").trim();
+          const hasProof = Boolean(fileEl && fileEl.files && fileEl.files[0] && utr.length >= 4);
+          await origSubmitOwnerFee.call(this, amount);
+          if (sessionUser && sessionUser.role === "owner") {
+            const sub = sessionUser.lastFeeSubmission || {};
+            await appendStatementEntry({
+              ownerDocKey: sessionUser.docKey,
+              ownerId: sessionUser.id,
+              storeName: sessionUser.storeName || sessionUser.name || sessionUser.id,
+              amount: Number(amount || 0),
+              mode: hasProof ? "With Proof" : "Without Proof (1d Grace)",
+              utr,
+              hasProof,
+              proofImg: sub.proofImg || "",
+              note: hasProof ? "Screenshot + UTR submitted" : "Submitted without proof (1-day grace)"
+            });
+          }
+        };
+      }
+
+      // Hook Developer Confirm / Reject / Emergency 10m to log statements
+      const origConfirmPaid = window.vhDevConfirmOwnerPaid;
+      if (typeof origConfirmPaid === "function") {
+        window.vhDevConfirmOwnerPaid = async function (docKey) {
+          const acc = accountsMap[docKey];
+          const amt = acc && acc.lastFeeSubmission ? Number(acc.lastFeeSubmission.amount || 0) : 0;
+          const utr = acc && acc.lastFeeSubmission ? (acc.lastFeeSubmission.utr || "") : "";
+          await origConfirmPaid.call(this, docKey);
+          if (acc) {
+            await appendStatementEntry({
+              ownerDocKey: acc.docKey,
+              ownerId: acc.id,
+              storeName: acc.storeName || acc.name || acc.id,
+              amount: amt,
+              mode: "Confirmed",
+              utr,
+              hasProof: Boolean(acc.lastFeeSubmission && acc.lastFeeSubmission.proofImg),
+              note: "15-day settlement confirmed & reset"
+            });
+          }
+        };
+      }
+
+      const origRejectProof = window.vhDevRejectOwnerProof;
+      if (typeof origRejectProof === "function") {
+        window.vhDevRejectOwnerProof = async function (docKey) {
+          const acc = accountsMap[docKey];
+          const amt = acc && acc.lastFeeSubmission ? Number(acc.lastFeeSubmission.amount || 0) : 0;
+          const utr = acc && acc.lastFeeSubmission ? (acc.lastFeeSubmission.utr || "") : "";
+          await origRejectProof.call(this, docKey);
+          if (acc) {
+            await appendStatementEntry({
+              ownerDocKey: acc.docKey,
+              ownerId: acc.id,
+              storeName: acc.storeName || acc.name || acc.id,
+              amount: amt,
+              mode: "Rejected (1d Grace)",
+              utr,
+              hasProof: false,
+              note: "Proof rejected — 1-day grace started"
+            });
+          }
+        };
+      }
+
+      const origEmergency10m = window.vhDevGrantEmergency10m;
+      if (typeof origEmergency10m === "function") {
+        window.vhDevGrantEmergency10m = async function (docKey) {
+          const acc = accountsMap[docKey];
+          await origEmergency10m.call(this, docKey);
+          if (acc) {
+            await appendStatementEntry({
+              ownerDocKey: acc.docKey,
+              ownerId: acc.id,
+              storeName: acc.storeName || acc.name || acc.id,
+              amount: 0,
+              mode: "Emergency 10m",
+              hasProof: false,
+              note: "10-minute Emergency Unlock granted"
+            });
+          }
+        };
+      }
+
+      // Developer Store Drilldown Modal (outfits, orders, fee ledger & controls — NO Buy/Visit/Save)
+      window.vhOpenDeveloperStoreDrilldown = function (docKey) {
+        const owner = accountsMap[docKey];
+        if (!owner) return;
+        devInspectedOwnerKey = docKey;
+        const led = typeof window.vhComputeOwnerLedger === "function" ? window.vhComputeOwnerLedger(owner.id) : { all: { ownerSum: 0, feeSum: 0, count: 0 }, orders: [] };
+        const cyc = typeof window.vhGetOwnerCycleState === "function" ? window.vhGetOwnerCycleState(owner) : { elapsedDays: 0, daysLeft: 15, locked: false, inGrace: false };
+        const outfits = (appState.outfits || []).filter((o) => o && o.ownerId === owner.id);
+        const orders = (appState.orders || []).filter((o) => o && o.ownerId === owner.id);
+        const sub = owner.lastFeeSubmission || null;
+
+        openModal(`
+          <div class="title-text">${esc(owner.storeName || owner.name || owner.id)} (${esc(owner.id)})</div>
+          <div class="meta-line">${esc(owner.address || "Location")} · ${esc(owner.phone || "No phone")}</div>
+          <div class="banner-box ${cyc.locked ? "banner-danger" : (cyc.inGrace ? "banner-warn" : "banner-info")}">
+            Limit: <strong>Day ${cyc.elapsedDays}/15</strong> (${cyc.daysLeft}d left) · Status: <strong>${cyc.locked ? "LOCKED" : (cyc.inGrace ? "1-Day Grace" : "Active")}</strong>
+          </div>
+          <div class="vh-ledger-grid">
+            <div class="vh-ledger-card"><span class="meta-line">Owner Price</span><strong>₹${led.all.ownerSum}</strong></div>
+            <div class="vh-ledger-card dev-accent"><span class="meta-line">Locked App Fee</span><strong>₹${led.all.feeSum}</strong></div>
+          </div>
+          ${sub ? `<div class="banner-warn banner-box">Latest Fee Proof: ₹${sub.amount} · ${esc(sub.status)} · UTR: ${esc(sub.utr || "N/A")}</div>` : ""}
+          <div class="btn-row">
+            <button type="button" class="btn btn-ok" onclick="vhDevConfirmOwnerPaid('${esc(owner.docKey)}')">Confirm Paid</button>
+            <button type="button" class="btn btn-danger" onclick="vhDevRejectOwnerProof('${esc(owner.docKey)}')">Reject (1d Grace)</button>
+            <button type="button" class="btn btn-primary" onclick="vhDevGrantEmergency10m('${esc(owner.docKey)}')">Emergency 10m</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" onclick="vhOpenStatementFilterModal('${esc(owner.docKey)}','${esc(owner.id)}','${esc(owner.storeName || owner.id)} — Statement')">Store Statement</button>
+          </div>
+          <div class="sub-heading">Store Catalog (${outfits.length})</div>
+          <div class="vh-ledger-log">
+            ${outfits.length ? outfits.map((o) => `
+              <div class="review-item">
+                <strong>${esc(o.title)}</strong>
+                <div class="meta-line">Price: ₹${o.onlinePrice || 0} · Fee: ₹${o.appFee != null ? o.appFee : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(o.onlinePrice) : 0)} · ${o.inStock === false ? "Out of Stock" : "In Stock"}</div>
+              </div>
+            `).join("") : `<div class="meta-line">No outfits uploaded.</div>`}
+          </div>
+          <div class="sub-heading">Store Orders (${orders.length})</div>
+          <div class="vh-ledger-log">
+            ${orders.length ? orders.slice(0, 20).map((ord) => `
+              <div class="review-item">
+                <strong>${esc(ord.id)} · ${esc(ord.outfitTitle || "")}</strong>
+                <div class="meta-line">₹${ord.price || 0} · ${esc(ord.status || "")} · Customer: ${esc((ord.customer && ord.customer.name) || ord.customerId || "")}</div>
+              </div>
+            `).join("") : `<div class="meta-line">No orders yet.</div>`}
+          </div>
+          <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+        `);
+      };
+
+      window.vhRenderDeveloperHome = function () {
+        const homeEl = document.getElementById("vhDevHomeView");
+        if (!homeEl || !isDev()) return;
+        const q = (document.getElementById("vhDevOwnerSearch")?.value || "").trim().toLowerCase();
+        const owners = getOwnersList().filter((o) => {
+          if (!q) return true;
+          const hay = `${o.storeName || ""} ${o.name || ""} ${o.id || ""} ${o.phone || ""} ${o.address || ""}`.toLowerCase();
+          return hay.includes(q);
+        });
+
+        let totalFee = 0;
+        let pendingCount = 0;
+        owners.forEach((o) => {
+          const led = typeof window.vhComputeOwnerLedger === "function" ? window.vhComputeOwnerLedger(o.id) : { all: { feeSum: 0 } };
+          totalFee += Number(led.all.feeSum || 0);
+          if (o.lastFeeSubmission && o.lastFeeSubmission.status !== "Confirmed") pendingCount += 1;
+        });
+
+        const cardsHtml = owners.length ? owners.map((o) => {
+          const led = typeof window.vhComputeOwnerLedger === "function" ? window.vhComputeOwnerLedger(o.id) : { all: { ownerSum: 0, feeSum: 0, count: 0 } };
+          const cyc = typeof window.vhGetOwnerCycleState === "function" ? window.vhGetOwnerCycleState(o) : { elapsedDays: 0, daysLeft: 15, locked: false, inGrace: false };
+          const logo = o.avatar || (typeof defaultAvatar === "function" ? defaultAvatar(o.storeName || o.id) : "");
+          return `
+            <div class="vh-dev-home-card ${cyc.locked ? "locked" : ""}" onclick="vhOpenDeveloperStoreDrilldown('${esc(o.docKey)}')">
+              <div class="vh-dev-home-top">
+                <div class="vh-dev-home-left">
+                  <img src="${logo}" alt="Store" />
+                  <div>
+                    <div class="title-text">${esc(o.storeName || o.name || o.id)}</div>
+                    <div class="meta-line">${esc(o.id)} · ${esc(o.address || "Location")}</div>
+                  </div>
+                </div>
+                <span class="role-pill">${cyc.locked ? "LOCKED" : (cyc.inGrace ? "1d GRACE" : `Day ${cyc.elapsedDays}/15`)}</span>
+              </div>
+              <div class="meta-line">
+                Owner Price: <strong>₹${led.all.ownerSum}</strong> ·
+                App Fee: <strong>₹${led.all.feeSum}</strong> ·
+                Orders: <strong>${led.all.count}</strong>
+                ${o.lastFeeSubmission && o.lastFeeSubmission.status !== "Confirmed" ? ` · <strong style="color:var(--accent);">Proof Pending</strong>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("") : `<p class="meta-line">Koi Shop Owner nahi mila.</p>`;
+
+        homeEl.innerHTML = `
+          <div class="heading">
+            <span>Stores &amp; ₹ Settlement</span>
+            <button type="button" class="btn btn-primary" style="flex:none;" onclick="vhOpenDeveloperDashboard()">₹ Controls (${pendingCount})</button>
+          </div>
+          <div class="vh-ledger-grid">
+            <div class="vh-ledger-card"><span class="meta-line">Total Owners</span><strong>${owners.length}</strong></div>
+            <div class="vh-ledger-card dev-accent"><span class="meta-line">Total App Fee</span><strong>₹${totalFee}</strong></div>
+          </div>
+          <div class="search-bar">
+            <input id="vhDevOwnerSearch" value="${esc(q)}" placeholder="Search store name, @handle, phone, city..." oninput="vhRenderDeveloperHome()" />
+          </div>
+          ${cardsHtml}
+        `;
+      };
+
+      window.vhRenderDeveloperAccountTab = function () {
+        const host = document.getElementById("tab-profile");
+        if (!host || !isDev()) return;
+        let box = document.getElementById("vhDevAccountView");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "vhDevAccountView";
+          host.prepend(box);
+        }
+        const cfg = (() => {
+          try { return JSON.parse(localStorage.getItem("vh_settlement_config_v11") || "{}"); } catch { return {}; }
+        })();
+        box.innerHTML = `
+          <div class="panel">
+            <div class="title-text">Developer Account (v1.2)</div>
+            <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
+              <button type="button" class="btn" onclick="vhOpenDeveloperDashboard()">UPI &amp; Payout Settings</button>
+            </div>
+            <label class="field-lbl">Change Developer Username (Firestore)</label>
+            <div class="btn-row">
+              <input id="vhDevTabNewUsername" value="${esc(sessionUser.username || "")}" placeholder="New username" />
+              <button type="button" class="btn" style="flex:0 0 auto;" onclick="document.getElementById('vhDevNewUsername') && (document.getElementById('vhDevNewUsername').value=document.getElementById('vhDevTabNewUsername').value);vhDevUpdateUsernameTab()">Update</button>
+            </div>
+            <label class="field-lbl">Change Developer Password (Firebase Auth)</label>
+            <div class="btn-row">
+              <input id="vhDevTabNewPass" type="password" minlength="6" placeholder="New password (min 6 chars)" />
+              <button type="button" class="btn" style="flex:0 0 auto;" onclick="vhDevUpdatePasswordTab()">Update</button>
+            </div>
+            <div class="meta-line">Payout Window: ${esc(cfg.payoutStart || "18:00")} – ${esc(cfg.payoutEnd || "21:00")} · UPI: ${esc(cfg.upiId || "Not set")}</div>
+            <button type="button" class="btn btn-danger" onclick="vhDevLogoutNow()">Logout Developer</button>
+          </div>
+        `;
+      };
+
+      window.vhDevUpdateUsernameTab = async function () {
+        const rawU = (document.getElementById("vhDevTabNewUsername")?.value || "").trim().replace(/^@+/, "").toLowerCase();
+        if (rawU.length < 3) return alert("Username kam se kam 3 characters ka hona chahiye.");
+        if (!db || !sessionUser || !sessionUser.firebaseUid) return alert("Session error.");
+        await db.collection("users").doc(sessionUser.firebaseUid).set({ username: rawU, email: sessionUser.email || "" }, { merge: true });
+        sessionUser.username = rawU;
+        sessionUser.id = "@" + rawU;
+        saveJson(SESSION_KEY, sessionUser);
+        showToast("Username updated to " + rawU + "!");
+        window.vhRenderDeveloperAccountTab();
+      };
+
+      window.vhDevUpdatePasswordTab = async function () {
+        const pw = (document.getElementById("vhDevTabNewPass")?.value || "").trim();
+        if (pw.length < 6) return alert("Password kam se kam 6 characters ka hona chahiye.");
+        if (!auth || !auth.currentUser) return alert("Firebase Auth session expire ho gayi, dobara login karein.");
+        await auth.currentUser.updatePassword(pw);
+        document.getElementById("vhDevTabNewPass").value = "";
+        showToast("Developer password updated in Firebase Auth!");
+      };
+
+      function applyDeveloper2TabShell() {
+        if (!isDev()) {
+          document.body.classList.remove("vh-dev-mode");
+          const dh = document.getElementById("vhDevHomeView");
+          if (dh) dh.style.display = "none";
+          const da = document.getElementById("vhDevAccountView");
+          if (da) da.style.display = "none";
+          return;
+        }
+        document.body.classList.add("vh-dev-mode");
+        const nav = document.getElementById("bottomNav");
+        if (nav) {
+          nav.style.gridTemplateColumns = "1fr 1fr";
+          nav.innerHTML = `
+            <button type="button" class="${devActiveTab === "home" ? "active" : ""}" onclick="vhDevSwitchTab('home')">Home (₹)</button>
+            <button type="button" class="${devActiveTab === "account" ? "active" : ""}" onclick="vhDevSwitchTab('account')">Account</button>
+          `;
+        }
+        document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+        const targetSecId = devActiveTab === "account" ? "tab-profile" : "tab-primary";
+        const targetSec = document.getElementById(targetSecId);
+        if (targetSec) targetSec.classList.add("active");
+
+        document.getElementById("customerExploreView").style.display = "none";
+        document.getElementById("ownerOrdersView").style.display = "none";
+        document.getElementById("ownerProfileView").style.display = "none";
+        document.getElementById("customerProfileView").style.display = "none";
+
+        const dh = document.getElementById("vhDevHomeView");
+        if (dh) dh.style.display = devActiveTab === "home" ? "block" : "none";
+        const da = document.getElementById("vhDevAccountView");
+        if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
+
+        document.getElementById("rolePill").textContent = "Developer · v1.2";
+        const rBtn = document.getElementById("vhRupeeLedgerBtn");
+        if (rBtn) rBtn.classList.add("show");
+
+        window.vhRenderDeveloperHome();
+        window.vhRenderDeveloperAccountTab();
+      }
+
+      window.vhDevSwitchTab = function (tab) {
+        devActiveTab = tab === "account" ? "account" : "home";
+        applyDeveloper2TabShell();
+      };
+
+      const origSyncShell = window.syncShell;
+      if (typeof origSyncShell === "function") {
+        window.syncShell = function () {
+          origSyncShell.apply(this, arguments);
+          applyDeveloper2TabShell();
+        };
+      }
+      const origRenderAll = window.renderAll;
+      if (typeof origRenderAll === "function") {
+        window.renderAll = function () {
+          origRenderAll.apply(this, arguments);
+          if (isDev()) applyDeveloper2TabShell();
+        };
+      }
+
+      setTimeout(() => {
+        if (isDev()) applyDeveloper2TabShell();
+      }, 400);
     })();
   </script>
 
