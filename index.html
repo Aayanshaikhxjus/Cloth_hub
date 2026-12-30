@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 1.4</title>
+  <title>ClothHub — Version 1.2</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -1814,12 +1814,12 @@
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 1.4</div>
+  <div class="app-version-bar" id="appVersionBar">Version 1.2</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 1.4</div>
+    <div class="splash-version-pill">Version 1.2</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -2307,7 +2307,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v1.4";
+    const APP_VERSION = "v1.2";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -7671,12 +7671,12 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.4";
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.2";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
         if (vBar) {
-          vBar.textContent = "Version 1.4";
+          vBar.textContent = "Version 1.2";
           vBar.style.setProperty("display", "none", "important");
         }
       }
@@ -8672,6 +8672,8 @@
       // STEP 3: PAYMENT (QR SCANNER) & WHATSAPP RECEIPT REDIRECT
       // ============================================================
       window.vhV21OpenPayModal = function(orderId) {
+        window._vhV21PayProofCache = "";
+        window._vhV21PayProofPromise = null;
         const ord = getOrderById(orderId);
         if (!ord || ord.status !== "Awaiting Payment") return;
         const dl = getDeadline(ord);
@@ -8713,9 +8715,10 @@
           <label class="field-lbl">UTR / Payment Transaction ID (Required)</label>
           <input id="v21PayUtr" placeholder="Enter 12-digit UTR or UPI Transaction ID" required />
 
-          <label class="field-lbl">Payment Screenshot (Optional / Recommended)</label>
+          <label class="field-lbl">Payment Screenshot (Recommended)</label>
           <img id="v21PayPrev" class="mini-preview-img" alt="Preview" />
-          <input id="v21PayFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'v21PayPrev')" />
+          <div id="v21PayImgStatus" class="meta-line" style="display:none;font-weight:700;"></div>
+          <input id="v21PayFile" type="file" accept="image/*" onchange="vhV21HandlePayFileSelect(event)" />
 
           <div class="btn-row">
             <button type="button" class="btn btn-primary" id="v21SubmitPayBtn" onclick="vhV21SubmitPayment('${esc(ord.id)}')">Submit Payment &amp; Send WhatsApp Receipt</button>
@@ -8724,6 +8727,49 @@
         `);
       };
       window.openCustomerPayModal = window.vhV21OpenPayModal;
+
+      window._vhV21PayProofCache = "";
+      window._vhV21PayProofPromise = null;
+
+      window.vhV21HandlePayFileSelect = function(e) {
+        const f = e && e.target && e.target.files && e.target.files[0];
+        const imgEl = document.getElementById("v21PayPrev");
+        const stEl = document.getElementById("v21PayImgStatus");
+        window._vhV21PayProofCache = "";
+        if (!f) {
+          if (imgEl) { imgEl.style.display = "none"; imgEl.src = ""; }
+          if (stEl) { stEl.style.display = "none"; stEl.textContent = ""; }
+          window._vhV21PayProofPromise = null;
+          return;
+        }
+        if (stEl) {
+          stEl.style.display = "block";
+          stEl.style.color = "var(--warn-text)";
+          stEl.textContent = "Processing screenshot...";
+        }
+        window._vhV21PayProofPromise = (async () => {
+          let out = await fileToCleanDataUrl(f, 460, 0.62);
+          if (out && out.length > 95000) {
+            out = await fileToCleanDataUrl(f, 340, 0.50);
+          }
+          if (out && out.startsWith("data:image/")) {
+            window._vhV21PayProofCache = out;
+            if (imgEl) { imgEl.src = out; imgEl.style.display = "block"; }
+            if (stEl) {
+              stEl.style.display = "block";
+              stEl.style.color = "var(--ok-text)";
+              stEl.textContent = "✓ Screenshot attached & ready";
+            }
+          } else {
+            if (stEl) {
+              stEl.style.display = "block";
+              stEl.style.color = "var(--danger-text)";
+              stEl.textContent = "Could not read screenshot — please try selecting again.";
+            }
+          }
+          return window._vhV21PayProofCache;
+        })();
+      };
 
       window.vhV21SubmitPayment = async function(orderId) {
         const ord = getOrderById(orderId);
@@ -8750,21 +8796,30 @@
         if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
 
         try {
-          let imgData = "";
-          let inlineImg = "";
-          const fInp = document.getElementById("v21PayFile");
-          if (fInp && fInp.files && fInp.files[0]) {
-            imgData = await fileToCleanDataUrl(fInp.files[0], 540, 0.72);
-            inlineImg = await fileToCleanDataUrl(fInp.files[0], 460, 0.62);
-            if (inlineImg && inlineImg.length > 95000) {
-              inlineImg = await fileToCleanDataUrl(fInp.files[0], 360, 0.52);
+          if (window._vhV21PayProofPromise) {
+            try { await window._vhV21PayProofPromise; } catch {}
+          }
+          let inlineImg = window._vhV21PayProofCache || "";
+          if (!inlineImg) {
+            const prevEl = document.getElementById("v21PayPrev");
+            if (prevEl && prevEl.src && prevEl.src.startsWith("data:image/")) {
+              inlineImg = prevEl.src;
+            }
+          }
+          if (!inlineImg) {
+            const fInp = document.getElementById("v21PayFile");
+            if (fInp && fInp.files && fInp.files[0]) {
+              inlineImg = await fileToCleanDataUrl(fInp.files[0], 460, 0.62);
+              if (inlineImg && inlineImg.length > 95000) {
+                inlineImg = await fileToCleanDataUrl(fInp.files[0], 340, 0.50);
+              }
             }
           }
 
           const stamp = nowFormattedStamp();
-          let proofRef = imgData;
-          if (imgData && window.vhMediaVault && typeof window.vhMediaVault.saveDataUrl === "function") {
-            proofRef = await window.vhMediaVault.saveDataUrl(imgData);
+          let proofRef = inlineImg;
+          if (inlineImg && window.vhMediaVault && typeof window.vhMediaVault.saveDataUrl === "function") {
+            proofRef = await window.vhMediaVault.saveDataUrl(inlineImg);
           }
           ord.paymentProof = {
             image: proofRef || inlineImg,
@@ -8773,6 +8828,8 @@
             method: "UPI / QR",
             submittedAt: stamp
           };
+          window._vhV21PayProofCache = "";
+          window._vhV21PayProofPromise = null;
           ord.paidAt = Date.now();
           ord.paymentDeadline = 0;
           ord.payDeadline = 0;
@@ -9870,10 +9927,20 @@
           const parsed = o.createdAt ? Date.parse(o.createdAt) : NaN;
           return !Number.isNaN(parsed) ? parsed : 0;
         };
+        const CONFIRMED_LEDGER_STATUSES = new Set([
+          "Confirmed",
+          "Active",
+          "Packed",
+          "Out for Delivery",
+          "Delivered",
+          "Visit Completed"
+        ]);
         const allOrders = (appState.orders || []).filter((o) => {
           if (!o) return false;
           if (ownerHandle && o.ownerId !== ownerHandle) return false;
-          if (CLOSED_BAD.has(String(o.status || ""))) return false;
+          const st = String(o.status || "");
+          if (CLOSED_BAD.has(st)) return false;
+          if (!CONFIRMED_LEDGER_STATUSES.has(st)) return false;
           if (resetAt > 0 && parseTs(o) < resetAt) return false;
           return true;
         });
@@ -10245,7 +10312,7 @@
             sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
             document.getElementById("authGate").style.display = "none";
             document.getElementById("appShell").style.display = "block";
-            document.getElementById("rolePill").textContent = "Developer · v1.4";
+            document.getElementById("rolePill").textContent = "Developer · v1.2";
             refreshRupeeHeaderAndBanner();
             showToast("Developer login verified!");
             window.vhOpenDeveloperDashboard();
@@ -10301,7 +10368,7 @@
         }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
 
         openModal(`
-          <div class="title-text">Developer Dashboard (v1.4)</div>
+          <div class="title-text">Developer Dashboard (v1.2)</div>
           <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
@@ -10576,7 +10643,7 @@
 
         const initConfirmedSum = scopedRows.filter((r) => r.mode === "Confirmed").reduce((s, r) => s + Number(r.amount || 0), 0);
         openModal(`
-          <div class="title-text">${esc(title)} (v1.4)</div>
+          <div class="title-text">${esc(title)} (v1.2)</div>
           <div class="two-col">
             <div>
               <label class="field-lbl">From Date</label>
@@ -10863,7 +10930,7 @@
         })();
         box.innerHTML = `
           <div class="panel">
-            <div class="title-text">Developer Account (v1.4)</div>
+            <div class="title-text">Developer Account (v1.2)</div>
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
@@ -10939,7 +11006,7 @@
         const da = document.getElementById("vhDevAccountView");
         if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
 
-        document.getElementById("rolePill").textContent = "Developer · v1.4";
+        document.getElementById("rolePill").textContent = "Developer · v1.2";
         const rBtn = document.getElementById("vhRupeeLedgerBtn");
         if (rBtn) rBtn.classList.add("show");
 
