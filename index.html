@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 1.2</title>
+  <title>ClothHub — Version 1.4</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -7822,8 +7822,8 @@
         }
         const boyName = ord.deliveryBoyName || "Delivery Partner";
         const msg = su && su.role === "owner"
-          ? `Hello ${boyName}, update regarding VastraHub Order ${ord.id} (${ord.outfitTitle}, Customer: ${ord.customer?.name || ord.customerId}).`
-          : `Hello ${boyName}, regarding my VastraHub delivery for Order ${ord.id} (${ord.outfitTitle}).`;
+          ? `Hello ${boyName}, update regarding Cloth Hub Order ${ord.id} (${ord.outfitTitle}, Customer: ${ord.customer?.name || ord.customerId}).`
+          : `Hello ${boyName}, regarding my Cloth Hub delivery for Order ${ord.id} (${ord.outfitTitle}).`;
         openWhatsApp(phone, msg);
       };
 
@@ -8046,12 +8046,12 @@
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const partner = ord.deliveryPartner || "Shadowfax";
         const msg = [
-          `VastraHub — Delivery Updated to Online (${partner})`,
+          `Cloth Hub  — Delivery Updated to Online (${partner})`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Tracking Link: ${ord.trackingLink || "N/A"}`,
           `Delivery OTP: ${otp}`,
-          `Your parcel is now dispatched via ${partner}. Once received, please enter this OTP (${otp}) in the VastraHub app to mark the order Delivered.`
+          `Your parcel is now dispatched via ${partner}. Once received, please enter this OTP (${otp}) in the Cloth Hub app to mark the order Delivered.`
         ].join("\n");
         openWhatsApp(custPhone, msg);
       };
@@ -8062,7 +8062,7 @@
         const otp = ensureOrderOtp(ord);
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const lines = [
-          `VastraHub — Updated Delivery Details`,
+          `Cloth Hub — Updated Delivery Details`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Store: ${ord.store?.name || ord.ownerId}`,
@@ -8070,7 +8070,7 @@
           `Updated Delivery Boy: ${ord.deliveryBoyName} (${ord.deliveryBoyPhone})`
         ];
         if (ord.deliveryBoyLocationLink) lines.push(`Live Location: ${ord.deliveryBoyLocationLink}`);
-        lines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter it in VastraHub to mark the order Delivered.`);
+        lines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter it in Cloth Hub to mark the order Delivered.`);
         openWhatsApp(custPhone, lines.join("\n"));
       };
 
@@ -8081,13 +8081,13 @@
         const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "N/A";
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A";
         const msg = [
-          `VastraHub — Delivery Boy Dispatch Instructions`,
+          `Cloth Hub — Delivery Boy Dispatch Instructions`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Customer: ${ord.customer?.name || ord.customerId} (${custPhone})`,
           `Delivery Address: ${addr}`,
           `Verification OTP: ${otp}`,
-          `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel. After handover, enter this OTP in VastraHub to mark Delivered.`
+          `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel. After handover, enter this OTP in Cloth Hub  to mark Delivered.`
         ].join("\n");
         openWhatsApp(ord.deliveryBoyPhone, msg);
       };
@@ -8776,7 +8776,7 @@
           const custName = (ord.customer && ord.customer.name) || (su && su.name) || "";
           const custHandle = (ord.customer && ord.customer.id) || (su && su.id) || "";
           const waReceipt = [
-            `VastraHub Payment Receipt`,
+            `Cloth Hub Payment Receipt`,
             `Order ID: ${ord.id}`,
             `Customer: ${custName} (${custHandle})`,
             `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
@@ -8966,7 +8966,7 @@
 
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const custLines = [
-          `VastraHub — Order Out for Delivery`,
+          `Cloth Hub — Order Out for Delivery`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Amount: ₹${ord.price}`,
@@ -8975,7 +8975,7 @@
           `Delivery Boy: ${boyName} (${boyPhone})`
         ];
         if (boyLoc) custLines.push(`Live Location: ${boyLoc}`);
-        custLines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter this OTP in the VastraHub app to mark the order Delivered.`);
+        custLines.push(`Please verify this OTP with the delivery boy when receiving your parcel, then enter this OTP in the Cloth Hub app to mark the order Delivered.`);
         const msg = custLines.join("\n");
 
         await checkSelfDeliveryLock(ord);
@@ -9008,13 +9008,13 @@
 
         const addr = ord.deliveryAddress || (ord.customer && ord.customer.address) || "N/A";
         const msg = [
-          `VastraHub — Delivery Boy Dispatch Instructions`,
+          `Cloth Hub — Delivery Boy Dispatch Instructions`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Customer: ${ord.customer?.name || ord.customerId} (${ord.deliveryPhone || ord.customer?.phone || "N/A"})`,
           `Delivery Address: ${addr}`,
           `Verification OTP: ${otp}`,
-          `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel to confirm it is reaching the right person and address. After handover, ask the customer to enter this OTP in the VastraHub app to mark the order Delivered.`
+          `INSTRUCTIONS: Match this OTP (${otp}) with the customer before handing over the parcel to confirm it is reaching the right person and address. After handover, ask the customer to enter this OTP in the Cloth Hub app to mark the order Delivered.`
         ].join("\n");
 
         await checkSelfDeliveryLock(ord);
@@ -9058,12 +9058,12 @@
 
         const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
         const msg = [
-          `VastraHub — Order Out for Delivery (${partner})`,
+          `Cloth Hub — Order Out for Delivery (${partner})`,
           `Order ID: ${ord.id}`,
           `Item: ${ord.outfitTitle} (Size: ${ord.size})`,
           `Tracking Link: ${rawLink}`,
           `Delivery OTP: ${otp}`,
-          `Once you receive your parcel, please enter this OTP (${otp}) in the VastraHub app to mark the order Delivered.`
+          `Once you receive your parcel, please enter this OTP (${otp}) in the Cloth Hub app to mark the order Delivered.`
         ].join("\n");
         if (custPhone) openWhatsApp(custPhone, msg);
       };
@@ -9718,7 +9718,7 @@
 
   <script>
     // =========================================================================
-    // VastraHub v1.1 — Developer RBAC, Locked App Fee, ₹ Ledger & 15-Day Lock
+    // cloth hub  v1.1 — Developer RBAC, Locked App Fee, ₹ Ledger & 15-Day Lock
     // =========================================================================
     (function vhDeveloperAndLedgerEngine() {
       const SETTLEMENT_CFG_KEY = "vh_settlement_config_v11";
@@ -10346,6 +10346,7 @@
         acc.cycleSettled = false;
         acc.cycleStartAt = Date.now();
         acc.proofGraceUntil = 0;
+        acc.led.all.ownersum = 0;
         acc.emergencyUnlockUntil = 0;
         if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Confirmed";
         await persistAccount(acc);
