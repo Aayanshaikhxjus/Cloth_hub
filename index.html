@@ -2767,7 +2767,7 @@
       "openTime", "closeTime", "manualOverride", "holidayRange", "upiId", "payPhone",
       "followers", "following", "savedOutfits", "authProvider", "createdAt",
       "cycleStartAt", "cycleSettled", "proofGraceUntil", "emergencyUnlockUntil",
-      "lastFeeSubmission", "ledgerResetAt", "recentStatements"
+      "lastFeeSubmission", "ledgerResetAt", "recentStatements", "allowRescanInGrace"
     ];
 
     function vhPickPublicAccount(raw, fallbackDocKey = "") {
@@ -10172,7 +10172,10 @@
           ` : ""}
           <div class="btn-row">
             ${cyc.inGrace
-              ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, true)">Upload Payment Proof Only (No Re-Pay)</button>`
+              ? (ownerLive.allowRescanInGrace
+                  ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, false)">Open QR Scanner &amp; Pay (₹${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum})</button>`
+                  : `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, true)">Upload Payment Proof Only (No Re-Pay)</button>`
+                )
               : (canPayNow
                   ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum}, false)">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
                   : `${callDevHref
@@ -10286,6 +10289,7 @@
         if (hasFullProof) {
           ownerAcc.proofGraceUntil = 0;
           ownerAcc.cycleSettled = false;
+          ownerAcc.allowRescanInGrace = false;
           showToast("Payment proof submitted! App normal chalti rahegi.");
         } else {
           ownerAcc.proofGraceUntil = Date.now() + ONE_DAY_MS;
@@ -10419,6 +10423,7 @@
                 <button type="button" class="btn btn-ok" onclick="vhDevConfirmOwnerPaid('${esc(o.docKey)}')">Confirm Paid</button>
                 <button type="button" class="btn btn-danger" onclick="vhDevRejectOwnerProof('${esc(o.docKey)}')">Reject (1d Grace)</button>
                 <button type="button" class="btn btn-primary" onclick="vhDevGrantEmergency10m('${esc(o.docKey)}')">Emergency 10m</button>
+                <button type="button" class="btn" onclick="vhDevOpenScannerAgain('${esc(o.docKey)}')">Open Scanner Again</button>
                 ${callOwnerHref ? `<a class="btn-link" href="${callOwnerHref}">📞 Call</a>` : ""}
               </div>
             </div>
@@ -10517,11 +10522,24 @@
         acc.ledgerResetAt = resetTs;
         acc.proofGraceUntil = 0;
         acc.emergencyUnlockUntil = 0;
+        acc.allowRescanInGrace = false;
         if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Confirmed";
         await persistAccount(acc);
         pushNotification(docKey, "Developer ne aapka 15-day platform fee payment confirm kar diya hai. Purane fee totals clear ho gaye aur naya 15-day cycle start ho gaya hai!");
         await persistState();
         showToast("Payment confirmed! Totals cleared & 15-day cycle reset.");
+        if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
+        window.vhOpenDeveloperDashboard();
+      };
+
+      window.vhDevOpenScannerAgain = async function (docKey) {
+        const acc = accountsMap[docKey];
+        if (!acc) return;
+        acc.allowRescanInGrace = true;
+        await persistAccount(acc);
+        pushNotification(docKey, "Developer ne aapke liye QR Scanner dobara open kar diya hai. Ab aap 1-Day Grace mein bhi QR scan karke payment aur proof submit kar sakte hain.");
+        await persistState();
+        showToast("QR Scanner reopened for owner (even in 1-day grace)!");
         if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
         window.vhOpenDeveloperDashboard();
       };
@@ -10941,6 +10959,7 @@
             <button type="button" class="btn btn-ok" onclick="vhDevConfirmOwnerPaid('${esc(owner.docKey)}')">Confirm Paid</button>
             <button type="button" class="btn btn-danger" onclick="vhDevRejectOwnerProof('${esc(owner.docKey)}')">Reject (1d Grace)</button>
             <button type="button" class="btn btn-primary" onclick="vhDevGrantEmergency10m('${esc(owner.docKey)}')">Emergency 10m</button>
+            <button type="button" class="btn" onclick="vhDevOpenScannerAgain('${esc(owner.docKey)}')">Open Scanner Again</button>
           </div>
           <div class="btn-row">
             <button type="button" class="btn" onclick="vhOpenStatementFilterModal('${esc(owner.docKey)}','${esc(owner.id)}','${esc(owner.storeName || owner.id)} — Statement')">Store Statement</button>
