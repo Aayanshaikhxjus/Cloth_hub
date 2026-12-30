@@ -9982,10 +9982,15 @@
           if (cyc.locked || cyc.inGrace) {
             btn.classList.add("vh-blink");
             if (banner) {
+              const rejReason = (ownerLive && ownerLive.lastFeeSubmission && ownerLive.lastFeeSubmission.rejectReason)
+                ? String(ownerLive.lastFeeSubmission.rejectReason).trim()
+                : "";
               banner.style.display = "block";
               banner.innerHTML = cyc.locked
                 ? `<strong>Pay the 15 days app fee and continue this app</strong><br/>15 din poore ho gaye hain — naye orders band hain (purane active orders chalte rahenge). Tap karke fee bharein.`
-                : `<strong>Screenshot Missing — 1-Day Grace Active!</strong><br/>Dobara payment nahi karni hai; 24 ghante mein sirf payment screenshot + UTR upload karein warna app bandh ho jayegi.`;
+                : (rejReason
+                    ? `<strong>Payment Rejected — 1-Day Grace Active!</strong><br/>Problem: <strong>${esc(rejReason)}</strong><br/>Dobara payment NA karein; 24 ghante mein sahi proof upload karein warna app bandh ho jayegi.`
+                    : `<strong>Screenshot Missing — 1-Day Grace Active!</strong><br/>Dobara payment nahi karni hai; 24 ghante mein sirf payment screenshot + UTR upload karein warna app bandh ho jayegi.`);
             }
           } else {
             btn.classList.remove("vh-blink");
@@ -10128,7 +10133,9 @@
             ${cyc.locked
               ? "Pay the 15 days app fee and continue this app — New orders locked (Purane orders safe)"
               : (cyc.inGrace
-                  ? "1-Day Grace Active — Aapne payment screenshot nahi daala tha. Dobara payment NA karein, 24 ghante mein sirf proof upload karein warna app bandh hogi."
+                  ? ((sub && sub.rejectReason)
+                      ? `1-Day Grace Active — Problem: <strong>${esc(sub.rejectReason)}</strong>. Dobara payment NA karein, 24 ghante mein sahi proof upload karein warna app bandh hogi.`
+                      : "1-Day Grace Active — Aapne payment screenshot nahi daala tha. Dobara payment NA karein, 24 ghante mein sirf proof upload karein warna app bandh hogi.")
                   : (cyc.proofPendingVerify
                       ? `Payment Proof Submitted — Developer verify kar raha hai. App normal chal rahi hai (Cycle Day ${cyc.elapsedDays} / 15).`
                       : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} din baaki`
