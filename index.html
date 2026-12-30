@@ -1814,12 +1814,12 @@
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 1.2</div>
+  <div class="app-version-bar" id="appVersionBar">Version 1.4</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 1.2</div>
+    <div class="splash-version-pill">Version 1.4</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -2307,7 +2307,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v1.2";
+    const APP_VERSION = "v1.4";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -2763,7 +2763,9 @@
     const VH_PUBLIC_ACC_FIELDS = [
       "docKey", "id", "role", "name", "storeName", "avatar", "address", "phone",
       "openTime", "closeTime", "manualOverride", "holidayRange", "upiId", "payPhone",
-      "followers", "following", "savedOutfits", "authProvider", "createdAt"
+      "followers", "following", "savedOutfits", "authProvider", "createdAt",
+      "cycleStartAt", "cycleSettled", "proofGraceUntil", "emergencyUnlockUntil",
+      "lastFeeSubmission", "ledgerResetAt"
     ];
 
     function vhPickPublicAccount(raw, fallbackDocKey = "") {
@@ -6149,6 +6151,7 @@
         rejectReason: "",
         reviewed: false,
         createdAt: new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true }),
+        createdAtTs: Date.now(),
         customerId: sessionUser.id,
         customerDocKey: sessionUser.docKey,
         ownerId: outfit.ownerId,
@@ -7661,12 +7664,12 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.2";
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.4";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
         if (vBar) {
-          vBar.textContent = "Version 1.2";
+          vBar.textContent = "Version 1.4";
           vBar.style.setProperty("display", "none", "important");
         }
       }
@@ -8423,6 +8426,7 @@
           reviewed: false,
           createdAt: stamp,
           createdAtMs: Date.now(),
+          createdAtTs: Date.now(),
           updatedAt: Date.now(),
           customerId: su.id,
           customerDocKey: su.docKey,
@@ -9836,13 +9840,24 @@
       };
 
       window.vhComputeOwnerLedger = function (ownerHandle) {
+        const ownerAcc = ownerHandle && typeof getOwnerByHandle === "function" ? getOwnerByHandle(ownerHandle) : null;
+        const su = typeof sessionUser !== "undefined" ? sessionUser : null;
+        const suReset = (su && su.role === "owner" && ownerHandle && su.id === ownerHandle) ? Number(su.ledgerResetAt || 0) : 0;
+        const resetAt = Math.max(Number((ownerAcc && ownerAcc.ledgerResetAt) || 0), suReset);
+        const now = Date.now();
+        const parseTs = (o) => {
+          const ts = Number(o.createdAtTs || o.createdAtMs || o.confirmedAt || o.approvedAt || 0);
+          if (ts > 0) return ts;
+          const parsed = o.createdAt ? Date.parse(o.createdAt) : NaN;
+          return !Number.isNaN(parsed) ? parsed : 0;
+        };
         const allOrders = (appState.orders || []).filter((o) => {
           if (!o) return false;
           if (ownerHandle && o.ownerId !== ownerHandle) return false;
-          return !CLOSED_BAD.has(String(o.status || ""));
+          if (CLOSED_BAD.has(String(o.status || ""))) return false;
+          if (resetAt > 0 && parseTs(o) < resetAt) return false;
+          return true;
         });
-        const now = Date.now();
-        const parseTs = (o) => Number(o.createdAtTs || o.confirmedAt || o.approvedAt || now);
         const summarize = (arr) => arr.reduce((acc, o) => {
           const baseOwner = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - Number(o.appFee != null ? o.appFee : window.vhComputeAppFee(o.price || 0)));
           const fee = o.appFee != null ? Number(o.appFee) : window.vhComputeAppFee(baseOwner);
@@ -10202,7 +10217,7 @@
             sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
             document.getElementById("authGate").style.display = "none";
             document.getElementById("appShell").style.display = "block";
-            document.getElementById("rolePill").textContent = "Developer · v1.2";
+            document.getElementById("rolePill").textContent = "Developer · v1.4";
             refreshRupeeHeaderAndBanner();
             showToast("Developer login verified!");
             window.vhOpenDeveloperDashboard();
@@ -10258,7 +10273,7 @@
         }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
 
         openModal(`
-          <div class="title-text">Developer Dashboard (v1.2)</div>
+          <div class="title-text">Developer Dashboard (v1.4)</div>
           <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
@@ -10343,16 +10358,18 @@
       window.vhDevConfirmOwnerPaid = async function (docKey) {
         const acc = accountsMap[docKey];
         if (!acc) return;
+        const resetTs = Date.now();
         acc.cycleSettled = false;
-        acc.cycleStartAt = Date.now();
+        acc.cycleStartAt = resetTs;
+        acc.ledgerResetAt = resetTs;
         acc.proofGraceUntil = 0;
-        acc.led.all.ownersum = 0;
         acc.emergencyUnlockUntil = 0;
         if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Confirmed";
         await persistAccount(acc);
-        pushNotification(docKey, "Developer ne aapka 15-day platform fee payment confirm kar diya hai. Naya 15-day cycle start!");
+        pushNotification(docKey, "Developer ne aapka 15-day platform fee payment confirm kar diya hai. Purane fee totals clear ho gaye aur naya 15-day cycle start ho gaya hai!");
         await persistState();
-        showToast("Payment confirmed & 15-day cycle reset!");
+        showToast("Payment confirmed! Totals cleared & 15-day cycle reset.");
+        if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
         window.vhOpenDeveloperDashboard();
       };
 
@@ -10508,7 +10525,7 @@
           : allRows;
 
         openModal(`
-          <div class="title-text">${esc(title)} (v1.2)</div>
+          <div class="title-text">${esc(title)} (v1.4)</div>
           <div class="two-col">
             <div>
               <label class="field-lbl">From Date</label>
@@ -10773,7 +10790,7 @@
         })();
         box.innerHTML = `
           <div class="panel">
-            <div class="title-text">Developer Account (v1.2)</div>
+            <div class="title-text">Developer Account (v1.4)</div>
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
@@ -10849,7 +10866,7 @@
         const da = document.getElementById("vhDevAccountView");
         if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
 
-        document.getElementById("rolePill").textContent = "Developer · v1.2";
+        document.getElementById("rolePill").textContent = "Developer · v1.4";
         const rBtn = document.getElementById("vhRupeeLedgerBtn");
         if (rBtn) rBtn.classList.add("show");
 
