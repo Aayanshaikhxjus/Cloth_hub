@@ -10172,10 +10172,8 @@
           ` : ""}
           <div class="btn-row">
             ${cyc.inGrace
-              ? (ownerLive.allowRescanInGrace
-                  ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, false)">Open QR Scanner &amp; Pay (₹${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum})</button>`
-                  : `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, true)">Upload Payment Proof Only (No Re-Pay)</button>`
-                )
+              ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, true, false)">Upload Payment Proof Only (No Re-Pay)</button>
+                 <button type="button" class="btn btn-ok" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, false, true)">Open Scanner Again &amp; Pay (15 min)</button>`
               : (canPayNow
                   ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum}, false)">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
                   : `${callDevHref
@@ -10215,7 +10213,17 @@
         })();
       };
 
-      window.vhOpenOwnerFeePayModal = async function (amount, proofOnly = false) {
+      window._vhGraceScanTimerId = null;
+
+      window.vhStopGraceScannerTimer = function () {
+        if (window._vhGraceScanTimerId) {
+          clearInterval(window._vhGraceScanTimerId);
+          window._vhGraceScanTimerId = null;
+        }
+      };
+
+      window.vhOpenOwnerFeePayModal = async function (amount, proofOnly = false, isGraceRescan = false) {
+        window.vhStopGraceScannerTimer();
         window._vhOwnerFeeProofCache = "";
         window._vhOwnerFeeProofPromise = null;
         const cfg = await loadSettlementCfgCloud();
@@ -10227,13 +10235,20 @@
         const upiLink = !proofOnly ? `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent("ClothHub Platform Fee")}&am=${amt.toFixed(2)}&cu=INR` : "";
 
         openModal(`
-          <div class="title-text">${proofOnly ? `Upload Payment Proof — ₹${amt}` : `Pay 15-Day Platform Fee — ₹${amt}`}</div>
+          <div class="title-text">${proofOnly ? `Upload Payment Proof — ₹${amt}` : (isGraceRescan ? `Open Scanner Again &amp; Pay (15m) — ₹${amt}` : `Pay 15-Day Platform Fee — ₹${amt}`)}</div>
           ${proofOnly ? `
             <div class="banner-ok banner-box">
               <strong>Dobara payment NA karein!</strong> Aap 1-day grace mein hain — sirf apna purana Payment Screenshot aur UTR upload karein taaki alert hat jaye.
             </div>
+            <button type="button" class="btn" onclick="vhOpenOwnerFeePayModal(${amt}, false, true)">Payment issue? Open Scanner Again &amp; Pay (15 min)</button>
           ` : `
-            <div class="qr-box-card">
+            ${isGraceRescan ? `
+              <div class="banner-warn banner-box" id="vhGraceScanTimerBanner">
+                <strong>Scanner Open for 15 Minutes:</strong> <span id="vhGraceScanClock">15:00</span> left.<br/>
+                Sirf payment issue ho tabhi dobara pay karein — agar payment ho chuka hai to Back jaakar sirf Upload Proof Only use karein.
+              </div>
+            ` : ""}
+            <div class="qr-box-card" id="vhOwnerQrCardBox">
               <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Scan QR or Pay via UPI</div>
               ${qrUrl ? `<img src="${qrUrl}" alt="Developer UPI QR" />` : ""}
               <div style="font-size:0.9rem;font-weight:800;">UPI ID: ${esc(cfg.upiId)}</div>
@@ -10250,13 +10265,41 @@
           <input id="vhOwnerFeeUtr" placeholder="12-digit UTR or UPI Ref" />
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhSubmitOwnerFeeSettlement(${amt}, ${proofOnly ? "true" : "false"})">${proofOnly ? "Upload Proof & Continue App" : "Confirm Payment & Continue App"}</button>
-            <button type="button" class="btn" onclick="vhOpenRupeeLedgerModal()">Back</button>
+            <button type="button" class="btn" onclick="vhStopGraceScannerTimer();vhOpenRupeeLedgerModal()">Back</button>
           </div>
         `);
+
+        if (!proofOnly && isGraceRescan) {
+          const deadline = Date.now() + 15 * 60 * 1000;
+          const tick = () => {
+            const clockEl = document.getElementById("vhGraceScanClock");
+            const qrCard = document.getElementById("vhOwnerQrCardBox");
+            const bannerEl = document.getElementById("vhGraceScanTimerBanner");
+            if (!clockEl) {
+              window.vhStopGraceScannerTimer();
+              return;
+            }
+            const rem = Math.max(0, deadline - Date.now());
+            const mm = String(Math.floor(rem / 60000)).padStart(2, "0");
+            const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, "0");
+            clockEl.textContent = `${mm}:${ss}`;
+            if (rem <= 0) {
+              window.vhStopGraceScannerTimer();
+              if (qrCard) qrCard.style.display = "none";
+              if (bannerEl) {
+                bannerEl.className = "banner-danger banner-box";
+                bannerEl.innerHTML = "<strong>15-Minute Scanner Time Over!</strong> Dobara scan karne ke liye Back jaakar fir se Open Scanner Again dabayein, ya sirf Payment Proof upload karein.";
+              }
+            }
+          };
+          tick();
+          window._vhGraceScanTimerId = setInterval(tick, 1000);
+        }
       };
 
       window.vhSubmitOwnerFeeSettlement = async function (amount, proofOnly = false) {
         if (!sessionUser || sessionUser.role !== "owner") return;
+        if (typeof window.vhStopGraceScannerTimer === "function") window.vhStopGraceScannerTimer();
         if (window._vhOwnerFeeProofPromise) {
           try { await window._vhOwnerFeeProofPromise; } catch {}
         }
@@ -10537,7 +10580,7 @@
         if (!acc) return;
         acc.allowRescanInGrace = true;
         await persistAccount(acc);
-        pushNotification(docKey, "Developer ne aapke liye QR Scanner dobara open kar diya hai. Ab aap 1-Day Grace mein bhi QR scan karke payment aur proof submit kar sakte hain.");
+        pushNotification(docKey, "Developer ne aapke liye 15 minute ke liye QR Scanner dobara open kar diya hai. ₹ Ledger mein jaakar Open Scanner Again & Pay (15 min) dabayein.");
         await persistState();
         showToast("QR Scanner reopened for owner (even in 1-day grace)!");
         if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
