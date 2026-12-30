@@ -1811,6 +1811,66 @@
       color: var(--accent);
     }
 
+  
+    /* First-launch Terms & Conditions gate (v2.1) */
+    #vhTermsGate {
+      position: fixed;
+      inset: 0;
+      z-index: 160;
+      background: var(--bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+    #vhTermsGate.open {
+      display: flex;
+    }
+    .vh-tg-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .vh-tg-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 44vh;
+      overflow-y: auto;
+      display: grid;
+      gap: 8px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+    .vh-tg-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .vh-tg-check input {
+      width: auto;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
   </style>
 </head>
 <body>
@@ -1823,6 +1883,42 @@
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
+  </div>
+
+
+  <!-- First-Launch Terms & Conditions Gate -->
+  <div id="vhTermsGate" role="dialog" aria-modal="true" aria-labelledby="vhTgTitle">
+    <div class="vh-tg-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="brand">
+          <img class="vh-brand-logo" src="" alt="V" style="width:32px;height:32px;object-fit:contain;border-radius:9px;background:#fff;padding:2px;border:1px solid var(--border);flex-shrink:0;" />
+          <div>
+            <div class="title-text" id="vhTgTitle">ClothHub — Terms &amp; Conditions</div>
+            <div class="meta-line">Read and accept to continue</div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" onclick="toggleTheme()">Theme</button>
+      </div>
+
+      <div class="vh-tg-box" id="vhTgScrollBox">
+        <div style="font-weight:800;">Clothing-Only Boutique Marketplace &amp; Partner Terms</div>
+        <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
+        <p><strong>2. Variable Platform Fee:</strong> Platform fees per completed order are slab-based according to outfit price, not fixed.</p>
+        <p><strong>3. 15-Day Settlement Cycle:</strong> Shop owners settle accumulated platform fees every 15 days with payment proof. After 15 days, new orders lock until developer approval (call first outside the payout window).</p>
+        <p><strong>4. Backup &amp; Reset:</strong> Owners should export old records and reset periodically while live orders continue.</p>
+        <p><strong>5. UPI &amp; Account Responsibility:</strong> Customer payments go directly to the shop owner's UPI ID. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
+        <p class="meta-line">For signed handover agreements (English, Hindi, Marathi, Hinglish), use the full agreement document provided by the developer.</p>
+      </div>
+
+      <label class="vh-tg-check" for="vhTgCheckbox">
+        <input type="checkbox" id="vhTgCheckbox" onchange="vhSyncTermsGateBtn()" />
+        <span>I have read and agree to the ClothHub Terms &amp; Conditions, 15-day settlement rules, and UPI/login responsibilities.</span>
+      </label>
+
+      <div class="btn-row" style="padding-top:0;">
+        <button type="button" class="btn btn-primary" id="vhTgNextBtn" onclick="vhAcceptTermsGate()" disabled>Next →</button>
+      </div>
+    </div>
   </div>
 
   <!-- Live Toast -->
@@ -3417,6 +3513,9 @@
         <button type="button" class="btn settings-item-btn" onclick="toggleTheme();openSettingsModal();">
           Switch Theme (Current: ${isDark ? "Dark" : "Light"})
         </button>
+        <button type="button" class="btn settings-item-btn" onclick="closeModal();vhOpenTermsModal();">
+          Terms &amp; Conditions
+        </button>
         <button type="button" class="btn settings-item-btn" onclick="closeModal();logoutAccount();">
           Logout
         </button>
@@ -4999,6 +5098,12 @@
     function syncShell() {
       const gate = document.getElementById("authGate");
       const shell = document.getElementById("appShell");
+      if (typeof window.vhHasAcceptedTerms === "function" && !window.vhHasAcceptedTerms()) {
+        if (gate) gate.style.display = "none";
+        if (shell) shell.style.display = "none";
+        window.vhShowTermsGate();
+        return;
+      }
       if (!sessionUser || !sessionUser.docKey) {
         gate.style.display = "block";
         shell.style.display = "none";
@@ -7119,9 +7224,82 @@
       }
     })();
 
+
+    // --- First-Launch Terms & Conditions Gate ---
+    const VH_TERMS_ACCEPTED_KEY = "vh_terms_accepted_v21";
+
+    window.vhHasAcceptedTerms = function () {
+      try {
+        const raw = localStorage.getItem(VH_TERMS_ACCEPTED_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.accepted === true);
+      } catch {
+        return false;
+      }
+    };
+
+    window.vhSyncTermsGateBtn = function () {
+      const cb = document.getElementById("vhTgCheckbox");
+      const btn = document.getElementById("vhTgNextBtn");
+      if (btn) btn.disabled = !(cb && cb.checked);
+    };
+
+    window.vhShowTermsGate = function () {
+      const gate = document.getElementById("vhTermsGate");
+      const cb = document.getElementById("vhTgCheckbox");
+      if (cb) cb.checked = false;
+      window.vhSyncTermsGateBtn();
+      if (gate) gate.classList.add("open");
+    };
+
+    window.vhAcceptTermsGate = function () {
+      const cb = document.getElementById("vhTgCheckbox");
+      if (!cb || !cb.checked) {
+        alert("Please tick the Terms & Conditions checkbox to continue.");
+        return;
+      }
+      try {
+        localStorage.setItem(VH_TERMS_ACCEPTED_KEY, JSON.stringify({
+          accepted: true,
+          version: APP_VERSION,
+          acceptedAt: Date.now()
+        }));
+      } catch {}
+      const gate = document.getElementById("vhTermsGate");
+      if (gate) gate.classList.remove("open");
+      if (typeof syncShell === "function") syncShell();
+      showToast("Terms & Conditions accepted.");
+    };
+
+    window.vhOpenTermsModal = function () {
+      let acceptedText = "Accepted";
+      try {
+        const raw = JSON.parse(localStorage.getItem(VH_TERMS_ACCEPTED_KEY) || "null");
+        if (raw && raw.acceptedAt) {
+          acceptedText = "Accepted on " + new Date(raw.acceptedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+        }
+      } catch {}
+      openModal(`
+        <div class="title-text">Terms &amp; Conditions</div>
+        <div class="meta-line">${acceptedText}</div>
+        <div class="vh-tg-box" style="max-height:52vh;">
+          <div style="font-weight:800;">Clothing-Only Boutique Marketplace &amp; Partner Terms</div>
+          <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
+          <p><strong>2. Variable Platform Fee:</strong> Platform fees per completed order are slab-based according to outfit price, not fixed.</p>
+          <p><strong>3. 15-Day Settlement Cycle:</strong> Shop owners settle accumulated platform fees every 15 days with payment proof. After 15 days, new orders lock until developer approval (call first outside the payout window).</p>
+          <p><strong>4. Backup &amp; Reset:</strong> Owners should export old records and reset periodically while live orders continue.</p>
+          <p><strong>5. UPI &amp; Account Responsibility:</strong> Customer payments go directly to the shop owner's UPI ID. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+      `);
+    };
+
     setTimeout(() => {
-      document.getElementById("splashScreen").classList.add("hide");
-    }, 5500);
+      const sp = document.getElementById("splashScreen");
+      if (sp) sp.classList.add("hide");
+      if (!window.vhHasAcceptedTerms()) window.vhShowTermsGate();
+    }, 900);
   </script>
 
   
