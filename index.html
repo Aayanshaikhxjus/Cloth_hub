@@ -2595,7 +2595,9 @@
           const keys = Object.keys(node);
           for (let i = 0; i < keys.length; i++) {
             const k = keys[i];
-            if (node[k] !== undefined) out[k] = await externalizeDeep(node[k]);
+            if (node[k] !== undefined) {
+              out[k] = k === "inlineImage" ? node[k] : await externalizeDeep(node[k]);
+            }
           }
           return out;
         }
@@ -2765,7 +2767,7 @@
       "openTime", "closeTime", "manualOverride", "holidayRange", "upiId", "payPhone",
       "followers", "following", "savedOutfits", "authProvider", "createdAt",
       "cycleStartAt", "cycleSettled", "proofGraceUntil", "emergencyUnlockUntil",
-      "lastFeeSubmission", "ledgerResetAt"
+      "lastFeeSubmission", "ledgerResetAt", "recentStatements"
     ];
 
     function vhPickPublicAccount(raw, fallbackDocKey = "") {
@@ -6349,9 +6351,10 @@
       }
 
       try {
-        const proofImg = await fileToCleanDataUrl(fileInput.files[0], 540, 0.75);
+        const proofImg = await fileToCleanDataUrl(fileInput.files[0], 460, 0.62);
         ord.paymentProof = {
           image: proofImg,
+          inlineImage: proofImg.length <= 95000 ? proofImg : "",
           reference: refText,
           method: refText.includes("@") ? "UPI ID / App" : "UPI / UTR Transfer",
           submittedAt: new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true })
@@ -6624,10 +6627,10 @@
             ${ord.rejectReason ? `<div class="receipt-row"><span class="receipt-lbl">Remark / Reason</span><span class="receipt-val" style="color:var(--danger-text);">${ord.rejectReason}</span></div>` : ""}
           </div>
 
-          ${proof && proof.image ? `
+          ${proof && (proof.inlineImage || proof.image) ? `
             <div>
               <div class="field-lbl" style="margin-bottom:5px;">Payment Screenshot</div>
-              <img src="${proof.image}" alt="Payment Screenshot" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;" onclick='viewFullPhotoModal(${JSON.stringify(proof.image)}, ${JSON.stringify("Payment Proof — " + ord.id)})' />
+              <img src="${proof.inlineImage || proof.image}" alt="Payment Screenshot" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;" onclick='viewFullPhotoModal(${JSON.stringify(proof.inlineImage || proof.image)}, ${JSON.stringify("Payment Proof — " + ord.id)})' />
             </div>
           ` : ""}
         </div>
@@ -6879,8 +6882,12 @@
     }
 
     function openModal(html) {
-      document.getElementById("modalBox").innerHTML = html;
+      const box = document.getElementById("modalBox");
+      box.innerHTML = html;
       document.getElementById("modalBg").classList.add("open");
+      if (window.vhMediaVault && typeof window.vhMediaVault.hydrateTree === "function") {
+        window.vhMediaVault.hydrateTree(box);
+      }
     }
 
     function closeModal() {
@@ -7379,7 +7386,7 @@
       }
       function getPaymentImg(ord) {
         if (!ord) return "";
-        if (ord.paymentProof && typeof ord.paymentProof === "object") return ord.paymentProof.image || "";
+        if (ord.paymentProof && typeof ord.paymentProof === "object") return ord.paymentProof.inlineImage || ord.paymentProof.image || "";
         if (typeof ord.paymentProof === "string") return ord.paymentProof;
         return ord.paymentImage || ord.paymentScreenshot || "";
       }
@@ -8744,9 +8751,14 @@
 
         try {
           let imgData = "";
+          let inlineImg = "";
           const fInp = document.getElementById("v21PayFile");
           if (fInp && fInp.files && fInp.files[0]) {
-            imgData = await fileToCleanDataUrl(fInp.files[0], 540, 0.75);
+            imgData = await fileToCleanDataUrl(fInp.files[0], 540, 0.72);
+            inlineImg = await fileToCleanDataUrl(fInp.files[0], 460, 0.62);
+            if (inlineImg && inlineImg.length > 95000) {
+              inlineImg = await fileToCleanDataUrl(fInp.files[0], 360, 0.52);
+            }
           }
 
           const stamp = nowFormattedStamp();
@@ -8755,7 +8767,8 @@
             proofRef = await window.vhMediaVault.saveDataUrl(imgData);
           }
           ord.paymentProof = {
-            image: proofRef,
+            image: proofRef || inlineImg,
+            inlineImage: inlineImg || "",
             reference: utr,
             method: "UPI / QR",
             submittedAt: stamp
@@ -8806,10 +8819,16 @@
             <div><strong>UTR / Payment ID:</strong> ${esc(ref || "Not provided")}</div>
             ${ord.paymentProof?.submittedAt ? `<div><strong>Submitted:</strong> ${esc(ord.paymentProof.submittedAt)}</div>` : ""}
           </div>
-          ${img ? `<img src="${img}" alt="Payment Screenshot" style="width:100%;max-height:360px;object-fit:contain;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);cursor:zoom-in;" onclick='openVhLightbox([${JSON.stringify(img)}], 0, ${JSON.stringify("Payment Proof — " + ord.id)})' />`
+          ${img ? `<img id="vhPayProofModalImg" src="${img}" alt="Payment Screenshot" style="width:100%;max-height:360px;object-fit:contain;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);cursor:zoom-in;" onclick='openVhLightbox([this.src || ${JSON.stringify(img)}], 0, ${JSON.stringify("Payment Proof — " + ord.id)})' />`
                 : `<div class="meta-line">No screenshot image attached (check WhatsApp receipt &amp; UTR above).</div>`}
           <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
         `);
+        if (img && window.vhMediaVault && window.vhMediaVault.isPointer(img)) {
+          window.vhMediaVault.resolveAsync(img).then((resolved) => {
+            const el = document.getElementById("vhPayProofModalImg");
+            if (el && resolved) el.src = resolved;
+          });
+        }
       };
 
       // ============================================================
@@ -10018,6 +10037,7 @@
         const cyc = window.vhGetOwnerCycleState(ownerLive);
         const canPayNow = isWithinPayoutWindow(cfg) || cyc.emergencyActive;
         const callDevHref = cfg.devPhone ? ("tel:" + String(cfg.devPhone).replace(/[^\d+]/g, "")) : "";
+        const sub = ownerLive.lastFeeSubmission || null;
 
         const logHtml = led.orders.slice(0, 30).map((o) => {
           const oNet = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - window.vhComputeAppFee(o.price || 0));
@@ -10063,6 +10083,13 @@
             <div><strong>Payout Time Window:</strong> ${esc(cfg.payoutStart)} – ${esc(cfg.payoutEnd)} ${cyc.emergencyActive ? `<span class="role-pill">Emergency Unlock: ${cyc.emergencyMinsLeft}m left</span>` : ""}</div>
             <div><strong>Developer UPI:</strong> ${esc(cfg.upiId || "Not configured yet")}</div>
           </div>
+          ${sub ? `
+            <div class="banner-box ${sub.status === "Confirmed" ? "banner-ok" : "banner-warn"}">
+              <div><strong>Latest Settlement:</strong> ₹${Number(sub.amount || 0)} · ${esc(sub.status || "")} (${esc(sub.submittedAtText || "")})</div>
+              <div><strong>UTR:</strong> ${esc(sub.utr || "Not provided")}</div>
+              ${sub.proofImg ? `<button type="button" class="btn" style="margin-top:5px;" onclick='viewFullPhotoModal(${JSON.stringify(sub.proofImg)}, "My Fee Proof")'>View Proof Screenshot</button>` : ""}
+            </div>
+          ` : ""}
           <div class="btn-row">
             ${canPayNow
               ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum})">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
@@ -10071,6 +10098,7 @@
                   : `<button type="button" class="btn btn-warn" onclick="alert('Payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) ke bahar hai. Developer ko call karke 10-min Emergency Unlock maangein.')">Outside Payout Time — Call Developer</button>`
                 }`
             }
+            <button type="button" class="btn" onclick="vhOpenOwnerStatementModal()">Statement</button>
           </div>
           <div class="sub-heading">Live Order Ledger</div>
           <div class="vh-ledger-log">${logHtml}</div>
@@ -10459,7 +10487,7 @@
           ownerId: entry.ownerId || "",
           storeName: entry.storeName || entry.ownerId || "",
           amount: Number(entry.amount || 0),
-          mode: entry.mode || "Update", // "With Proof" | "Without Proof (1d Grace)" | "Emergency 10m" | "Confirmed" | "Rejected"
+          mode: entry.mode || "Update", // "With Proof" | "Without Proof (1d Grace)" | "Emergency 10m" | "Confirmed" | "Rejected (1d Grace)"
           utr: entry.utr || "",
           hasProof: Boolean(entry.hasProof),
           proofImg: entry.proofImg || "",
@@ -10471,6 +10499,18 @@
         cur.unshift(item);
         saveLocalStatements(cur);
         statementCache = cur;
+        if (item.ownerDocKey && accountsMap && accountsMap[item.ownerDocKey]) {
+          const targetAcc = accountsMap[item.ownerDocKey];
+          const prevList = Array.isArray(targetAcc.recentStatements) ? targetAcc.recentStatements : [];
+          targetAcc.recentStatements = [item, ...prevList.filter((x) => x && x.id !== item.id)].slice(0, 50);
+          if (typeof sessionUser !== "undefined" && sessionUser && sessionUser.docKey === targetAcc.docKey) {
+            sessionUser.recentStatements = targetAcc.recentStatements;
+            saveJson(SESSION_KEY, sessionUser);
+          }
+          if (typeof persistAccount === "function") {
+            try { await persistAccount(targetAcc); } catch {}
+          }
+        }
         if (typeof db !== "undefined" && db) {
           try {
             await db.collection("settlementStatements").doc(item.id).set(item, { merge: true });
@@ -10481,19 +10521,29 @@
 
       async function loadStatementsForUser(ownerFilterDocKey = "") {
         let rows = getLocalStatements();
+        const embeddedRows = [];
+        Object.values(accountsMap || {}).forEach((a) => {
+          if (a && Array.isArray(a.recentStatements)) embeddedRows.push(...a.recentStatements);
+        });
+        if (typeof sessionUser !== "undefined" && sessionUser && Array.isArray(sessionUser.recentStatements)) {
+          embeddedRows.push(...sessionUser.recentStatements);
+        }
+        const cloudRows = [];
         if (typeof db !== "undefined" && db) {
           try {
             const snap = await db.collection("settlementStatements").orderBy("createdAt", "desc").limit(250).get();
-            const cloudRows = [];
             snap.forEach((d) => { if (d.exists) cloudRows.push(d.data()); });
-            if (cloudRows.length) {
-              const byId = new Map();
-              [...cloudRows, ...rows].forEach((r) => { if (r && r.id) byId.set(r.id, r); });
-              rows = Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-              saveLocalStatements(rows);
-            }
-          } catch {}
+          } catch {
+            try {
+              const snap2 = await db.collection("settlementStatements").limit(250).get();
+              snap2.forEach((d) => { if (d.exists) cloudRows.push(d.data()); });
+            } catch {}
+          }
         }
+        const byId = new Map();
+        [...cloudRows, ...embeddedRows, ...rows].forEach((r) => { if (r && r.id) byId.set(r.id, r); });
+        rows = Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        saveLocalStatements(rows);
         statementCache = rows;
         if (ownerFilterDocKey) {
           return rows.filter((r) => r.ownerDocKey === ownerFilterDocKey || r.ownerId === ownerFilterDocKey);
@@ -10524,6 +10574,7 @@
           ? allRows.filter((r) => r.ownerDocKey === fixedOwnerDocKey || r.ownerId === fixedOwnerHandle)
           : allRows;
 
+        const initConfirmedSum = scopedRows.filter((r) => r.mode === "Confirmed").reduce((s, r) => s + Number(r.amount || 0), 0);
         openModal(`
           <div class="title-text">${esc(title)} (v1.4)</div>
           <div class="two-col">
@@ -10536,22 +10587,38 @@
               <input type="date" id="vhStmtTo" onchange="vhApplyStatementFilter('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')" />
             </div>
           </div>
+          <label class="field-lbl">Filter by Status / Type</label>
+          <select id="vhStmtModeSel" onchange="vhApplyStatementFilter('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')">
+            <option value="">All Updates</option>
+            <option value="Confirmed">Confirmed Paid</option>
+            <option value="With Proof">With Proof</option>
+            <option value="Without Proof (1d Grace)">Without Proof (1d Grace)</option>
+            <option value="Rejected (1d Grace)">Rejected (1d Grace)</option>
+            <option value="Emergency 10m">Emergency 10m</option>
+          </select>
           ${!isOwnerScoped ? `
             <label class="field-lbl">Filter by Store</label>
             <select id="vhStmtStoreSel" onchange="vhApplyStatementFilter('','')">
               <option value="">All Stores (${owners.length})</option>
               ${owners.map((o) => `<option value="${esc(o.docKey)}">${esc(o.storeName || o.name || o.id)} (${esc(o.id)})</option>`).join("")}
             </select>
-          ` : `<div class="banner-info banner-box">Personal Statement — sirf aapke store ka record</div>`}
-          <div id="vhStmtSummaryLine" class="meta-line">Entries: ${scopedRows.length}</div>
+          ` : `<div class="banner-info banner-box">Store Statement — aapke har fee payment, Developer confirmation, rejection aur cycle reset ka poora record</div>`}
+          <div id="vhStmtSummaryLine" class="meta-line">Entries: <strong>${scopedRows.length}</strong> · Confirmed Paid Total: <strong>₹${initConfirmedSum}</strong></div>
           <div id="vhStmtListBox" class="vh-ledger-log" style="max-height:320px;">${renderStatementEntriesHtml(scopedRows)}</div>
-          <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+          <div class="btn-row">
+            ${isOwnerScoped && typeof sessionUser !== "undefined" && sessionUser && sessionUser.role === "owner"
+              ? `<button type="button" class="btn" onclick="vhOpenRupeeLedgerModal()">← Back to ₹ Ledger</button>`
+              : ""
+            }
+            <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+          </div>
         `);
       };
 
       window.vhApplyStatementFilter = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
         const fromStr = document.getElementById("vhStmtFrom")?.value || "";
         const toStr = document.getElementById("vhStmtTo")?.value || "";
+        const selMode = document.getElementById("vhStmtModeSel")?.value || "";
         const selStore = fixedOwnerDocKey || (document.getElementById("vhStmtStoreSel")?.value || "");
         const fromTs = fromStr ? new Date(fromStr + "T00:00:00").getTime() : 0;
         const toTs = toStr ? new Date(toStr + "T23:59:59").getTime() : Number.MAX_SAFE_INTEGER;
@@ -10559,13 +10626,15 @@
         const rows = statementCache.filter((r) => {
           if (fixedOwnerHandle && r.ownerId !== fixedOwnerHandle && r.ownerDocKey !== fixedOwnerDocKey) return false;
           if (!fixedOwnerHandle && selStore && r.ownerDocKey !== selStore) return false;
+          if (selMode && r.mode !== selMode) return false;
           const ts = Number(r.createdAt || 0);
           return ts >= fromTs && ts <= toTs;
         });
 
         const totalAmt = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+        const confirmedSum = rows.filter((r) => r.mode === "Confirmed").reduce((s, r) => s + Number(r.amount || 0), 0);
         const sumEl = document.getElementById("vhStmtSummaryLine");
-        if (sumEl) sumEl.textContent = `Entries: ${rows.length} · Total Amount: ₹${totalAmt}`;
+        if (sumEl) sumEl.innerHTML = `Entries: <strong>${rows.length}</strong> · Confirmed Paid: <strong>₹${confirmedSum}</strong> · Filtered Total: <strong>₹${totalAmt}</strong>`;
         const box = document.getElementById("vhStmtListBox");
         if (box) box.innerHTML = renderStatementEntriesHtml(rows);
       };
@@ -10605,8 +10674,11 @@
       if (typeof origConfirmPaid === "function") {
         window.vhDevConfirmOwnerPaid = async function (docKey) {
           const acc = accountsMap[docKey];
-          const amt = acc && acc.lastFeeSubmission ? Number(acc.lastFeeSubmission.amount || 0) : 0;
+          const preLed = acc && typeof window.vhComputeOwnerLedger === "function" ? window.vhComputeOwnerLedger(acc.id) : { all: { feeSum: 0, ownerSum: 0, count: 0 } };
+          const subAmt = acc && acc.lastFeeSubmission ? Number(acc.lastFeeSubmission.amount || 0) : 0;
+          const amt = subAmt > 0 ? subAmt : Number(preLed.all.feeSum || 0);
           const utr = acc && acc.lastFeeSubmission ? (acc.lastFeeSubmission.utr || "") : "";
+          const proofImg = acc && acc.lastFeeSubmission ? (acc.lastFeeSubmission.proofImg || "") : "";
           await origConfirmPaid.call(this, docKey);
           if (acc) {
             await appendStatementEntry({
@@ -10616,8 +10688,9 @@
               amount: amt,
               mode: "Confirmed",
               utr,
-              hasProof: Boolean(acc.lastFeeSubmission && acc.lastFeeSubmission.proofImg),
-              note: "15-day settlement confirmed & reset"
+              hasProof: Boolean(proofImg),
+              proofImg,
+              note: `15-day settlement confirmed & cycle reset · Cleared: ${preLed.all.count} ord (Owner ₹${preLed.all.ownerSum}, Fee ₹${preLed.all.feeSum})`
             });
           }
         };
