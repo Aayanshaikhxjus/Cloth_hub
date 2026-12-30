@@ -9898,21 +9898,23 @@
 
       window.vhGetOwnerCycleState = function (owner) {
         if (!owner) {
-          return { elapsedDays: 0, daysLeft: 15, cycleDue: false, inGrace: false, emergencyActive: false, emergencyMinsLeft: 0, settled: false, locked: false };
+          return { elapsedDays: 0, daysLeft: 15, cycleDue: false, inGrace: false, proofPendingVerify: false, emergencyActive: false, emergencyMinsLeft: 0, settled: false, locked: false };
         }
         const startTs = Number(owner.cycleStartAt || owner.createdAt || Date.now());
         const elapsedMs = Math.max(0, Date.now() - startTs);
         const elapsedDays = Math.floor(elapsedMs / ONE_DAY_MS);
         const daysLeft = Math.max(0, 15 - elapsedDays);
         const cycleDue = elapsedMs >= FIFTEEN_DAYS_MS;
+        const sub = owner.lastFeeSubmission || null;
+        const proofPendingVerify = Boolean(sub && sub.hasFullProof && sub.status === "Pending Developer Verify");
         const graceUntil = Number(owner.proofGraceUntil || 0);
-        const inGrace = Date.now() < graceUntil;
+        const inGrace = !proofPendingVerify && Date.now() < graceUntil;
         const emergencyUntil = Number(owner.emergencyUnlockUntil || 0);
         const emergencyActive = Date.now() < emergencyUntil;
         const emergencyMinsLeft = emergencyActive ? Math.max(1, Math.ceil((emergencyUntil - Date.now()) / 60000)) : 0;
         const settled = Boolean(owner.cycleSettled);
-        const locked = cycleDue && !settled && !inGrace;
-        return { elapsedDays, daysLeft, cycleDue, inGrace, graceUntil, emergencyActive, emergencyMinsLeft, settled, locked };
+        const locked = cycleDue && !settled && !inGrace && !proofPendingVerify;
+        return { elapsedDays, daysLeft, cycleDue, inGrace, proofPendingVerify, graceUntil, emergencyActive, emergencyMinsLeft, settled, locked };
       };
 
       window.vhComputeOwnerLedger = function (ownerHandle) {
@@ -9983,7 +9985,7 @@
               banner.style.display = "block";
               banner.innerHTML = cyc.locked
                 ? `<strong>Pay the 15 days app fee and continue this app</strong><br/>15 din poore ho gaye hain — naye orders band hain (purane active orders chalte rahenge). Tap karke fee bharein.`
-                : `<strong>1-Day Grace Active — Payment Proof Pending!</strong><br/>Proof submit nahi kiya toh 24 ghante baad app phir lock ho jayegi. Tap karke proof bhejein.`;
+                : `<strong>Screenshot Missing — 1-Day Grace Active!</strong><br/>Dobara payment nahi karni hai; 24 ghante mein sirf payment screenshot + UTR upload karein warna app bandh ho jayegi.`;
             }
           } else {
             btn.classList.remove("vh-blink");
@@ -10122,12 +10124,15 @@
 
         openModal(`
           <div class="title-text">₹ Ledger — ${esc(ownerLive.storeName || ownerLive.id)}</div>
-          <div class="banner-box ${cyc.locked ? "banner-danger vh-blink" : (cyc.inGrace ? "banner-warn vh-blink" : "banner-info")}">
+          <div class="banner-box ${cyc.locked ? "banner-danger vh-blink" : (cyc.inGrace ? "banner-warn vh-blink" : (cyc.proofPendingVerify ? "banner-ok" : "banner-info"))}">
             ${cyc.locked
               ? "Pay the 15 days app fee and continue this app — New orders locked (Purane orders safe)"
               : (cyc.inGrace
-                  ? "1-Day Proof Grace Active — Valid screenshot + UTR submit karein warna app phir bandh hogi"
-                  : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} din baaki`
+                  ? "1-Day Grace Active — Aapne payment screenshot nahi daala tha. Dobara payment NA karein, 24 ghante mein sirf proof upload karein warna app bandh hogi."
+                  : (cyc.proofPendingVerify
+                      ? `Payment Proof Submitted — Developer verify kar raha hai. App normal chal rahi hai (Cycle Day ${cyc.elapsedDays} / 15).`
+                      : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} din baaki`
+                    )
                 )
             }
           </div>
@@ -10158,12 +10163,15 @@
             </div>
           ` : ""}
           <div class="btn-row">
-            ${canPayNow
-              ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum})">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
-              : `${callDevHref
-                  ? `<a class="btn-link btn-ok" href="${callDevHref}">📞 Call Developer (10m Emergency Unlock)</a>`
-                  : `<button type="button" class="btn btn-warn" onclick="alert('Payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) ke bahar hai. Developer ko call karke 10-min Emergency Unlock maangein.')">Outside Payout Time — Call Developer</button>`
-                }`
+            ${cyc.inGrace
+              ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${(sub && sub.amount) || led.d15.feeSum || led.all.feeSum}, true)">Upload Payment Proof Only (No Re-Pay)</button>`
+              : (canPayNow
+                  ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum}, false)">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
+                  : `${callDevHref
+                      ? `<a class="btn-link btn-ok" href="${callDevHref}">📞 Call Developer (10m Emergency Unlock)</a>`
+                      : `<button type="button" class="btn btn-warn" onclick="alert('Payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) ke bahar hai. Developer ko call karke 10-min Emergency Unlock maangein.')">Outside Payout Time — Call Developer</button>`
+                    }`
+                )
             }
             <button type="button" class="btn" onclick="vhOpenOwnerStatementModal()">Statement</button>
           </div>
@@ -10173,46 +10181,86 @@
         `);
       };
 
-      window.vhOpenOwnerFeePayModal = async function (amount) {
+      window._vhOwnerFeeProofCache = "";
+      window._vhOwnerFeeProofPromise = null;
+
+      window.vhHandleOwnerFeeProofSelect = function (e) {
+        const f = e && e.target && e.target.files && e.target.files[0];
+        const imgEl = document.getElementById("vhOwnerFeeProofPrev");
+        window._vhOwnerFeeProofCache = "";
+        if (!f) {
+          if (imgEl) { imgEl.style.display = "none"; imgEl.src = ""; }
+          window._vhOwnerFeeProofPromise = null;
+          return;
+        }
+        window._vhOwnerFeeProofPromise = (async () => {
+          let out = await fileToCleanDataUrl(f, 540, 0.72);
+          if (out && out.length > 110000) out = await fileToCleanDataUrl(f, 400, 0.56);
+          if (out && out.startsWith("data:image/")) {
+            window._vhOwnerFeeProofCache = out;
+            if (imgEl) { imgEl.src = out; imgEl.style.display = "block"; }
+          }
+          return window._vhOwnerFeeProofCache;
+        })();
+      };
+
+      window.vhOpenOwnerFeePayModal = async function (amount, proofOnly = false) {
+        window._vhOwnerFeeProofCache = "";
+        window._vhOwnerFeeProofPromise = null;
         const cfg = await loadSettlementCfgCloud();
-        if (!cfg.upiId) {
+        if (!proofOnly && !cfg.upiId) {
           return alert("Developer ne abhi UPI ID set nahi ki hai. Developer ko contact karein.");
         }
         const amt = Math.max(0, Number(amount || 0));
-        const qrUrl = typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(cfg.upiId, "ClothHub Platform Fee", amt) : "";
-        const upiLink = `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent("ClothHub Platform Fee")}&am=${amt.toFixed(2)}&cu=INR`;
+        const qrUrl = !proofOnly && typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(cfg.upiId, "ClothHub Platform Fee", amt) : "";
+        const upiLink = !proofOnly ? `upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=${encodeURIComponent("ClothHub Platform Fee")}&am=${amt.toFixed(2)}&cu=INR` : "";
 
         openModal(`
-          <div class="title-text">Pay 15-Day Platform Fee — ₹${amt}</div>
-          <div class="qr-box-card">
-            <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Scan QR or Pay via UPI</div>
-            ${qrUrl ? `<img src="${qrUrl}" alt="Developer UPI QR" />` : ""}
-            <div style="font-size:0.9rem;font-weight:800;">UPI ID: ${esc(cfg.upiId)}</div>
-            <div class="btn-row" style="justify-content:center;">
-              <button type="button" class="btn" onclick='copyTextToClipboard(${JSON.stringify(cfg.upiId)})'>Copy UPI ID</button>
-              <a class="btn-link btn-primary" href="${upiLink}">Open UPI App</a>
+          <div class="title-text">${proofOnly ? `Upload Payment Proof — ₹${amt}` : `Pay 15-Day Platform Fee — ₹${amt}`}</div>
+          ${proofOnly ? `
+            <div class="banner-ok banner-box">
+              <strong>Dobara payment NA karein!</strong> Aap 1-day grace mein hain — sirf apna purana Payment Screenshot aur UTR upload karein taaki alert hat jaye.
             </div>
-          </div>
-          <label class="field-lbl">Payment Screenshot (Recommended — bina proof sirf 1 din ka grace milega)</label>
+          ` : `
+            <div class="qr-box-card">
+              <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Scan QR or Pay via UPI</div>
+              ${qrUrl ? `<img src="${qrUrl}" alt="Developer UPI QR" />` : ""}
+              <div style="font-size:0.9rem;font-weight:800;">UPI ID: ${esc(cfg.upiId)}</div>
+              <div class="btn-row" style="justify-content:center;">
+                <button type="button" class="btn" onclick='copyTextToClipboard(${JSON.stringify(cfg.upiId)})'>Copy UPI ID</button>
+                <a class="btn-link btn-primary" href="${upiLink}">Open UPI App</a>
+              </div>
+            </div>
+          `}
+          <label class="field-lbl">Payment Screenshot ${proofOnly ? "(Required to clear 1-day grace)" : "(Recommended — bina screenshot 1 din ka grace milega)"}</label>
           <img id="vhOwnerFeeProofPrev" class="mini-preview-img" alt="Proof Preview" />
-          <input id="vhOwnerFeeProofFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'vhOwnerFeeProofPrev')" />
+          <input id="vhOwnerFeeProofFile" type="file" accept="image/*" onchange="vhHandleOwnerFeeProofSelect(event)" />
           <label class="field-lbl">UTR / Transaction ID</label>
           <input id="vhOwnerFeeUtr" placeholder="12-digit UTR or UPI Ref" />
           <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="vhSubmitOwnerFeeSettlement(${amt})">Confirm Payment &amp; Continue App</button>
+            <button type="button" class="btn btn-primary" onclick="vhSubmitOwnerFeeSettlement(${amt}, ${proofOnly ? "true" : "false"})">${proofOnly ? "Upload Proof & Continue App" : "Confirm Payment & Continue App"}</button>
             <button type="button" class="btn" onclick="vhOpenRupeeLedgerModal()">Back</button>
           </div>
         `);
       };
 
-      window.vhSubmitOwnerFeeSettlement = async function (amount) {
+      window.vhSubmitOwnerFeeSettlement = async function (amount, proofOnly = false) {
         if (!sessionUser || sessionUser.role !== "owner") return;
+        if (window._vhOwnerFeeProofPromise) {
+          try { await window._vhOwnerFeeProofPromise; } catch {}
+        }
         const fileEl = document.getElementById("vhOwnerFeeProofFile");
         const utr = (document.getElementById("vhOwnerFeeUtr")?.value || "").trim();
-        let proofImg = "";
-        if (fileEl && fileEl.files && fileEl.files[0]) {
-          proofImg = await fileToCleanDataUrl(fileEl.files[0], 640, 0.78);
-          if (window.vhMediaVault && proofImg) proofImg = await window.vhMediaVault.saveDataUrl(proofImg);
+        let proofImg = window._vhOwnerFeeProofCache || "";
+        if (!proofImg) {
+          const prevEl = document.getElementById("vhOwnerFeeProofPrev");
+          if (prevEl && prevEl.src && prevEl.src.startsWith("data:image/")) proofImg = prevEl.src;
+        }
+        if (!proofImg && fileEl && fileEl.files && fileEl.files[0]) {
+          proofImg = await fileToCleanDataUrl(fileEl.files[0], 540, 0.72);
+        }
+        if (proofOnly && (!proofImg || utr.length < 4)) {
+          return alert("1-day grace hatane ke liye Payment Screenshot aur UTR dono upload karein.");
         }
 
         const hasFullProof = Boolean(proofImg && utr.length >= 4);
@@ -10228,15 +10276,17 @@
         };
 
         if (hasFullProof) {
-          ownerAcc.proofGraceUntil = Date.now() + ONE_DAY_MS;
+          ownerAcc.proofGraceUntil = 0;
           ownerAcc.cycleSettled = false;
-          showToast("Payment proof sent to Developer! App unlocked for verification.");
+          showToast("Payment proof submitted! App normal chalti rahegi.");
         } else {
           ownerAcc.proofGraceUntil = Date.now() + ONE_DAY_MS;
           ownerAcc.cycleSettled = false;
-          showToast("Proof missing: App sirf 1 din ke liye khuli hai — proof jaldi upload karein!");
+          showToast("Screenshot nahi daala: 1 din ka grace mila hai — 24 ghante mein sirf proof upload karein!");
         }
 
+        window._vhOwnerFeeProofCache = "";
+        window._vhOwnerFeeProofPromise = null;
         sessionUser = { ...sessionUser, ...ownerAcc };
         saveJson(SESSION_KEY, sessionUser);
         await persistAccount(ownerAcc);
