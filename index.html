@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 1.2</title>
+  <title>ClothHub — Version 2.1</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -1814,12 +1814,12 @@
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 1.2</div>
+  <div class="app-version-bar" id="appVersionBar">Version 2.1</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 1.2</div>
+    <div class="splash-version-pill">Version 2.1</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -2307,7 +2307,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v1.2";
+    const APP_VERSION = "v2.1";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -7671,12 +7671,12 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v1.2";
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v2.1";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
         if (vBar) {
-          vBar.textContent = "Version 1.2";
+          vBar.textContent = "Version 2.1";
           vBar.style.setProperty("display", "none", "important");
         }
       }
@@ -10159,6 +10159,7 @@
             <div class="banner-box ${sub.status === "Confirmed" ? "banner-ok" : "banner-warn"}">
               <div><strong>Latest Settlement:</strong> ₹${Number(sub.amount || 0)} · ${esc(sub.status || "")} (${esc(sub.submittedAtText || "")})</div>
               <div><strong>UTR:</strong> ${esc(sub.utr || "Not provided")}</div>
+              ${sub.rejectReason ? `<div style="color:var(--danger-text);margin-top:3px;"><strong>Reject Reason:</strong> ${esc(sub.rejectReason)}</div>` : ""}
               ${sub.proofImg ? `<button type="button" class="btn" style="margin-top:5px;" onclick='viewFullPhotoModal(${JSON.stringify(sub.proofImg)}, "My Fee Proof")'>View Proof Screenshot</button>` : ""}
             </div>
           ` : ""}
@@ -10362,7 +10363,7 @@
             sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
             document.getElementById("authGate").style.display = "none";
             document.getElementById("appShell").style.display = "block";
-            document.getElementById("rolePill").textContent = "Developer · v1.2";
+            document.getElementById("rolePill").textContent = "Developer · v2.1";
             refreshRupeeHeaderAndBanner();
             showToast("Developer login verified!");
             window.vhOpenDeveloperDashboard();
@@ -10418,7 +10419,7 @@
         }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
 
         openModal(`
-          <div class="title-text">Developer Dashboard (v1.2)</div>
+          <div class="title-text">Developer Dashboard (v2.1)</div>
           <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
@@ -10518,16 +10519,68 @@
         window.vhOpenDeveloperDashboard();
       };
 
-      window.vhDevRejectOwnerProof = async function (docKey) {
+      window.vhToggleDevRejectCustomBox = function () {
+        const sel = document.querySelector('input[name="vhDevRejOpt"]:checked');
+        const box = document.getElementById("vhDevRejCustomText");
+        if (box) box.style.display = sel && sel.value === "custom" ? "block" : "none";
+      };
+
+      window.vhDevRejectOwnerProof = function (docKey) {
         const acc = accountsMap[docKey];
         if (!acc) return;
+        const storeLabel = acc.storeName || acc.name || acc.id || docKey;
+        openModal(`
+          <div class="title-text">Reject Payment Proof — ${esc(storeLabel)}</div>
+          <p class="meta-line">Reject reason select karein (Owner ko yahi reason dikhega aur 1 din ka grace milega):</p>
+          <label class="reason-option">
+            <input type="radio" name="vhDevRejOpt" value="Payment proof not submitted" checked onchange="vhToggleDevRejectCustomBox()" />
+            <span>Payment proof not submitted</span>
+          </label>
+          <label class="reason-option">
+            <input type="radio" name="vhDevRejOpt" value="custom" onchange="vhToggleDevRejectCustomBox()" />
+            <span>Other (Write problem below)</span>
+          </label>
+          <textarea id="vhDevRejCustomText" rows="3" placeholder="Problem likhein (e.g. UTR galat hai, amount kam hai, screenshot blur hai)..." style="display:none;"></textarea>
+          <div class="btn-row">
+            <button type="button" class="btn btn-danger" onclick="vhSubmitDevRejectOwnerProof('${esc(docKey)}')">Submit &amp; Reject (1d Grace)</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhSubmitDevRejectOwnerProof = async function (docKey) {
+        const acc = accountsMap[docKey];
+        if (!acc) return;
+        const sel = document.querySelector('input[name="vhDevRejOpt"]:checked');
+        let reason = sel ? sel.value : "Payment proof not submitted";
+        if (reason === "custom") {
+          const customTxt = (document.getElementById("vhDevRejCustomText")?.value || "").trim();
+          if (!customTxt) {
+            alert("Please type the exact problem before rejecting.");
+            return;
+          }
+          reason = customTxt;
+        }
+
         acc.proofGraceUntil = Date.now() + ONE_DAY_MS;
         acc.cycleSettled = false;
-        if (acc.lastFeeSubmission) acc.lastFeeSubmission.status = "Rejected (1-Day Grace)";
+        acc.lastFeeSubmission = acc.lastFeeSubmission || {
+          amount: 0,
+          utr: "",
+          proofImg: "",
+          hasFullProof: false,
+          submittedAt: Date.now(),
+          submittedAtText: new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true })
+        };
+        acc.lastFeeSubmission.status = "Rejected (1-Day Grace)";
+        acc.lastFeeSubmission.rejectReason = reason;
+        acc.lastFeeSubmission.hasFullProof = false;
         await persistAccount(acc);
-        pushNotification(docKey, "Payment proof reject hua hai. 1-day grace chal raha hai — 24 ghante mein sahi proof bhejein warna naye orders lock ho jayenge.");
+        pushNotification(docKey, `Payment proof reject hua hai. Reason: ${reason}. 1-day grace chal raha hai — dobara payment NA karein, 24 ghante mein sahi proof upload karein.`);
         await persistState();
+        closeModal();
         showToast("Proof rejected — 1-day grace started.");
+        if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
         window.vhOpenDeveloperDashboard();
       };
 
@@ -10693,7 +10746,7 @@
 
         const initConfirmedSum = scopedRows.filter((r) => r.mode === "Confirmed").reduce((s, r) => s + Number(r.amount || 0), 0);
         openModal(`
-          <div class="title-text">${esc(title)} (v1.2)</div>
+          <div class="title-text">${esc(title)} (v2.1)</div>
           <div class="two-col">
             <div>
               <label class="field-lbl">From Date</label>
@@ -10813,14 +10866,15 @@
         };
       }
 
-      const origRejectProof = window.vhDevRejectOwnerProof;
-      if (typeof origRejectProof === "function") {
-        window.vhDevRejectOwnerProof = async function (docKey) {
+      const origSubmitRejectProof = window.vhSubmitDevRejectOwnerProof;
+      if (typeof origSubmitRejectProof === "function") {
+        window.vhSubmitDevRejectOwnerProof = async function (docKey) {
           const acc = accountsMap[docKey];
           const amt = acc && acc.lastFeeSubmission ? Number(acc.lastFeeSubmission.amount || 0) : 0;
           const utr = acc && acc.lastFeeSubmission ? (acc.lastFeeSubmission.utr || "") : "";
-          await origRejectProof.call(this, docKey);
-          if (acc) {
+          await origSubmitRejectProof.call(this, docKey);
+          if (acc && acc.lastFeeSubmission && acc.lastFeeSubmission.status === "Rejected (1-Day Grace)") {
+            const rejReason = acc.lastFeeSubmission.rejectReason || "Proof rejected — 1-day grace started";
             await appendStatementEntry({
               ownerDocKey: acc.docKey,
               ownerId: acc.id,
@@ -10829,7 +10883,7 @@
               mode: "Rejected (1d Grace)",
               utr,
               hasProof: false,
-              note: "Proof rejected — 1-day grace started"
+              note: "Rejected: " + rejReason
             });
           }
         };
@@ -10980,7 +11034,7 @@
         })();
         box.innerHTML = `
           <div class="panel">
-            <div class="title-text">Developer Account (v1.2)</div>
+            <div class="title-text">Developer Account (v2.1)</div>
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
@@ -11056,7 +11110,7 @@
         const da = document.getElementById("vhDevAccountView");
         if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
 
-        document.getElementById("rolePill").textContent = "Developer · v1.2";
+        document.getElementById("rolePill").textContent = "Developer · v2.1";
         const rBtn = document.getElementById("vhRupeeLedgerBtn");
         if (rBtn) rBtn.classList.add("show");
 
