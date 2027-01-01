@@ -12931,54 +12931,9 @@
       };
 
       window.vhV22DownloadStatementCsv = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
-        const su = getSU();
-        const role = (su && su.role ? su.role : "user").toUpperCase();
-        const { fromStr, toStr, normalOrders, exchangeOrders } = getFilteredOrdersForStatement(fixedOwnerDocKey, fixedOwnerHandle);
-        const csvEsc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-
-        const headers = [
-          "Section", "Order ID", "Date", "Store", "Item", "Old Cloth Price", "New Cloth Price",
-          "Items Amount", "Marketplace Fee Shown", "Fee Recipient", "Developer Fee Added",
-          "Customer Diff Paid", "Owner Diff Refunded", "Refund Proof Status", "Order Total", "Status"
-        ];
-        const rows = [headers.map(csvEsc).join(",")];
-        let totalDevFee = 0;
-
-        normalOrders.forEach((o) => {
-          const devFee = Number(o.appFee != null ? o.appFee : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(o.price || 0) : 0));
-          totalDevFee += devFee;
-          rows.push([
-            "NORMAL_ORDER", o.id, o.createdAt || "", o.ownerId || "", o.outfitTitle || "",
-            "", "", Number(o.ownerNetPrice || o.itemsAmount || 0).toFixed(2),
-            devFee.toFixed(2), "DEVELOPER", devFee.toFixed(2), "0.00", "0.00", "N/A",
-            Number(o.orderTotal || o.price || 0).toFixed(2), o.status || ""
-          ].map(csvEsc).join(","));
-        });
-
-        exchangeOrders.forEach((o) => {
-          rows.push([
-            "EXCHANGE_ORDER_SEPARATE", o.id, o.createdAt || "", o.ownerId || "", o.outfitTitle || "",
-            Number(o.oldClothPrice || 0).toFixed(2), Number(o.newClothPrice || 0).toFixed(2),
-            Number(o.itemsAmount || 0).toFixed(2), Number(o.marketplaceFeeShown || 0).toFixed(2),
-            "OWNER", "0.00", Number(o.amountToPayNow || 0).toFixed(2), Number(o.amountToRefund || 0).toFixed(2),
-            o.refundState || "N/A", Number(o.orderTotal || 0).toFixed(2), o.status || ""
-          ].map(csvEsc).join(","));
-        });
-
-        rows.push("");
-        rows.push(["SUMMARY", "Role", role, "From", fromStr, "To", toStr].map(csvEsc).join(","));
-        rows.push(["TOTAL_DEVELOPER_FEE_NORMAL_ONLY", totalDevFee.toFixed(2), "EXCHANGE_ORDERS_DEV_FEE_ADDED", "0.00"].map(csvEsc).join(","));
-
-        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `ClothHub_${role}_Statement_${fromStr}_to_${toStr}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        if (typeof showToast === "function") showToast("Statement CSV downloaded!");
+        if (typeof window.vhV22DownloadStatementPdf === "function") {
+          return window.vhV22DownloadStatementPdf(fixedOwnerDocKey, fixedOwnerHandle);
+        }
       };
 
       window.vhV22PrintStatementPdf = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
@@ -13060,6 +13015,9 @@
 
       function isOwnerDay16Locked(owner) {
         if (!owner) return false;
+        if (typeof window.vhV23IsFeeLocked === "function" && window.vhV23IsFeeLocked(owner)) return true;
+        if (typeof window.vhV23IsDataCutoff === "function" && window.vhV23IsDataCutoff(owner)) return true;
+        if (typeof window.vhV23IsFeeLocked === "function" && typeof window.vhV23IsDataCutoff === "function") return false;
         const days = getOwnerCycleDays(owner);
         if (days < 16) return false;
         const sub = owner.lastFeeSubmission || null;
@@ -13359,8 +13317,8 @@
         };
       }
 
-      setTimeout(window.vhD16CheckOwnerCycle, 900);
-      setInterval(window.vhD16CheckOwnerCycle, 60000);
+      setTimeout(() => { if (typeof window.vhD16CheckOwnerCycle === "function") window.vhD16CheckOwnerCycle(); }, 900);
+      setInterval(() => { if (typeof window.vhD16CheckOwnerCycle === "function") window.vhD16CheckOwnerCycle(); }, 60000);
     })();
   </script>
 
@@ -13786,6 +13744,17 @@
       if (typeof origRenderAll === "function") {
         window.renderAll = function () {
           const r = origRenderAll.apply(this, arguments);
+          window.vhV23RenderProfileTimelines();
+          vhV24EnsureDevCompletedPayments();
+          return r;
+        };
+      }
+
+      // Also hook switchMainTab so tapping Shop / Account renders timelines immediately
+      const origSwitchTabV24 = window.switchMainTab;
+      if (typeof origSwitchTabV24 === "function") {
+        window.switchMainTab = function () {
+          const r = origSwitchTabV24.apply(this, arguments);
           window.vhV23RenderProfileTimelines();
           vhV24EnsureDevCompletedPayments();
           return r;
