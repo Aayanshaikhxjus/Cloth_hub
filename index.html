@@ -5475,6 +5475,10 @@
 
     function openEditProfileModal() {
       if (!sessionUser) return;
+      if (sessionUser.role === "developer") {
+        if (typeof window.vhOpenDeveloperDashboard === "function") window.vhOpenDeveloperDashboard();
+        return;
+      }
       if (sessionUser.role === "owner") {
         openModal(`
           <div class="title-text">Edit Shop Profile</div>
@@ -5689,11 +5693,32 @@
             } catch {}
           }
         }
+        let ordersTouched = false;
+        if (Array.isArray(appState.orders)) {
+          appState.orders.forEach((o) => {
+            if (!o) return;
+            if (role === "owner" && (o.ownerId === sessionUser.id || o.ownerDocKey === sessionUser.docKey)) {
+              o.store = o.store || {};
+              o.store.name = sessionUser.storeName || sessionUser.id;
+              o.store.phone = sessionUser.phone || sessionUser.payPhone || "";
+              o.store.address = sessionUser.address || "";
+              ordersTouched = true;
+            } else if (role === "customer" && (o.customerId === sessionUser.id || o.customerDocKey === sessionUser.docKey)) {
+              o.customer = o.customer || {};
+              o.customer.name = sessionUser.name || sessionUser.id;
+              o.customer.phone = sessionUser.phone || "";
+              o.customer.address = sessionUser.address || "";
+              if (sessionUser.phone) o.deliveryPhone = sessionUser.phone;
+              ordersTouched = true;
+            }
+          });
+        }
         saveJson(SESSION_KEY, sessionUser);
         await persistAccount(sessionUser);
+        if (ordersTouched) await persistState();
         closeModal();
         renderAll();
-        showToast("Profile updated!");
+        showToast("Profile & Call/WhatsApp contact details updated live!");
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -7027,13 +7052,14 @@
       const matchedOutfit = appState.outfits.find((x) => x.id === ord.outfitId);
       const ordImgSrc = ord.outfitImage || (matchedOutfit && matchedOutfit.photos && matchedOutfit.photos[0]) || defaultAvatar(ord.outfitTitle);
       const ownerLive = getOwnerByHandle(ord.ownerId) || {};
-      const storeName = (ord.store && ord.store.name) || ownerLive.storeName || ord.ownerId;
-      const storePhone = (ord.store && ord.store.phone) || ownerLive.phone || "N/A";
-      const storeAddr = (ord.store && ord.store.address) || ownerLive.address || "N/A";
-      const custName = (ord.customer && ord.customer.name) || ord.customerId;
-      const custId = (ord.customer && ord.customer.id) || ord.customerId;
-      const custPhone = ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A";
-      const custAddr = (ord.customer && ord.customer.address) || "Store Visit";
+      const custLive = (typeof getAccountByRoleAndHandle === "function" ? getAccountByRoleAndHandle("customer", ord.customerId) : null) || {};
+      const storeName = ownerLive.storeName || (ord.store && ord.store.name) || ord.ownerId;
+      const storePhone = ownerLive.phone || ownerLive.payPhone || (ord.store && ord.store.phone) || "N/A";
+      const storeAddr = ownerLive.address || (ord.store && ord.store.address) || "N/A";
+      const custName = custLive.name || (ord.customer && ord.customer.name) || ord.customerId;
+      const custId = custLive.id || (ord.customer && ord.customer.id) || ord.customerId;
+      const custPhone = custLive.phone || ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A";
+      const custAddr = custLive.address || (ord.customer && ord.customer.address) || "Store Visit";
       const proof = ord.paymentProof || null;
       const visitSlotStr = (ord.meta && ord.meta.visitDate)
         ? `${ord.meta.visitDate} at ${formatTime12(ord.meta.visitTime)}`
@@ -7114,9 +7140,10 @@
       const remMs = isAwaitingPayment && ord.paymentDeadline ? Math.max(0, ord.paymentDeadline - Date.now()) : 0;
 
       const ownerLive = getOwnerByHandle(ord.ownerId) || {};
-      const storePhone = (ord.store && ord.store.phone) || ownerLive.phone || "N/A";
-      const storeAddress = (ord.store && ord.store.address) || ownerLive.address || "N/A";
-      const custPhone = (ord.customer && ord.customer.phone) || "";
+      const custLive = (typeof getAccountByRoleAndHandle === "function" ? getAccountByRoleAndHandle("customer", ord.customerId) : null) || {};
+      const storePhone = ownerLive.phone || ownerLive.payPhone || (ord.store && ord.store.phone) || "N/A";
+      const storeAddress = ownerLive.address || (ord.store && ord.store.address) || "N/A";
+      const custPhone = custLive.phone || ord.deliveryPhone || (ord.customer && ord.customer.phone) || "";
 
       const visitSlotStr = (ord.meta && ord.meta.visitDate)
         ? `${ord.meta.visitDate} at ${formatTime12(ord.meta.visitTime)}`
@@ -8407,10 +8434,9 @@
       function getCounterpartyPhone(ord, viewerRole) {
         if (!ord) return "";
         if (viewerRole === "owner") {
-          const direct = ord.deliveryPhone || (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
-          if (direct) return direct;
           const acc = typeof getAccountByRoleAndHandle === "function" ? getAccountByRoleAndHandle("customer", ord.customerId) : null;
-          return (acc && acc.phone) || "";
+          if (acc && acc.phone) return acc.phone;
+          return ord.deliveryPhone || (ord.customer && (ord.customer.phone || ord.customer.mobile)) || "";
         } else {
           const owner = typeof getOwnerByHandle === "function" ? getOwnerByHandle(ord.ownerId) : null;
           return (owner && (owner.phone || owner.payPhone)) || (ord.store && ord.store.phone) || "";
@@ -11214,12 +11240,20 @@
 
       window.vhDevSaveSettingsClick = async function () {
         const upi = document.getElementById("vhDevCfgUpi")?.value || "";
-        const ph = document.getElementById("vhDevCfgPhone")?.value || "";
+        const phEl = document.getElementById("vhDevCfgPhone");
+        let ph = (phEl?.value || "").trim();
+        if (ph && typeof window.vhRequirePhone10 === "function") {
+          ph = window.vhRequirePhone10(ph, "Developer Contact Phone", phEl);
+          if (!ph) return;
+        }
         const st = document.getElementById("vhDevCfgStart")?.value || "18:00";
         const en = document.getElementById("vhDevCfgEnd")?.value || "21:00";
         try {
           await saveSettlementCfgCloud(upi, ph, st, en);
-          showToast("Developer UPI & payout window saved to Firestore!");
+          refreshRupeeHeaderAndBanner();
+          if (typeof window.vhRenderDeveloperAccountTab === "function") window.vhRenderDeveloperAccountTab();
+          if (typeof window.vhRenderDeveloperHome === "function") window.vhRenderDeveloperHome();
+          showToast("Developer UPI, Phone & payout window updated live for all Owners!");
         } catch (err) {
           alert("Save error: " + (err && err.message ? err.message : err));
         }
@@ -12493,7 +12527,7 @@
 
       function getDevPhone() {
         try {
-          const cfg = JSON.parse(localStorage.getItem("vh_settlement_cfg_v11") || "{}");
+          const cfg = JSON.parse(localStorage.getItem("vh_settlement_config_v11") || localStorage.getItem("vh_settlement_cfg_v11") || "{}");
           const p = String(cfg.devPhone || "").replace(/\D/g, "");
           if (p) return p.length === 10 ? "91" + p : p;
         } catch {}
@@ -13022,7 +13056,19 @@
       };
 
       // Contact Developer (Call + WhatsApp ONLY)
-      window.vhV23ContactDeveloper = function (mode) {
+      window.vhV23ContactDeveloper = async function (mode) {
+        try {
+          if (typeof db !== "undefined" && db) {
+            const snap = await Promise.race([
+              db.collection("platformConfig").doc("settlement").get(),
+              new Promise((r) => setTimeout(() => r(null), 1500))
+            ]);
+            if (snap && snap.exists && snap.data()) {
+              const cur = JSON.parse(localStorage.getItem("vh_settlement_config_v11") || "{}");
+              localStorage.setItem("vh_settlement_config_v11", JSON.stringify({ ...cur, ...snap.data() }));
+            }
+          }
+        } catch {}
         const clean = getDevPhone();
         if (mode === "call") {
           window.location.href = "tel:+" + clean;
