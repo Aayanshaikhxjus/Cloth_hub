@@ -1812,7 +1812,7 @@
     }
 
   
-    /* First-launch Terms & Conditions gate (v2.1) */
+    /* First-launch Terms & Conditions gate (v2.4) */
     #vhTermsGate {
       position: fixed;
       inset: 0;
@@ -2090,6 +2090,17 @@
     .vh-tl-yellow-light { background: #fef9c3; color: #a16207; border-color: #fde047; }
     .vh-tl-yellow-full { background: #fef08a; color: #854d0e; border-color: #eab308; }
     .vh-tl-red { background: #fee2e2; color: #b91c1c; border-color: #f87171; animation: vhRedBlinkAlert 1.1s infinite; }
+    .vh-tl-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .vh-tl-green .vh-tl-dot { background: #16a34a; }
+    .vh-tl-yellow-light .vh-tl-dot { background: #facc15; border: 1px solid #ca8a04; }
+    .vh-tl-yellow-full .vh-tl-dot { background: #eab308; border: 1px solid #a16207; }
+    .vh-tl-red .vh-tl-dot { background: #dc2626; }
     .vh-tl-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -2132,14 +2143,14 @@
   </div>
 
 
-  <!-- First-Launch Terms & Conditions Gate -->
+  <!-- First-Launch General Terms & Conditions Gate (T&C #1) -->
   <div id="vhTermsGate" role="dialog" aria-modal="true" aria-labelledby="vhTgTitle">
     <div class="vh-tg-card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <div class="brand">
           <img class="vh-brand-logo" src="" alt="V" style="width:32px;height:32px;object-fit:contain;border-radius:9px;background:#fff;padding:2px;border:1px solid var(--border);flex-shrink:0;" />
           <div>
-            <div class="title-text" id="vhTgTitle">ClothHub — Terms &amp; Conditions</div>
+            <div class="title-text" id="vhTgTitle">ClothHub — General Terms &amp; Conditions</div>
             <div class="meta-line">Read and accept to continue</div>
           </div>
         </div>
@@ -2147,23 +2158,56 @@
       </div>
 
       <div class="vh-tg-box" id="vhTgScrollBox">
-        <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
-        <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
-        <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add products to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
-        <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> On normal orders, the slab-based Marketplace Fee goes to the platform/developer and is added to the 15-day fee ledger. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements).</p>
-        <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items carry <em>Exchange Available</em> within <strong>3 days (72 hours)</strong> of delivery. Cash returns are not available. Exchange Orders cannot be rejected by the owner.</p>
-        <p><strong>5. Old Cloth vs New Cloth Price Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via UPI QR scanner + proof. Missing proof triggers a red-blink alert.</p>
-        <p><strong>6. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until payment is confirmed (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally. Manual PDF backup anytime does not reset either timeline.</p>
-        <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen for browsing and exchanges. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash / No Cash Return)</strong>. Customer payments go directly to the shop owner's UPI ID, and any exchange refund difference is sent via UPI QR + payment proof. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
+        <div style="font-weight:800;">ClothHub v2.4 — General App Terms &amp; Conditions</div>
+        <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace connecting local boutiques and shoppers.</p>
+        <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add outfits to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
+        <p><strong>3. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items carry <em>Exchange Available</em> within <strong>3 days (72 hours)</strong> of delivery. Cash returns are not available; items marked <em>Return Not Available</em> cannot be exchanged.</p>
+        <p><strong>4. Old Cloth vs New Cloth Difference:</strong> If the new exchange item costs more, the customer pays the difference (New &minus; Old). If the new item costs less, the shop owner refunds the difference (Old &minus; New) via UPI QR + payment proof.</p>
+        <p><strong>5. 100% Online Payment Only:</strong> ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR &mdash; No Cash / No Cash Return)</strong>. Customer payments go directly to the shop owner's UPI ID.</p>
+        <p><strong>6. Full-Screen Shop Profiles &amp; Data Backup:</strong> Shop profiles open full-screen for browsing and exchanges. Users can download a complete date-wise PDF backup anytime from their profile without resetting their 15-day Data Timeline.</p>
       </div>
 
       <label class="vh-tg-check" for="vhTgCheckbox">
         <input type="checkbox" id="vhTgCheckbox" onchange="vhSyncTermsGateBtn()" />
-        <span>I have read and agree to the ClothHub Terms &amp; Conditions, 15-day settlement rules, and UPI/login responsibilities.</span>
+        <span>I have read and agree to the ClothHub General Terms &amp; Conditions and 100% Online UPI payment rules.</span>
       </label>
 
       <div class="btn-row" style="padding-top:0;">
-        <button type="button" class="btn btn-primary" id="vhTgNextBtn" onclick="vhAcceptTermsGate()" disabled>Next →</button>
+        <button type="button" class="btn btn-primary" id="vhTgNextBtn" onclick="vhAcceptTermsGate()" disabled>Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner-Only Terms & Conditions Gate (T&C #2 — Sirf Shop Owner ke liye) -->
+  <div id="vhOwnerTermsGate" role="dialog" aria-modal="true" aria-labelledby="vhOtgTitle" style="position:fixed;inset:0;z-index:165;background:var(--bg);display:none;align-items:center;justify-content:center;padding:14px;overflow-y:auto;">
+    <div class="vh-tg-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="brand">
+          <img class="vh-brand-logo" src="" alt="V" style="width:32px;height:32px;object-fit:contain;border-radius:9px;background:#fff;padding:2px;border:1px solid var(--border);flex-shrink:0;" />
+          <div>
+            <div class="title-text" id="vhOtgTitle">Shop Owner — Terms &amp; Conditions</div>
+            <div class="meta-line">Owner Partner Rules &mdash; Read and accept to continue</div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" onclick="toggleTheme()">Theme</button>
+      </div>
+
+      <div class="vh-tg-box" id="vhOwnerTgScrollBox">
+        <div style="font-weight:800;">ClothHub v2.4 — Shop Owner Terms &amp; Conditions</div>
+        <p><strong>1. Marketplace Fee &amp; Exchange Routing:</strong> On normal online orders, the auto-locked slab Marketplace Fee goes to the Developer and is added to your 15-day fee ledger. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements and never added to Developer totals).</p>
+        <p><strong>2. Exchange Orders &amp; Refund Proof Rule:</strong> Shop owners cannot reject valid 3-day Exchange Orders. When the new outfit costs less than the old outfit, the owner must refund the difference (Old &minus; New) via Confirm Popup &rarr; Agree &rarr; UPI QR Scanner &rarr; Payment Proof upload. Missing proof triggers a red-blink alert on the order card.</p>
+        <p><strong>3. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until the Developer confirms payment (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally.</p>
+        <p><strong>4. Official PDF Statements &amp; Backup:</strong> Owners can download detailed date-wise PDF statements and permanent data backups anytime (with total orders, total items value, total fee, and grand total). Manual PDF backup never resets either 15-day timeline.</p>
+        <p><strong>5. UPI, Pricing &amp; Account Responsibility:</strong> All customer payments are <strong>100% Online UPI Only</strong> directly to the owner's registered UPI ID. Shop owners are solely responsible for stock accuracy, store timings, UPI accuracy, and login credentials. For help, use <em>Call Developer</em> or <em>WhatsApp Developer</em> in your Shop tab.</p>
+      </div>
+
+      <label class="vh-tg-check" for="vhOtgCheckbox">
+        <input type="checkbox" id="vhOtgCheckbox" onchange="vhSyncOwnerTermsGateBtn()" />
+        <span>I have read and agree to the Shop Owner Terms &amp; Conditions, Dual 15-Day Timelines (Fee &amp; Data), Exchange Refund Proof rules, and UPI responsibilities.</span>
+      </label>
+
+      <div class="btn-row" style="padding-top:0;">
+        <button type="button" class="btn btn-primary" id="vhOtgNextBtn" onclick="vhAcceptOwnerTermsGate()" disabled>Accept &amp; Continue &rarr;</button>
       </div>
     </div>
   </div>
@@ -2563,6 +2607,7 @@
               <div class="btn-row" style="margin-top:6px;">
                 <button type="button" class="btn btn-primary" onclick="openEditProfileModal()">Edit Profile</button>
                 <button type="button" class="btn" onclick="vhOpenOwnerStatementModal()">Statement</button>
+                <button type="button" class="btn" onclick="vhOpenTermsModal()">T&amp;C</button>
               </div>
             </div>
             <img id="ownerAvatarImg" class="ig-avatar-right" alt="Store Logo" />
@@ -2601,6 +2646,7 @@
               </div>
               <div class="btn-row" style="margin-top:6px;">
                 <button type="button" class="btn btn-primary" onclick="openEditProfileModal()">Edit Profile</button>
+                <button type="button" class="btn" onclick="vhOpenTermsModal()">T&amp;C</button>
               </div>
             </div>
             <img id="custAvatarImg" class="ig-avatar-right" alt="Profile Photo" />
@@ -5393,6 +5439,8 @@
         return;
       }
       if (!sessionUser || !sessionUser.docKey) {
+        const og = document.getElementById("vhOwnerTermsGate");
+        if (og) og.style.display = "none";
         gate.style.display = "block";
         shell.style.display = "none";
         return;
@@ -5401,6 +5449,12 @@
       shell.style.display = "block";
 
       const isOwner = sessionUser.role === "owner";
+      if (isOwner && typeof window.vhHasAcceptedOwnerTerms === "function" && !window.vhHasAcceptedOwnerTerms(sessionUser)) {
+        window.vhShowOwnerTermsGate();
+      } else {
+        const og = document.getElementById("vhOwnerTermsGate");
+        if (og) og.style.display = "none";
+      }
       document.getElementById("rolePill").textContent = isOwner ? "Shop Owner" : "Customer";
 
       document.getElementById("customerExploreView").style.display = isOwner ? "none" : "block";
@@ -7508,23 +7562,71 @@
     })();
 
 
-    // --- First-Launch Terms & Conditions Gate ---
+    // --- Dual Terms & Conditions Gate (T&C #1 General + T&C #2 Owner-Only) ---
+    // Uses Memory + sessionStorage + localStorage + sessionUser so buttons ALWAYS work
+    // even inside content:// previews, restricted WebViews, or private browsing.
     const VH_TERMS_ACCEPTED_KEY = "vh_terms_accepted_v22";
+    const VH_OWNER_TERMS_PREFIX = "vh_owner_terms_accepted_v24_";
+    window.__vhMemGeneralTerms = window.__vhMemGeneralTerms || null;
+    window.__vhMemOwnerTerms = window.__vhMemOwnerTerms || {};
+
+    function vhReadStoredJson(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      try {
+        const sraw = sessionStorage.getItem(key);
+        if (sraw) return JSON.parse(sraw);
+      } catch {}
+      return null;
+    }
+
+    function vhWriteStoredJson(key, obj) {
+      const str = JSON.stringify(obj);
+      try { localStorage.setItem(key, str); } catch {}
+      try { sessionStorage.setItem(key, str); } catch {}
+    }
 
     window.vhHasAcceptedTerms = function () {
-      try {
-        const raw = localStorage.getItem(VH_TERMS_ACCEPTED_KEY);
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        return Boolean(parsed && parsed.accepted === true);
-      } catch {
-        return false;
+      if (window.__vhMemGeneralTerms && window.__vhMemGeneralTerms.accepted === true) return true;
+      const parsed = vhReadStoredJson(VH_TERMS_ACCEPTED_KEY);
+      if (parsed && parsed.accepted === true) {
+        window.__vhMemGeneralTerms = parsed;
+        return true;
       }
+      return false;
+    };
+
+    window.vhGetOwnerTermsKey = function (acc) {
+      const u = acc || (typeof sessionUser !== "undefined" ? sessionUser : null);
+      const dk = (u && (u.docKey || u.id)) ? String(u.docKey || u.id) : "owner";
+      return VH_OWNER_TERMS_PREFIX + dk;
+    };
+
+    window.vhHasAcceptedOwnerTerms = function (acc) {
+      const u = acc || (typeof sessionUser !== "undefined" ? sessionUser : null);
+      if (!u || u.role !== "owner") return true;
+      if (u.ownerTermsAccepted === true) return true;
+      const key = window.vhGetOwnerTermsKey(u);
+      if (window.__vhMemOwnerTerms[key] && window.__vhMemOwnerTerms[key].accepted === true) return true;
+      const parsed = vhReadStoredJson(key);
+      if (parsed && parsed.accepted === true) {
+        window.__vhMemOwnerTerms[key] = parsed;
+        return true;
+      }
+      return false;
     };
 
     window.vhSyncTermsGateBtn = function () {
       const cb = document.getElementById("vhTgCheckbox");
       const btn = document.getElementById("vhTgNextBtn");
+      if (btn) btn.disabled = !(cb && cb.checked);
+    };
+
+    window.vhSyncOwnerTermsGateBtn = function () {
+      const cb = document.getElementById("vhOtgCheckbox");
+      const btn = document.getElementById("vhOtgNextBtn");
       if (btn) btn.disabled = !(cb && cb.checked);
     };
 
@@ -7536,47 +7638,141 @@
       if (gate) gate.classList.add("open");
     };
 
+    window.vhShowOwnerTermsGate = function () {
+      const gate = document.getElementById("vhOwnerTermsGate");
+      const cb = document.getElementById("vhOtgCheckbox");
+      if (cb) cb.checked = false;
+      window.vhSyncOwnerTermsGateBtn();
+      if (gate) gate.style.display = "flex";
+    };
+
     window.vhAcceptTermsGate = function () {
       const cb = document.getElementById("vhTgCheckbox");
       if (!cb || !cb.checked) {
-        alert("Please tick the Terms & Conditions checkbox to continue.");
+        alert("Please tick the General Terms & Conditions checkbox to continue.");
         return;
       }
-      try {
-        localStorage.setItem(VH_TERMS_ACCEPTED_KEY, JSON.stringify({
-          accepted: true,
-          version: APP_VERSION,
-          acceptedAt: Date.now()
-        }));
-      } catch {}
+      const rec = {
+        accepted: true,
+        version: APP_VERSION,
+        acceptedAt: Date.now()
+      };
+      window.__vhMemGeneralTerms = rec;
+      vhWriteStoredJson(VH_TERMS_ACCEPTED_KEY, rec);
       const gate = document.getElementById("vhTermsGate");
       if (gate) gate.classList.remove("open");
       if (typeof syncShell === "function") syncShell();
-      showToast("Terms & Conditions accepted.");
+      showToast("General Terms & Conditions accepted.");
     };
 
-    window.vhOpenTermsModal = function () {
-      let acceptedText = "Accepted";
-      try {
-        const raw = JSON.parse(localStorage.getItem(VH_TERMS_ACCEPTED_KEY) || "null");
-        if (raw && raw.acceptedAt) {
-          acceptedText = "Accepted on " + new Date(raw.acceptedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+    window.vhAcceptOwnerTermsGate = function () {
+      const cb = document.getElementById("vhOtgCheckbox");
+      if (!cb || !cb.checked) {
+        alert("Please tick the Shop Owner Terms & Conditions checkbox to continue.");
+        return;
+      }
+      const u = (typeof sessionUser !== "undefined" && sessionUser) ? sessionUser : null;
+      const key = window.vhGetOwnerTermsKey(u);
+      const rec = {
+        accepted: true,
+        version: APP_VERSION,
+        acceptedAt: Date.now()
+      };
+      window.__vhMemOwnerTerms[key] = rec;
+      vhWriteStoredJson(key, rec);
+      if (u && u.role === "owner") {
+        u.ownerTermsAccepted = true;
+        u.ownerTermsAcceptedAt = rec.acceptedAt;
+        try { saveJson(SESSION_KEY, u); } catch {}
+        if (typeof persistAccount === "function") {
+          try { persistAccount(u); } catch {}
         }
-      } catch {}
+      }
+      const gate = document.getElementById("vhOwnerTermsGate");
+      if (gate) gate.style.display = "none";
+      if (typeof syncShell === "function") syncShell();
+      showToast("Shop Owner Terms & Conditions accepted.");
+    };
+
+    window.vhSwitchTermsModalTab = function (tab) {
+      const gPane = document.getElementById("vhTmPaneGeneral");
+      const oPane = document.getElementById("vhTmPaneOwner");
+      const gBtn = document.getElementById("vhTmTabGeneral");
+      const oBtn = document.getElementById("vhTmTabOwner");
+      const showOwner = tab === "owner";
+      if (gPane) gPane.style.display = showOwner ? "none" : "grid";
+      if (oPane) oPane.style.display = showOwner ? "grid" : "none";
+      if (gBtn) gBtn.classList.toggle("active", !showOwner);
+      if (oBtn) oBtn.classList.toggle("active", showOwner);
+    };
+
+    window.vhOpenTermsModal = function (initialTab) {
+      const u = (typeof sessionUser !== "undefined" && sessionUser) ? sessionUser : null;
+      const isOwner = Boolean(u && u.role === "owner");
+      let genAccepted = "Accepted";
+      const rawGen = window.__vhMemGeneralTerms || vhReadStoredJson(VH_TERMS_ACCEPTED_KEY);
+      if (rawGen && rawGen.acceptedAt) {
+        genAccepted = "Accepted on " + new Date(rawGen.acceptedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+      }
+      let ownAccepted = "Accepted";
+      const ownKey = window.vhGetOwnerTermsKey(u);
+      const rawOwn = window.__vhMemOwnerTerms[ownKey] || vhReadStoredJson(ownKey) || (u && u.ownerTermsAcceptedAt ? { acceptedAt: u.ownerTermsAcceptedAt } : null);
+      if (rawOwn && rawOwn.acceptedAt) {
+        ownAccepted = "Accepted on " + new Date(rawOwn.acceptedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+      }
+
+      const genBox = document.getElementById("vhTgScrollBox");
+      const ownBox = document.getElementById("vhOwnerTgScrollBox");
+      const generalHtml = genBox ? genBox.innerHTML : `<div style="font-weight:800;">ClothHub v2.4 — General Terms &amp; Conditions</div>`;
+      const ownerHtml = ownBox ? ownBox.innerHTML : `<div style="font-weight:800;">ClothHub v2.4 — Shop Owner Terms &amp; Conditions</div>`;
+      const startOwner = isOwner && (initialTab ? initialTab === "owner" : false);
+
       openModal(`
-        <div class="title-text">Terms &amp; Conditions (v2.4)</div>
-        <div class="meta-line">${acceptedText}</div>
-        <div class="vh-tg-box" style="max-height:56vh;">
-          <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
-          <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers.</p>
-          <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add items to Cart and buy one item at a time. Bill shows <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
-          <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> Normal order Marketplace Fee goes to the Developer. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements and never added to fee totals).</p>
-          <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items allow Exchange within <strong>3 days (72 hours)</strong> of delivery. No cash return; owners cannot reject exchange requests.</p>
-          <p><strong>5. Old Cloth vs New Cloth Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via Confirm Popup → Agree → UPI QR Scanner → Proof upload. Missing proof triggers red-blink alert on owner card and shows <em>Paid — Check UPI App (Proof Pending)</em> to customer.</p>
-          <p><strong>6. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until payment is confirmed (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally. Manual PDF backup anytime does not reset either timeline.</p>
-          <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash Return)</strong>. Payments go directly to the shop owner's UPI ID.</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="brand">
+            <img class="vh-brand-logo" src="${VH_BRAND_LOGO_B64}" alt="V" style="width:32px;height:32px;object-fit:contain;border-radius:9px;background:#fff;padding:2px;border:1px solid var(--border);flex-shrink:0;" />
+            <div>
+              <div class="title-text">ClothHub — Terms &amp; Conditions</div>
+              <div class="meta-line">${isOwner ? "General T&amp;C + Shop Owner T&amp;C" : genAccepted}</div>
+            </div>
+          </div>
+          <button type="button" class="icon-btn" onclick="toggleTheme()">Theme</button>
         </div>
-        <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+
+        ${isOwner ? `
+          <div class="seg-tabs">
+            <button type="button" class="seg-btn ${startOwner ? "" : "active"}" id="vhTmTabGeneral" onclick="vhSwitchTermsModalTab('general')">1. General T&amp;C</button>
+            <button type="button" class="seg-btn ${startOwner ? "active" : ""}" id="vhTmTabOwner" onclick="vhSwitchTermsModalTab('owner')">2. Owner T&amp;C</button>
+          </div>
+        ` : ""}
+
+        <div id="vhTmPaneGeneral" style="display:${startOwner ? "none" : "grid"};gap:10px;">
+          <div class="meta-line">General T&amp;C Status: <strong>${genAccepted}</strong></div>
+          <div class="vh-tg-box" style="max-height:48vh;">
+            ${generalHtml}
+          </div>
+          <label class="vh-tg-check" style="cursor:default;opacity:0.95;">
+            <input type="checkbox" checked disabled />
+            <span>I have read and agree to the ClothHub General Terms &amp; Conditions and 100% Online UPI payment rules.</span>
+          </label>
+        </div>
+
+        ${isOwner ? `
+          <div id="vhTmPaneOwner" style="display:${startOwner ? "grid" : "none"};gap:10px;">
+            <div class="meta-line">Shop Owner T&amp;C Status: <strong>${ownAccepted}</strong></div>
+            <div class="vh-tg-box" style="max-height:48vh;">
+              ${ownerHtml}
+            </div>
+            <label class="vh-tg-check" style="cursor:default;opacity:0.95;">
+              <input type="checkbox" checked disabled />
+              <span>I have read and agree to the Shop Owner Terms &amp; Conditions, Dual 15-Day Timelines (Fee &amp; Data), Exchange Refund Proof rules, and UPI responsibilities.</span>
+            </label>
+          </div>
+        ` : ""}
+
+        <div class="btn-row" style="padding-top:0;">
+          <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+        </div>
       `);
     };
 
@@ -8139,7 +8335,7 @@
         }
         const vBar = document.getElementById("appVersionBar");
         if (vBar) {
-          vBar.textContent = "Version 2.1";
+          vBar.textContent = "Version 2.4";
           vBar.style.setProperty("display", "none", "important");
         }
       }
@@ -10937,7 +11133,7 @@
         }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
 
         openModal(`
-          <div class="title-text">Developer Dashboard (v2.1)</div>
+          <div class="title-text">Developer Dashboard (v2.4)</div>
           <div class="meta-line">Logged in: <strong>${esc(sessionUser.email || "")}</strong></div>
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
@@ -11566,7 +11762,7 @@
         })();
         box.innerHTML = `
           <div class="panel">
-            <div class="title-text">Developer Account (v2.1)</div>
+            <div class="title-text">Developer Account (v2.4)</div>
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
@@ -11950,7 +12146,7 @@
       };
 
       // ---------------------------------------------------------------------
-      // C. PRE-ORDER POLICY POPUP + ADD TO CART + SINGLE-ITEM BILL (NO DELIVERY)
+      // C. PRE-ORDER POLICY POPUP + ADD TO CART + SINGLE-ITEM BILL
       // ---------------------------------------------------------------------
       function splitItemAndMarketplaceFee(outfit) {
         const total = Number(outfit.onlinePrice || 0);
@@ -13325,14 +13521,14 @@
 
   <script id="vhV24Engine">
     // =========================================================================
-    // ClothHub v2.4 Engine (Runs AFTER v2.2 & Day15/16 so all hooks bind cleanly)
+    // ClothHub v2.4 Engine
     // - Dual 15-Day Timelines (Owner: Fee + Data | Customer: Data)
-    // - Colors: Day 1-6 Green | 7-11 Light Yellow | 12-14 Yellow | 15/Cutoff Red
+    // - Pure Visual Color Badges (NO color spelling text, dot + pill color only)
     // - 30-Min Pre-Cutoff (Data) & Exact 15-Day Cutoff (Fee) — live orders continue
-    // - Permanent Save Data (PDF, No Reset) + Cross (x) Red Bar Save & Reset (PDF)
-    // - Contact Developer (Call + WhatsApp ONLY)
-    // - Two-Way WhatsApp on Fee Pay / Confirm + Developer Completed Payments List
-    // - 100% Online UPI Payments Only (No Cash) | Auth 100% Untouched
+    // - Official Rich Styled PDF Generator (Date-wise orders, full details, totals & fee calc)
+    // - Identical Terms & Conditions flow on First Launch + Settings + Account/Shop Tab
+    // - Contact Developer (Call + WhatsApp ONLY) + Two-Way WhatsApp + Completed Payments
+    // - 100% Online UPI Payments Only | Auth 100% Untouched
     // =========================================================================
     (function vhV24UnifiedEngine() {
       const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13375,19 +13571,20 @@
         return base;
       }
 
+      // PURE COLOR INDICATOR — NO COLOR SPELLING TEXT (sirf color dikhega)
       function getTimelineColorMeta(elapsedMs, isLockedOrCutoff) {
         const days = Math.floor(Math.max(0, elapsedMs) / DAY_MS);
         const dayNum = Math.min(15, days + 1);
         if (isLockedOrCutoff || days >= 15) {
-          return { cls: "vh-tl-red", label: "Day " + dayNum + "/15 · RED" };
+          return { cls: "vh-tl-red", label: "Day " + dayNum + " / 15" };
         }
         if (days >= 12) {
-          return { cls: "vh-tl-yellow-full", label: "Day " + dayNum + "/15 · YELLOW" };
+          return { cls: "vh-tl-yellow-full", label: "Day " + dayNum + " / 15" };
         }
         if (days >= 7) {
-          return { cls: "vh-tl-yellow-light", label: "Day " + dayNum + "/15 · LIGHT YELLOW" };
+          return { cls: "vh-tl-yellow-light", label: "Day " + dayNum + " / 15" };
         }
-        return { cls: "vh-tl-green", label: "Day " + dayNum + "/15 · GREEN" };
+        return { cls: "vh-tl-green", label: "Day " + dayNum + " / 15" };
       }
 
       window.vhV23IsFeeLocked = function (owner) {
@@ -13418,38 +13615,395 @@
         try { localStorage.setItem(COMPLETED_PAY_KEY, JSON.stringify(arr || [])); } catch {}
       }
 
-      // Permanent Save Data (PDF) — Does NOT reset any timeline
+      // =========================================================================
+      // RICH OFFICIAL PDF ENGINE (Vector Banner, Summary Box, Date-Wise Order Cards)
+      // =========================================================================
+      function pdfEsc(str) {
+        return String(str || "")
+          .replace(/₹/g, "Rs.")
+          .replace(/→/g, "->")
+          .replace(/—/g, "-")
+          .replace(/–/g, "-")
+          .replace(/•/g, "-")
+          .replace(/·/g, "|")
+          .replace(/[^\x20-\x7E]/g, " ")
+          .replace(/\\/g, "\\\\")
+          .replace(/\(/g, "\\(")
+          .replace(/\)/g, "\\)");
+      }
+
+      function orderTimestampMs(o) {
+        if (!o) return 0;
+        if (o.createdAtTs && !isNaN(Number(o.createdAtTs))) return Number(o.createdAtTs);
+        if (o.createdAt) {
+          const parsed = Date.parse(o.createdAt);
+          if (!isNaN(parsed)) return parsed;
+        }
+        return 0;
+      }
+
+      function formatDateHeading(tsMs, fallbackStr) {
+        if (tsMs > 0) {
+          try {
+            return new Date(tsMs).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+          } catch {}
+        }
+        if (fallbackStr) return String(fallbackStr).split(",")[0].trim() || "Unknown Date";
+        return "Unknown Date";
+      }
+
+      function formatTimeOnly(tsMs, fallbackStr) {
+        if (tsMs > 0) {
+          try {
+            return new Date(tsMs).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+          } catch {}
+        }
+        return fallbackStr ? String(fallbackStr).slice(-11).trim() : "";
+      }
+
+      function getOrderAppFee(o) {
+        if (!o) return 0;
+        if (o.isExchange) {
+          return Number(o.marketplaceFeeShown || o.appFee || 0);
+        }
+        if (o.appFee != null && !isNaN(Number(o.appFee))) return Number(o.appFee);
+        if (o.marketplaceFeeShown != null && !isNaN(Number(o.marketplaceFeeShown))) return Number(o.marketplaceFeeShown);
+        if (typeof window.vhComputeAppFee === "function") return Number(window.vhComputeAppFee(o.price || o.itemsAmount || 0) || 0);
+        return 0;
+      }
+
+      function getOrderTotalAmt(o) {
+        if (!o) return 0;
+        return Number(o.orderTotal != null ? o.orderTotal : (o.price || 0));
+      }
+
+      function getOrderItemAmt(o) {
+        if (!o) return 0;
+        if (o.itemsAmount != null && Number(o.itemsAmount) > 0) return Number(o.itemsAmount);
+        const tot = getOrderTotalAmt(o);
+        const fee = getOrderAppFee(o);
+        return Math.max(0, tot - fee);
+      }
+
+      // Rich styled PDF builder using raw PDF 1.4 vector commands
+      window.vhBuildRichOrderPdf = function (opts) {
+        const filename = (opts && opts.filename) || "ClothHub_v2.4_Statement.pdf";
+        const title = (opts && opts.title) || "ClothHub v2.4 - Official Order & Fee Statement";
+        const subtitle = (opts && opts.subtitle) || "";
+        const dateRangeLabel = (opts && opts.dateRangeLabel) || "All Dates";
+        const ordersRaw = Array.isArray(opts && opts.orders) ? opts.orders.filter(Boolean) : [];
+
+        // Sort orders chronologically by date (oldest -> newest) so date-wise sequence is super clear
+        const sorted = [...ordersRaw].sort((a, b) => orderTimestampMs(a) - orderTimestampMs(b));
+
+        // Totals & Fee Calculations
+        let normalCount = 0;
+        let exchangeCount = 0;
+        let visitCount = 0;
+        let deliveredCount = 0;
+        let activeCount = 0;
+        let cancelledCount = 0;
+        let totalItemsValue = 0;
+        let totalDevFee = 0;
+        let totalExchangeOwnerFee = 0;
+        let grandTotalMoney = 0;
+
+        sorted.forEach((o) => {
+          const isExch = Boolean(o.isExchange);
+          const isVisit = o.mode === "Buy at Store";
+          const st = String(o.status || "");
+          if (isExch) exchangeCount++;
+          else if (isVisit) visitCount++;
+          else normalCount++;
+
+          if (st === "Delivered") deliveredCount++;
+          else if (["Cancelled", "Rejected", "Payment Expired"].includes(st)) cancelledCount++;
+          else activeCount++;
+
+          const itemAmt = getOrderItemAmt(o);
+          const feeAmt = getOrderAppFee(o);
+          const totAmt = getOrderTotalAmt(o);
+
+          if (!["Cancelled", "Rejected", "Payment Expired"].includes(st)) {
+            totalItemsValue += itemAmt;
+            grandTotalMoney += totAmt;
+            if (isExch) totalExchangeOwnerFee += feeAmt;
+            else if (!isVisit) totalDevFee += feeAmt;
+          }
+        });
+
+        // Group sorted orders by Date
+        const dateGroups = [];
+        const groupMap = Object.create(null);
+        sorted.forEach((o) => {
+          const ts = orderTimestampMs(o);
+          const dk = formatDateHeading(ts, o.createdAt);
+          if (!groupMap[dk]) {
+            groupMap[dk] = { dateLabel: dk, orders: [], dayTotal: 0, dayDevFee: 0 };
+            dateGroups.push(groupMap[dk]);
+          }
+          groupMap[dk].orders.push(o);
+          const st = String(o.status || "");
+          if (!["Cancelled", "Rejected", "Payment Expired"].includes(st)) {
+            groupMap[dk].dayTotal += getOrderTotalAmt(o);
+            if (!o.isExchange && o.mode !== "Buy at Store") {
+              groupMap[dk].dayDevFee += getOrderAppFee(o);
+            }
+          }
+        });
+
+        // Build structured rows for clean multi-page vector rendering
+        // Each item: { kind: "summary" | "dateHead" | "order" | "note", ... }
+        const items = [];
+        items.push({ kind: "summary" });
+
+        if (!sorted.length) {
+          items.push({ kind: "note", text: "No orders found for this period." });
+        } else {
+          dateGroups.forEach((grp) => {
+            items.push({
+              kind: "dateHead",
+              dateLabel: grp.dateLabel,
+              count: grp.orders.length,
+              dayTotal: grp.dayTotal,
+              dayDevFee: grp.dayDevFee
+            });
+            grp.orders.forEach((o, idx) => {
+              items.push({ kind: "order", order: o, seq: idx + 1 });
+            });
+          });
+        }
+
+        // Paginate cleanly using exact vertical coordinates (A4: 595 x 842)
+        const PAGE_W = 595;
+        const PAGE_H = 842;
+        const MARGIN_X = 34;
+        const CONTENT_W = PAGE_W - MARGIN_X * 2;
+        const FOOTER_Y = 34;
+        const TOP_START_Y = 742;
+
+        const pagesStreams = [];
+        let curStream = "";
+        let curY = TOP_START_Y;
+        const generatedAt = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", hour12: true });
+
+        function startNewPage() {
+          if (curStream) pagesStreams.push(curStream);
+          curStream = "";
+          // Top Maroon Brand Header Banner
+          curStream += `0.62 0.07 0.22 rg ${MARGIN_X} 762 ${CONTENT_W} 54 re f\n`;
+          curStream += `BT 1 1 1 rg /F2 14 Tf ${MARGIN_X + 12} 795 Td (${pdfEsc(title)}) Tj ET\n`;
+          curStream += `BT 0.98 0.88 0.90 rg /F1 8.5 Tf ${MARGIN_X + 12} 780 Td (${pdfEsc(subtitle)}) Tj ET\n`;
+          curStream += `BT 0.98 0.88 0.90 rg /F1 8 Tf ${MARGIN_X + 12} 768 Td (${pdfEsc("Date Range: " + dateRangeLabel + "   |   Generated: " + generatedAt)}) Tj ET\n`;
+          curY = TOP_START_Y;
+        }
+
+        function ensureSpace(neededH) {
+          if (curY - neededH < FOOTER_Y + 18) {
+            startNewPage();
+          }
+        }
+
+        startNewPage();
+
+        items.forEach((it) => {
+          if (it.kind === "summary") {
+            const boxH = 104;
+            ensureSpace(boxH + 10);
+            const topY = curY;
+            const botY = topY - boxH;
+            // Shaded summary box + border
+            curStream += `0.97 0.97 0.98 rg ${MARGIN_X} ${botY} ${CONTENT_W} ${boxH} re f\n`;
+            curStream += `0.85 0.87 0.90 RG 0.8 w ${MARGIN_X} ${botY} ${CONTENT_W} ${boxH} re S\n`;
+            curStream += `BT 0.62 0.07 0.22 rg /F2 10 Tf ${MARGIN_X + 10} ${topY - 16} Td (SUMMARY & FEE CALCULATION) Tj ET\n`;
+            // Horizontal rule under summary heading
+            curStream += `0.88 0.89 0.92 RG 0.6 w ${MARGIN_X + 10} ${topY - 22} m ${MARGIN_X + CONTENT_W - 10} ${topY - 22} l S\n`;
+
+            const col1X = MARGIN_X + 10;
+            const col2X = MARGIN_X + 275;
+            curStream += `BT 0.1 0.1 0.15 rg /F1 8.8 Tf ${col1X} ${topY - 36} Td (${pdfEsc("Total Orders: " + sorted.length + "  (Normal: " + normalCount + " | Exchange: " + exchangeCount + " | Visits: " + visitCount + ")")}) Tj ET\n`;
+            curStream += `BT 0.1 0.1 0.15 rg /F1 8.8 Tf ${col1X} ${topY - 50} Td (${pdfEsc("Status: Delivered " + deliveredCount + " | Active/Pending " + activeCount + " | Cancelled/Rejected " + cancelledCount)}) Tj ET\n`;
+            curStream += `BT 0.1 0.1 0.15 rg /F1 8.8 Tf ${col1X} ${topY - 64} Td (${pdfEsc("Total Items Amount (Valid Orders): Rs." + totalItemsValue.toFixed(2))}) Tj ET\n`;
+            curStream += `BT 0.1 0.1 0.15 rg /F1 8.8 Tf ${col1X} ${topY - 78} Td (${pdfEsc("Exchange Fee (To Owner | Dev Fee Rs.0): Rs." + totalExchangeOwnerFee.toFixed(2))}) Tj ET\n`;
+
+            // Right side highlighted totals
+            curStream += `BT 0.62 0.07 0.22 rg /F2 9.5 Tf ${col2X} ${topY - 64} Td (${pdfEsc("Total Dev Fee (Normal): Rs." + totalDevFee.toFixed(2))}) Tj ET\n`;
+            curStream += `BT 0.08 0.48 0.24 rg /F2 10.5 Tf ${col2X} ${topY - 82} Td (${pdfEsc("GRAND TOTAL: Rs." + grandTotalMoney.toFixed(2))}) Tj ET\n`;
+            curStream += `BT 0.4 0.42 0.48 rg /F1 7.6 Tf ${col1X} ${topY - 95} Td (Note: Cancelled/Rejected/Expired orders are listed below for records but excluded from money/fee totals.) Tj ET\n`;
+
+            curY = botY - 12;
+          } else if (it.kind === "dateHead") {
+            const barH = 22;
+            ensureSpace(barH + 62);
+            const botY = curY - barH;
+            curStream += `0.93 0.94 0.97 rg ${MARGIN_X} ${botY} ${CONTENT_W} ${barH} re f\n`;
+            curStream += `0.62 0.07 0.22 rg ${MARGIN_X} ${botY} 4 ${barH} re f\n`;
+            const leftTxt = `DATE: ${it.dateLabel}  (${it.count} Order${it.count === 1 ? "" : "s"})`;
+            const rightTxt = `Day Total: Rs.${it.dayTotal.toFixed(2)}  |  Dev Fee: Rs.${it.dayDevFee.toFixed(2)}`;
+            curStream += `BT 0.1 0.12 0.18 rg /F2 9.2 Tf ${MARGIN_X + 10} ${botY + 7} Td (${pdfEsc(leftTxt)}) Tj ET\n`;
+            curStream += `BT 0.62 0.07 0.22 rg /F2 8.5 Tf ${MARGIN_X + 290} ${botY + 7} Td (${pdfEsc(rightTxt)}) Tj ET\n`;
+            curY = botY - 6;
+          } else if (it.kind === "order") {
+            const o = it.order;
+            const isExch = Boolean(o.isExchange);
+            const cardH = isExch ? 62 : 48;
+            ensureSpace(cardH + 6);
+            const topY = curY;
+            const botY = topY - cardH;
+
+            // Card outline (light tint for Exchange)
+            if (isExch) {
+              curStream += `1.0 0.98 0.91 rg ${MARGIN_X} ${botY} ${CONTENT_W} ${cardH} re f\n`;
+              curStream += `0.85 0.65 0.18 RG 0.6 w ${MARGIN_X} ${botY} ${CONTENT_W} ${cardH} re S\n`;
+            } else {
+              curStream += `1 1 1 rg ${MARGIN_X} ${botY} ${CONTENT_W} ${cardH} re f\n`;
+              curStream += `0.87 0.89 0.92 RG 0.5 w ${MARGIN_X} ${botY} ${CONTENT_W} ${cardH} re S\n`;
+            }
+
+            const ts = orderTimestampMs(o);
+            const timeTxt = formatTimeOnly(ts, o.createdAt);
+            const typeTag = isExch ? "EXCHANGE" : (o.mode === "Buy at Store" ? "STORE VISIT" : "ONLINE ORDER");
+            const itemAmt = getOrderItemAmt(o);
+            const feeAmt = getOrderAppFee(o);
+            const totAmt = getOrderTotalAmt(o);
+            const custName = (o.customer && o.customer.name) || o.customerId || "Customer";
+            const custId = (o.customer && o.customer.id) || o.customerId || "";
+            const storeName = (o.store && o.store.name) || o.ownerId || "Store";
+            const refTxt = (o.paymentProof && o.paymentProof.reference) ? o.paymentProof.reference : "N/A";
+
+            const line1 = `#${it.seq}  ${o.id || "-"}  |  ${timeTxt || o.createdAt || "-"}  |  ${typeTag}  |  Status: ${o.status || "-"}`;
+            const line2 = `Item: ${String(o.outfitTitle || "-").slice(0, 34)} (Size: ${o.size || "-"})  |  Customer: ${String(custName).slice(0, 18)} (${custId})  |  Shop: ${String(storeName).slice(0, 16)}`;
+            const feeLabel = isExch ? `Fee: Rs.${feeAmt.toFixed(0)} (Owner, Dev Rs.0)` : (o.mode === "Buy at Store" ? "Fee: Rs.0" : `Dev Fee: Rs.${feeAmt.toFixed(0)}`);
+            const line3 = `Item: Rs.${itemAmt.toFixed(0)}  |  ${feeLabel}  |  Total: Rs.${totAmt.toFixed(0)}  |  UPI/Ref: ${String(refTxt).slice(0, 22)}`;
+
+            curStream += `BT 0.08 0.1 0.16 rg /F2 8.5 Tf ${MARGIN_X + 8} ${topY - 13} Td (${pdfEsc(line1.slice(0, 102))}) Tj ET\n`;
+            curStream += `BT 0.22 0.25 0.30 rg /F1 8 Tf ${MARGIN_X + 8} ${topY - 26} Td (${pdfEsc(line2.slice(0, 108))}) Tj ET\n`;
+            curStream += `BT 0.08 0.40 0.20 rg /F2 8 Tf ${MARGIN_X + 8} ${topY - 39} Td (${pdfEsc(line3.slice(0, 108))}) Tj ET\n`;
+
+            if (isExch) {
+              const oldP = Number(o.oldClothPrice || 0).toFixed(0);
+              const newP = Number(o.newClothPrice || 0).toFixed(0);
+              const diffTxt = Number(o.amountToRefund || 0) > 0
+                ? `Owner Refund: Rs.${Number(o.amountToRefund || 0).toFixed(0)} (${o.refundState || "Pending"})`
+                : `Customer Paid Diff: Rs.${Number(o.amountToPayNow || 0).toFixed(0)}`;
+              const line4 = `Exchange Calc: Old Rs.${oldP} -> New Rs.${newP}  |  ${diffTxt}  |  Reason: ${String(o.exchangeReason || "-").slice(0, 28)}`;
+              curStream += `BT 0.65 0.35 0.05 rg /F1 7.8 Tf ${MARGIN_X + 8} ${topY - 52} Td (${pdfEsc(line4.slice(0, 108))}) Tj ET\n`;
+            }
+
+            curY = botY - 6;
+          } else if (it.kind === "note") {
+            ensureSpace(24);
+            curStream += `BT 0.35 0.38 0.44 rg /F1 9 Tf ${MARGIN_X + 8} ${curY - 12} Td (${pdfEsc(it.text)}) Tj ET\n`;
+            curY -= 24;
+          }
+        });
+
+        if (curStream) pagesStreams.push(curStream);
+
+        // Assemble final PDF binary with Footers & Page numbers
+        const objects = [];
+        const addObj = (body) => { objects.push(body); return objects.length; };
+        const catalogId = addObj("");
+        const pagesId = addObj("");
+        const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+
+        const totalPages = pagesStreams.length;
+        const pageIds = [];
+
+        pagesStreams.forEach((stBody, idx) => {
+          let fullStream = stBody;
+          // Footer rule + text
+          fullStream += `0.85 0.87 0.90 RG 0.6 w ${MARGIN_X} ${FOOTER_Y + 10} m ${MARGIN_X + CONTENT_W} ${FOOTER_Y + 10} l S\n`;
+          fullStream += `BT 0.45 0.48 0.54 rg /F1 7.5 Tf ${MARGIN_X} ${FOOTER_Y} Td (${pdfEsc("ClothHub v2.4 Official PDF  |  100% Online UPI Payments  |  Page " + (idx + 1) + " of " + totalPages)}) Tj ET\n`;
+          const cid = addObj(`<< /Length ${fullStream.length} >>\nstream\n${fullStream}\nendstream`);
+          const pid = addObj(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${fontRegId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${cid} 0 R >>`);
+          pageIds.push(pid);
+        });
+
+        objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+        objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
+
+        let pdf = "%PDF-1.4\n";
+        const offsets = [0];
+        objects.forEach((objBody, i) => {
+          offsets.push(pdf.length);
+          pdf += `${i + 1} 0 obj\n${objBody}\nendobj\n`;
+        });
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+        for (let i = 1; i <= objects.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+        pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+        const blob = new Blob([pdf], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename.endsWith(".pdf") ? filename : (filename + ".pdf");
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      };
+
+      // Override Statement PDF Download to use the Rich Date-Wise PDF Engine
+      window.vhV22DownloadStatementPdf = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const su = getSU();
+        const role = (su && su.role ? su.role : "USER").toUpperCase();
+        const fromEl = document.getElementById("vhStmtFromDate");
+        const toEl = document.getElementById("vhStmtToDate");
+        const fromStr = (fromEl && fromEl.value) ? fromEl.value : "";
+        const toStr = (toEl && toEl.value) ? toEl.value : "";
+        const fromTs = fromStr ? new Date(fromStr + "T00:00:00").getTime() : 0;
+        const toTs = toStr ? new Date(toStr + "T23:59:59.999").getTime() : Date.now() + 86400000;
+
+        const allOrders = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
+        const filtered = allOrders.filter((o) => {
+          if (!o) return false;
+          if (fixedOwnerHandle) {
+            if (o.ownerId !== fixedOwnerHandle) return false;
+          } else if (su && su.role === "owner") {
+            if (o.ownerId !== su.id) return false;
+          } else if (su && su.role === "customer") {
+            if (o.customerId !== su.id) return false;
+          }
+          const ts = orderTimestampMs(o);
+          if (ts > 0 && (ts < fromTs || ts > toTs)) return false;
+          return true;
+        });
+
+        const label = fixedOwnerHandle
+          ? `Shop: ${fixedOwnerHandle}`
+          : `${su ? (su.storeName || su.name || su.id) : "Account"} (${su ? su.id : ""})`;
+        const rangeTxt = (fromStr && toStr) ? `${fromStr} to ${toStr}` : "All Dates";
+        const today = new Date().toISOString().slice(0, 10);
+
+        window.vhBuildRichOrderPdf({
+          filename: `ClothHub_v2.4_${role}_Statement_${fromStr || today}_to_${toStr || today}.pdf`,
+          title: `ClothHub v2.4 - ${role} Official Statement`,
+          subtitle: label,
+          dateRangeLabel: rangeTxt,
+          orders: filtered
+        });
+        if (typeof showToast === "function") showToast("Detailed Statement PDF downloaded!");
+      };
+
+      // Permanent Save Data (PDF) — Full Date-Wise Detailed PDF, NO timeline reset
       window.vhV23SaveDataPdfNoReset = function () {
         const su = getSU();
         if (!su) return;
         const today = new Date().toISOString().slice(0, 10);
         const orders = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
         const mine = orders.filter((o) => o && (su.role === "owner" ? o.ownerId === su.id : o.customerId === su.id));
-        const lines = [
-          "Order ID      | Type     | Amount   | Status           | Date                 | Item",
-          "---------------------------------------------------------------------------------------------"
-        ];
-        mine.forEach((o) => {
-          lines.push([
-            String(o.id || "").padEnd(13).slice(0, 13),
-            (o.isExchange ? "EXCHANGE" : "NORMAL").padEnd(8),
-            ("Rs." + Number(o.orderTotal || o.price || 0).toFixed(0)).padEnd(8),
-            String(o.status || "").padEnd(16).slice(0, 16),
-            String(o.createdAt || "").padEnd(20).slice(0, 20),
-            String(o.outfitTitle || "").slice(0, 22)
-          ].join(" | "));
+
+        window.vhBuildRichOrderPdf({
+          filename: `ClothHub_v2.4_Backup_${String(su.id || "user").replace("@", "")}_${today}.pdf`,
+          title: "ClothHub v2.4 - Complete Data Backup (PDF)",
+          subtitle: `Account: ${su.storeName || su.name || ""} (${su.id || ""})  |  Manual Export (No Reset)`,
+          dateRangeLabel: "All Orders (Date-Wise)",
+          orders: mine
         });
-        lines.push("---------------------------------------------------------------------------------------------");
-        lines.push("Total Records: " + mine.length + " (Manual PDF Backup - No Timeline Reset)");
-        if (typeof window.vhGenerateAndDownloadPdf === "function") {
-          window.vhGenerateAndDownloadPdf(
-            "ClothHub_v2.4_Data_" + String(su.id || "user").replace("@", "") + "_" + today + ".pdf",
-            "ClothHub v2.4 - Permanent Data Backup (PDF)",
-            "Account: " + (su.name || "") + " (" + (su.id || "") + ")  |  Exported: " + today,
-            lines
-          );
-        }
-        if (typeof showToast === "function") showToast("PDF downloaded (no timelines reset).");
+        if (typeof showToast === "function") showToast("Detailed PDF saved (no timelines reset).");
       };
 
       // Save Data (PDF) + Reset Data Timeline ONLY (Fee Timeline untouched)
@@ -13470,7 +14024,7 @@
           try { await persistAccount(su); } catch {}
         }
         window.vhV23RenderProfileTimelines();
-        if (typeof showToast === "function") showToast("PDF saved & Data Timeline reset!");
+        if (typeof showToast === "function") showToast("Detailed PDF saved & Data Timeline reset!");
       };
 
       // Contact Developer (Call + WhatsApp ONLY)
@@ -13487,7 +14041,7 @@
         }
       };
 
-      // Render Dual Timelines (Owner) / Data Timeline (Customer) + Permanent PDF + Contact Dev
+      // Render Dual Timelines (Owner) / Data Timeline (Customer) — PURE COLOR BADGES (NO COLOR SPELLING)
       window.vhV23RenderProfileTimelines = function () {
         const su = getSU();
         if (!su || su.role === "developer") return;
@@ -13512,7 +14066,7 @@
           feeHtml = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div><strong>Fee Timeline:</strong> Day ${feeDay} / 15 ${feeLocked ? "(LOCKED — Pay Fee)" : "(Active)"}</div>
-              <span class="vh-tl-pill ${feeMeta.cls}">${feeMeta.label}</span>
+              <span class="vh-tl-pill ${feeMeta.cls}" title="Fee Timeline Status"><span class="vh-tl-dot"></span>${feeMeta.label}</span>
             </div>
           `;
         }
@@ -13531,7 +14085,7 @@
           ${feeHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div><strong>Data Timeline:</strong> Day ${dataDay} / 15 ${dataCutoff ? "(30-Min Pre-Cutoff)" : "(Active)"}</div>
-            <span class="vh-tl-pill ${dataMeta.cls}">${dataMeta.label}</span>
+            <span class="vh-tl-pill ${dataMeta.cls}" title="Data Timeline Status"><span class="vh-tl-dot"></span>${dataMeta.label}</span>
           </div>
           <div class="meta-line">100% Online UPI Payments Only · Permanent PDF backup does not reset timelines.</div>
           <div class="btn-row" style="padding-top:0;">
@@ -13556,10 +14110,7 @@
         }
       };
 
-      // Override Day-15/16 popup check cleanly:
-      // - Fee Lock strictly at EXACT 15 days
-      // - Data Cutoff at 30 mins before 15 days (existing live/pending orders continue)
-      // - Day 14-15 reminder toast/alert for Owner & Customer
+      // Day-15/16 popup check (Exact 15-day Fee Lock | 30-min Pre-Cutoff Data Lock | Day 14-15 Reminder)
       window.vhD16CheckOwnerCycle = function () {
         const su = getSU();
         if (!su || su.role === "developer") return;
@@ -13578,7 +14129,6 @@
         const actions = document.getElementById("vhD16Actions");
         const closeBtn = document.getElementById("vhD16CloseBtn");
 
-        // 1. Exact 15-day Fee Lock (Owner)
         if (isOwner && feeLocked) {
           if (banner) {
             banner.style.display = "block";
@@ -13602,7 +14152,6 @@
         }
         if (banner) banner.style.display = "none";
 
-        // 2. 30-Min Pre-Cutoff Data Lock (Owner & Customer)
         if (dataCutoff) {
           if (ov && title && body && actions && sessionStorage.getItem("vh_v24_data_modal_dismissed") !== "1") {
             title.textContent = "15-Day Data Cutoff (30-Min Window)";
@@ -13621,7 +14170,6 @@
           return;
         }
 
-        // 3. Day 14-15 Reminder Alert (non-locking)
         if (dataDays >= 13 && sessionStorage.getItem("vh_v24_day14_reminded") !== "1") {
           sessionStorage.setItem("vh_v24_day14_reminded", "1");
           if (typeof showToast === "function") {
@@ -13630,7 +14178,7 @@
         }
       };
 
-      // Two-Way WhatsApp on Owner Fee Payment (Early fee pay resets ONLY Fee Timeline)
+      // Two-Way WhatsApp on Owner Fee Payment
       const origSubmitFee = window.vhSubmitOwnerFeeSettlement;
       if (typeof origSubmitFee === "function") {
         window.vhSubmitOwnerFeeSettlement = async function (amount, proofOnly) {
@@ -13689,7 +14237,7 @@
         };
       }
 
-      // Hydrate Developer Completed Payments in Developer Dashboard / Modal
+      // Hydrate Developer Completed Payments
       function vhV24EnsureDevCompletedPayments() {
         const su = getSU();
         if (!su || su.role !== "developer") return;
@@ -13705,7 +14253,6 @@
             `).join("") : `<p class="meta-line">No completed payments recorded yet.</p>`}
           </div>
         `;
-        // Inject in Developer Home View if visible
         const devHome = document.getElementById("vhDevHomeView");
         if (devHome && devHome.style.display !== "none") {
           let box = devHome.querySelector("#vhDevCompletedPaymentsHome");
@@ -13717,7 +14264,6 @@
           }
           if (box.innerHTML !== htmlBlock) box.innerHTML = htmlBlock;
         }
-        // Also inject in modalBox if open
         const modalBox = document.getElementById("modalBox");
         const modalBg = document.getElementById("modalBg");
         if (modalBox && modalBg && modalBg.classList.contains("open") && !modalBox.querySelector("#vhDevCompletedPaymentsBox")) {
@@ -13730,7 +14276,6 @@
         }
       }
 
-      // Wrap renderProfileViews & renderAll so timelines render immediately on every view update
       const origRenderProfile = window.renderProfileViews;
       if (typeof origRenderProfile === "function") {
         window.renderProfileViews = function () {
@@ -13750,7 +14295,6 @@
         };
       }
 
-      // Also hook switchMainTab so tapping Shop / Account renders timelines immediately
       const origSwitchTabV24 = window.switchMainTab;
       if (typeof origSwitchTabV24 === "function") {
         window.switchMainTab = function () {
@@ -13761,7 +14305,6 @@
         };
       }
 
-      // Periodic refresh + initial boot
       setTimeout(() => {
         window.vhV23RenderProfileTimelines();
         vhV24EnsureDevCompletedPayments();
