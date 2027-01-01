@@ -10529,7 +10529,13 @@
               if (snap.exists) {
                 const merged = { ...getLocalSettlementCfg(), ...snap.data() };
                 localStorage.setItem(SETTLEMENT_CFG_KEY, JSON.stringify(merged));
+                if (Array.isArray(merged.devHiddenOwners)) {
+                  try { localStorage.setItem("vh_dev_hidden_owners_v21", JSON.stringify(merged.devHiddenOwners.map(String))); } catch {}
+                }
                 refreshRupeeHeaderAndBanner();
+                if (typeof window.vhRenderDeveloperHome === "function" && sessionUser && sessionUser.role === "developer") {
+                  try { window.vhRenderDeveloperHome(); } catch {}
+                }
               }
             }, () => {});
           }
@@ -11096,21 +11102,41 @@
         };
       }
 
+      let vhDevDashTab = "active";
+      window.vhDevSwitchDashTab = function (tab) {
+        vhDevDashTab = tab === "removed" ? "removed" : "active";
+        window.vhOpenDeveloperDashboard();
+      };
+
       window.vhOpenDeveloperDashboard = async function () {
         if (!sessionUser || sessionUser.role !== "developer") return;
         const cfg = await loadSettlementCfgCloud();
-        const owners = Object.values(accountsMap || {}).filter((a) => a && a.role === "owner");
+        if (Array.isArray(cfg.devHiddenOwners)) {
+          try { localStorage.setItem("vh_dev_hidden_owners_v21", JSON.stringify(cfg.devHiddenOwners.map(String))); } catch {}
+        }
+        const allOwners = Object.values(accountsMap || {}).filter((a) => a && a.role === "owner");
+        const hiddenSet = typeof window.vhGetDevHiddenOwners === "function" ? window.vhGetDevHiddenOwners() : new Set();
+        const activeOwners = allOwners.filter((o) => !hiddenSet.has(String(o.docKey)));
+        const ignoredOwners = allOwners.filter((o) => hiddenSet.has(String(o.docKey)));
+        const owners = vhDevDashTab === "removed" ? ignoredOwners : activeOwners;
 
         const storesHtml = owners.length ? owners.map((o) => {
           const led = window.vhComputeOwnerLedger(o.id);
           const cyc = window.vhGetOwnerCycleState(o);
           const sub = o.lastFeeSubmission || null;
           const callOwnerHref = o.phone ? ("tel:" + String(o.phone).replace(/[^\d+]/g, "")) : "";
+          const isIgnored = vhDevDashTab === "removed";
           return `
             <div class="review-item" style="border-color:${cyc.locked ? "var(--danger-text)" : (sub && sub.status !== "Confirmed" ? "var(--accent)" : "var(--border)")};">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                 <strong>${esc(o.storeName || o.name || o.id)} (${esc(o.id)})</strong>
-                <span class="role-pill">${cyc.locked ? "LOCKED (15d)" : (cyc.inGrace ? "1-DAY GRACE" : `Day ${cyc.elapsedDays}/15`)}</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="role-pill">${cyc.locked ? "LOCKED (15d)" : (cyc.inGrace ? "1-DAY GRACE" : `Day ${cyc.elapsedDays}/15`)}</span>
+                  ${isIgnored
+                    ? `<button type="button" class="btn btn-ok" style="flex:none;padding:4px 9px;font-size:0.72rem;" title="Return shop to Main list" onclick="vhDevRestoreOwner('${esc(o.docKey)}', event, true)">↩ Return to Main</button>`
+                    : `<button type="button" class="btn btn-danger" style="flex:none;padding:4px 8px;font-size:0.76rem;font-weight:900;" title="Move to Ignored / Closed tab (Developer view only)" onclick="vhDevHideOwner('${esc(o.docKey)}', event, true)">✕</button>`
+                  }
+                </div>
               </div>
               <div class="meta-line">
                 1d: ${led.d1.count} ord (₹${led.d1.feeSum}) ·
@@ -11138,7 +11164,7 @@
               </div>
             </div>
           `;
-        }).join("") : `<p class="meta-line">Abhi koi Shop Owner registered nahi hai.</p>`;
+        }).join("") : `<p class="meta-line">${vhDevDashTab === "removed" ? "No ignored / closed shops in this tab." : "No active Shop Owners found."}</p>`;
 
         openModal(`
           <div class="title-text">Developer Dashboard</div>
@@ -11146,7 +11172,7 @@
 
           <label class="field-lbl">Developer UPI ID (Saved in Firestore platformConfig/settlement)</label>
           <input id="vhDevCfgUpi" value="${esc(cfg.upiId)}" placeholder="e.g. yourname@okicici" />
-          <label class="field-lbl">Developer Contact Phone (Owner 'Call Developer' button ke liye)</label>
+          <label class="field-lbl">Developer Contact Phone (For Owner 'Call Developer' button)</label>
           <input id="vhDevCfgPhone" type="tel" value="${esc(cfg.devPhone)}" placeholder="10-digit phone number" />
           <div class="two-col">
             <div>
@@ -11172,7 +11198,11 @@
             <button type="button" class="btn" style="flex:0 0 auto;" onclick="vhDevUpdatePasswordClick()">Update</button>
           </div>
 
-          <div class="sub-heading">All Stores Oversight (${owners.length})</div>
+          <div class="sub-heading">Stores Oversight (${allOwners.length})</div>
+          <div class="seg-tabs" style="margin:4px 0 8px;">
+            <button type="button" class="seg-btn ${vhDevDashTab === "active" ? "active" : ""}" onclick="vhDevSwitchDashTab('active')">Active Shops (${activeOwners.length})</button>
+            <button type="button" class="seg-btn ${vhDevDashTab === "removed" ? "active" : ""}" onclick="vhDevSwitchDashTab('removed')">Ignored / Closed ✕ (${ignoredOwners.length})</button>
+          </div>
           ${storesHtml}
 
           <div class="btn-row">
@@ -11662,7 +11692,7 @@
               <div class="meta-line">${esc(owner.address || "Location")} · ${esc(owner.phone || "No phone")}</div>
             </div>
             ${isHiddenByDev
-              ? `<button type="button" class="btn btn-ok" style="flex:none;padding:5px 10px;" onclick="vhDevRestoreOwner('${esc(owner.docKey)}', event)">Restore</button>`
+              ? `<button type="button" class="btn btn-ok" style="flex:none;padding:5px 10px;" onclick="vhDevRestoreOwner('${esc(owner.docKey)}', event)">↩ Return to Main</button>`
               : `<button type="button" class="btn btn-danger" style="flex:none;padding:5px 10px;font-weight:900;" title="Move to Removed tab (Developer view only)" onclick="vhDevHideOwner('${esc(owner.docKey)}', event)">✕</button>`
             }
           </div>
@@ -11721,8 +11751,17 @@
       };
 
       window.vhSaveDevHiddenOwners = function (setObj) {
+        const list = Array.from(setObj || []).map(String);
         try {
-          localStorage.setItem(VH_DEV_HIDDEN_OWNERS_KEY, JSON.stringify(Array.from(setObj || [])));
+          localStorage.setItem(VH_DEV_HIDDEN_OWNERS_KEY, JSON.stringify(list));
+        } catch {}
+        try {
+          if (typeof db !== "undefined" && db) {
+            db.collection("platformConfig").doc("settlement").set({
+              devHiddenOwners: list,
+              updatedAt: Date.now()
+            }, { merge: true }).catch(() => {});
+          }
         } catch {}
       };
 
@@ -11736,26 +11775,34 @@
         window.vhRenderDeveloperHome();
       };
 
-      window.vhDevHideOwner = function (docKey, ev) {
+      window.vhDevHideOwner = function (docKey, ev, reopenDash = false) {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (!isDev() || !docKey) return;
         const hidden = window.vhGetDevHiddenOwners();
         hidden.add(String(docKey));
         window.vhSaveDevHiddenOwners(hidden);
-        if (typeof closeModal === "function") closeModal();
+        if (reopenDash && typeof window.vhOpenDeveloperDashboard === "function") {
+          window.vhOpenDeveloperDashboard();
+        } else if (typeof closeModal === "function") {
+          closeModal();
+        }
         window.vhRenderDeveloperHome();
-        if (typeof showToast === "function") showToast("Shop moved to Removed tab (Developer view only — no data deleted).");
+        if (typeof showToast === "function") showToast("Shop moved to Ignored / Closed ✕ tab (Developer view only — no data deleted).");
       };
 
-      window.vhDevRestoreOwner = function (docKey, ev) {
+      window.vhDevRestoreOwner = function (docKey, ev, reopenDash = false) {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (!isDev() || !docKey) return;
         const hidden = window.vhGetDevHiddenOwners();
         hidden.delete(String(docKey));
         window.vhSaveDevHiddenOwners(hidden);
-        if (typeof closeModal === "function") closeModal();
+        if (reopenDash && typeof window.vhOpenDeveloperDashboard === "function") {
+          window.vhOpenDeveloperDashboard();
+        } else if (typeof closeModal === "function") {
+          closeModal();
+        }
         window.vhRenderDeveloperHome();
-        if (typeof showToast === "function") showToast("Shop restored to Active Shops.");
+        if (typeof showToast === "function") showToast("Shop returned to Main Active Shops list.");
       };
 
       window.vhRenderDeveloperHome = function () {
@@ -11800,7 +11847,7 @@
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   <span class="role-pill">${cyc.locked ? "LOCKED" : (cyc.inGrace ? "1d GRACE" : `Day ${cyc.elapsedDays}/15`)}</span>
                   ${isRemovedTab
-                    ? `<button type="button" class="btn btn-ok" style="flex:none;padding:4px 9px;font-size:0.72rem;" onclick="vhDevRestoreOwner('${esc(o.docKey)}', event)">Restore</button>`
+                    ? `<button type="button" class="btn btn-ok" style="flex:none;padding:4px 9px;font-size:0.72rem;" onclick="vhDevRestoreOwner('${esc(o.docKey)}', event)">↩ Return to Main</button>`
                     : `<button type="button" class="btn btn-danger" style="flex:none;padding:4px 8px;font-size:0.76rem;font-weight:900;" title="Move to Removed tab (Developer view only)" onclick="vhDevHideOwner('${esc(o.docKey)}', event)">✕</button>`
                   }
                 </div>
@@ -11813,7 +11860,7 @@
               </div>
             </div>
           `;
-        }).join("") : `<p class="meta-line">${vhDevHomeTab === "removed" ? "No removed shops in Developer view." : "No Shop Owners found."}</p>`;
+        }).join("") : `<p class="meta-line">${vhDevHomeTab === "removed" ? "No ignored / closed shops in this tab." : "No Shop Owners found."}</p>`;
 
         homeEl.innerHTML = `
           <div class="heading">
@@ -11826,7 +11873,7 @@
           </div>
           <div class="seg-tabs" style="margin:8px 0 10px;">
             <button type="button" class="seg-btn ${vhDevHomeTab === "active" ? "active" : ""}" onclick="vhDevSwitchHomeTab('active')">Active Shops (${activeOwners.length})</button>
-            <button type="button" class="seg-btn ${vhDevHomeTab === "removed" ? "active" : ""}" onclick="vhDevSwitchHomeTab('removed')">Removed ✕ (${removedOwners.length})</button>
+            <button type="button" class="seg-btn ${vhDevHomeTab === "removed" ? "active" : ""}" onclick="vhDevSwitchHomeTab('removed')">Ignored / Closed ✕ (${removedOwners.length})</button>
           </div>
           <div class="search-bar">
             <input id="vhDevOwnerSearch" value="${esc(q)}" placeholder="Search store name, @handle, phone, city..." oninput="vhRenderDeveloperHome()" />
