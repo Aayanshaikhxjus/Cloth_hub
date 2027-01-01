@@ -5445,16 +5445,19 @@
         shell.style.display = "none";
         return;
       }
-      gate.style.display = "none";
-      shell.style.display = "block";
-
       const isOwner = sessionUser.role === "owner";
       if (isOwner && typeof window.vhHasAcceptedOwnerTerms === "function" && !window.vhHasAcceptedOwnerTerms(sessionUser)) {
+        gate.style.display = "none";
+        shell.style.display = "none";
         window.vhShowOwnerTermsGate();
+        return;
       } else {
         const og = document.getElementById("vhOwnerTermsGate");
         if (og) og.style.display = "none";
       }
+
+      gate.style.display = "none";
+      shell.style.display = "block";
       document.getElementById("rolePill").textContent = isOwner ? "Shop Owner" : "Customer";
 
       document.getElementById("customerExploreView").style.display = isOwner ? "none" : "block";
@@ -7566,7 +7569,7 @@
     // Uses Memory + sessionStorage + localStorage + sessionUser so buttons ALWAYS work
     // even inside content:// previews, restricted WebViews, or private browsing.
     const VH_TERMS_ACCEPTED_KEY = "vh_terms_accepted_v22";
-    const VH_OWNER_TERMS_PREFIX = "vh_owner_terms_accepted_v24_";
+    const VH_OWNER_TERMS_PREFIX = "vh_owner_terms_accepted_v21_";
     window.__vhMemGeneralTerms = window.__vhMemGeneralTerms || null;
     window.__vhMemOwnerTerms = window.__vhMemOwnerTerms || {};
 
@@ -7607,7 +7610,7 @@
     window.vhHasAcceptedOwnerTerms = function (acc) {
       const u = acc || (typeof sessionUser !== "undefined" ? sessionUser : null);
       if (!u || u.role !== "owner") return true;
-      if (u.ownerTermsAccepted === true) return true;
+      if (u.ownerTermsAcceptedV21 === true) return true;
       const key = window.vhGetOwnerTermsKey(u);
       if (window.__vhMemOwnerTerms[key] && window.__vhMemOwnerTerms[key].accepted === true) return true;
       const parsed = vhReadStoredJson(key);
@@ -7682,6 +7685,7 @@
       vhWriteStoredJson(key, rec);
       if (u && u.role === "owner") {
         u.ownerTermsAccepted = true;
+        u.ownerTermsAcceptedV21 = true;
         u.ownerTermsAcceptedAt = rec.acceptedAt;
         try { saveJson(SESSION_KEY, u); } catch {}
         if (typeof persistAccount === "function") {
@@ -7779,7 +7783,11 @@
     setTimeout(() => {
       const sp = document.getElementById("splashScreen");
       if (sp) sp.classList.add("hide");
-      if (!window.vhHasAcceptedTerms()) window.vhShowTermsGate();
+      if (!window.vhHasAcceptedTerms()) {
+        window.vhShowTermsGate();
+      } else if (typeof sessionUser !== "undefined" && sessionUser && sessionUser.role === "owner" && !window.vhHasAcceptedOwnerTerms(sessionUser)) {
+        window.vhShowOwnerTermsGate();
+      }
     }, 900);
   </script>
 
