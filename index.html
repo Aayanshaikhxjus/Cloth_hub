@@ -11778,6 +11778,16 @@
       window.vhDevHideOwner = function (docKey, ev, reopenDash = false) {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (!isDev() || !docKey) return;
+        const ownerObj = (typeof accountsMap === "object" && accountsMap && accountsMap[docKey]) ? accountsMap[docKey] : null;
+        const shopLabel = ownerObj ? `${ownerObj.storeName || ownerObj.name || ownerObj.id} (${ownerObj.id || docKey})` : String(docKey);
+
+        const c1 = confirm(`Confirmation 1 of 3:\nMove "${shopLabel}" to the Ignored / Closed ✕ tab?`);
+        if (!c1) return;
+        const c2 = confirm(`Confirmation 2 of 3:\nThis hides "${shopLabel}" from your main Active Shops list (Developer view only — no shop data is deleted). Continue?`);
+        if (!c2) return;
+        const c3 = confirm(`Confirmation 3 of 3 (Final):\nConfirm moving "${shopLabel}" to Ignored / Closed ✕ tab now? (You can return it to Main anytime.)`);
+        if (!c3) return;
+
         const hidden = window.vhGetDevHiddenOwners();
         hidden.add(String(docKey));
         window.vhSaveDevHiddenOwners(hidden);
