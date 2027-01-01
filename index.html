@@ -11775,54 +11775,73 @@
         window.vhRenderDeveloperHome();
       };
 
+      function vhGetOrCreateDevCrossOverlay() {
+        let ov = document.getElementById("vhDevCrossConfirmOverlay");
+        if (!ov) {
+          ov = document.createElement("div");
+          ov.id = "vhDevCrossConfirmOverlay";
+          ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,0.78);display:none;align-items:center;justify-content:center;padding:16px;";
+          ov.innerHTML = `<div id="vhDevCrossConfirmBox" style="background:var(--surface,#fff);color:var(--text,#111);border:2px solid var(--danger-text,#dc2626);border-radius:14px;max-width:420px;width:100%;padding:18px;display:grid;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,0.4);"></div>`;
+          document.body.appendChild(ov);
+        }
+        return ov;
+      }
+
+      window.vhCloseDevCrossOverlay = function () {
+        const ov = document.getElementById("vhDevCrossConfirmOverlay");
+        if (ov) ov.style.display = "none";
+      };
+
       window.vhDevHideOwnerStep = function (docKey, step, reopenDash = false) {
-        if (!isDev() || !docKey) return;
+        if (!sessionUser || sessionUser.role !== "developer" || !docKey) return;
         const ownerObj = (typeof accountsMap === "object" && accountsMap && accountsMap[docKey]) ? accountsMap[docKey] : null;
         const shopLabel = ownerObj ? `${ownerObj.storeName || ownerObj.name || ownerObj.id} (${ownerObj.id || docKey})` : String(docKey);
         const safeKey = esc(String(docKey));
         const rd = reopenDash ? "true" : "false";
-        const cancelAction = reopenDash ? "vhOpenDeveloperDashboard()" : "closeModal()";
+        const ov = vhGetOrCreateDevCrossOverlay();
+        const box = document.getElementById("vhDevCrossConfirmBox");
+        if (!ov || !box) return;
+
+        let title = "";
+        let msg = "";
+        let sub = "";
+        let nextBtnHtml = "";
 
         if (step === 1) {
-          openModal(`
-            <div class="title-text">Confirmation 1 of 3</div>
-            <div class="banner-warn banner-box">Move <strong>${esc(shopLabel)}</strong> to the <strong>Ignored / Closed ✕</strong> tab?</div>
-            <div class="meta-line">Step 1/3: Tap Continue to proceed to the next confirmation.</div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-danger" onclick="vhDevHideOwnerStep('${safeKey}', 2, ${rd})">Yes, Continue (1/3)</button>
-              <button type="button" class="btn" onclick="${cancelAction}">Cancel</button>
-            </div>
-          `);
-          return;
+          title = "Confirmation 1 of 3";
+          msg = `Move <strong>${esc(shopLabel)}</strong> to the <strong>Ignored / Closed ✕</strong> tab?`;
+          sub = "Step 1 of 3: Tap Confirm (1/3) to continue.";
+          nextBtnHtml = `<button type="button" class="btn btn-danger" onclick="vhDevHideOwnerStep('${safeKey}', 2, ${rd})">Confirm (1/3)</button>`;
+        } else if (step === 2) {
+          title = "Confirmation 2 of 3";
+          msg = `This will hide <strong>${esc(shopLabel)}</strong> from your main <strong>Active Shops</strong> list.`;
+          sub = "Step 2 of 3: Developer view only — no shop data, catalog, or orders will be deleted.";
+          nextBtnHtml = `<button type="button" class="btn btn-danger" onclick="vhDevHideOwnerStep('${safeKey}', 3, ${rd})">Confirm (2/3)</button>`;
+        } else {
+          title = "Confirmation 3 of 3 (Final)";
+          msg = `Final confirmation: Move <strong>${esc(shopLabel)}</strong> to <strong>Ignored / Closed ✕</strong> tab now?`;
+          sub = "Step 3 of 3: You can return this shop to Main Active Shops anytime.";
+          nextBtnHtml = `<button type="button" class="btn btn-danger" onclick="vhDevHideOwnerCommit('${safeKey}', ${rd})">Confirm &amp; Move (3/3)</button>`;
         }
-        if (step === 2) {
-          openModal(`
-            <div class="title-text">Confirmation 2 of 3</div>
-            <div class="banner-warn banner-box">This will hide <strong>${esc(shopLabel)}</strong> from your main <strong>Active Shops</strong> list.</div>
-            <div class="meta-line">Developer view only — no shop data, catalog, or orders will be deleted.</div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-danger" onclick="vhDevHideOwnerStep('${safeKey}', 3, ${rd})">Yes, Continue (2/3)</button>
-              <button type="button" class="btn" onclick="${cancelAction}">Cancel</button>
-            </div>
-          `);
-          return;
-        }
-        if (step === 3) {
-          openModal(`
-            <div class="title-text">Confirmation 3 of 3 (Final)</div>
-            <div class="banner-danger banner-box">Final confirmation: Move <strong>${esc(shopLabel)}</strong> to <strong>Ignored / Closed ✕</strong> tab now?</div>
-            <div class="meta-line">You can return this shop to Main Active Shops anytime from the Ignored / Closed ✕ tab.</div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-danger" onclick="vhDevHideOwnerCommit('${safeKey}', ${rd})">Confirm Move (3/3)</button>
-              <button type="button" class="btn" onclick="${cancelAction}">Cancel</button>
-            </div>
-          `);
-          return;
-        }
+
+        box.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="title-text" style="color:var(--danger-text,#dc2626);">${title}</div>
+            <span class="role-pill">${step} / 3</span>
+          </div>
+          <div class="banner-box ${step === 3 ? "banner-danger" : "banner-warn"}">${msg}</div>
+          <div class="meta-line">${sub}</div>
+          <div class="btn-row" style="padding-top:2px;">
+            ${nextBtnHtml}
+            <button type="button" class="btn" onclick="vhCloseDevCrossOverlay()">Cancel</button>
+          </div>
+        `;
+        ov.style.display = "flex";
       };
 
       window.vhDevHideOwnerCommit = function (docKey, reopenDash = false) {
-        if (!isDev() || !docKey) return;
+        if (!sessionUser || sessionUser.role !== "developer" || !docKey) return;
+        window.vhCloseDevCrossOverlay();
         const hidden = window.vhGetDevHiddenOwners();
         hidden.add(String(docKey));
         window.vhSaveDevHiddenOwners(hidden);
@@ -11836,8 +11855,11 @@
       };
 
       window.vhDevHideOwner = function (docKey, ev, reopenDash = false) {
-        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-        if (!isDev() || !docKey) return;
+        if (ev) {
+          if (typeof ev.preventDefault === "function") ev.preventDefault();
+          if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        }
+        if (!sessionUser || sessionUser.role !== "developer" || !docKey) return;
         window.vhDevHideOwnerStep(String(docKey), 1, Boolean(reopenDash));
       };
 
