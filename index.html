@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 2.1</title>
+  <title>ClothHub — Version 2.4</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -1871,15 +1871,261 @@
       flex-shrink: 0;
     }
 
+  
+    /* === ClothHub v2.4: Full-Screen Owner Profile, Cart, Exchange Refund & Statement Styles === */
+    body.vh-fs-open {
+      overflow: hidden !important;
+    }
+    .vh-fs-profile {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: 100vw !important;
+      max-height: 100dvh !important;
+      background: var(--bg);
+      z-index: 95;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .vh-fs-profile.open {
+      display: flex !important;
+    }
+    .vh-fs-header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .vh-fs-back {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1.15rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .vh-fs-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 14px 96px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .vh-cart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 9px;
+    }
+    .vh-bill-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 5px;
+      font-size: 0.84rem;
+    }
+    .vh-bill-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .vh-bill-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.96rem;
+      font-weight: 900;
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+      margin-top: 2px;
+    }
+    .vh-exch-builder {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .vh-preset-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .vh-preset-row input[type="checkbox"] {
+      width: auto;
+      accent-color: var(--accent);
+    }
+    .vh-custom-reason-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .vh-exch-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .vh-exch-chip.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    @keyframes vhRedBlinkAlert {
+      0%, 100% {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+        background: rgba(254, 226, 226, 0.55);
+      }
+      50% {
+        border-color: #fca5a5 !important;
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+        background: var(--surface);
+      }
+    }
+    .vh-proof-missing-blink {
+      border: 2px solid #dc2626 !important;
+      animation: vhRedBlinkAlert 1.05s infinite !important;
+    }
+    .vh-stmt-exchange-card {
+      background: var(--warn-bg);
+      border: 1.5px solid var(--warn-text);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.8rem;
+    }
+    .vh-seg-3 {
+      grid-template-columns: 1fr 1fr 1fr !important;
+    }
+
+  
+    /* === ClothHub v2.4 Day-15 Backup & Day-16 App Lock Styles === */
+    .vh-shop-off-tag {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      display: inline-block;
+      margin-top: 4px;
+    }
+    .vh-day16-lock-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.82);
+      z-index: 9990;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .vh-day16-lock-overlay.open {
+      display: flex;
+    }
+    .vh-day16-box {
+      background: var(--surface);
+      border: 2px solid #dc2626;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+
+  
+    /* === ClothHub v2.4 Dual Timelines, Color Indicators & Contact Developer Styles === */
+    .vh-tl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      border: 1px solid transparent;
+    }
+    .vh-tl-green { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .vh-tl-yellow-light { background: #fef9c3; color: #a16207; border-color: #fde047; }
+    .vh-tl-yellow-full { background: #fef08a; color: #854d0e; border-color: #eab308; }
+    .vh-tl-red { background: #fee2e2; color: #b91c1c; border-color: #f87171; animation: vhRedBlinkAlert 1.1s infinite; }
+    .vh-tl-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: grid;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .vh-red-action-bar {
+      background: #dc2626;
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      animation: vhRedBlinkAlert 1.15s infinite;
+    }
+    .vh-red-action-bar.show { display: flex; }
+
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 2.1</div>
+  <div class="app-version-bar" id="appVersionBar">Version 2.4</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 2.1</div>
+    <div class="splash-version-pill">Version 2.4</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -1901,13 +2147,14 @@
       </div>
 
       <div class="vh-tg-box" id="vhTgScrollBox">
-        <div style="font-weight:800;">Clothing-Only Boutique Marketplace &amp; Partner Terms</div>
+        <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
         <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
-        <p><strong>2. Variable Platform Fee:</strong> Platform fees per completed order are slab-based according to outfit price, not fixed.</p>
-        <p><strong>3. 15-Day Settlement Cycle:</strong> Shop owners settle accumulated platform fees every 15 days with payment proof. After 15 days, new orders lock until developer approval (call first outside the payout window).</p>
-        <p><strong>4. Backup &amp; Reset:</strong> Owners should export old records and reset periodically while live orders continue.</p>
-        <p><strong>5. UPI &amp; Account Responsibility:</strong> Customer payments go directly to the shop owner's UPI ID. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
-        <p class="meta-line">For signed handover agreements (English, Hindi, Marathi, Hinglish), use the full agreement document provided by the developer.</p>
+        <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add products to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em> (no separate delivery charge line).</p>
+        <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> On normal orders, the slab-based Marketplace Fee goes to the platform/developer and is added to the 15-day fee ledger. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements).</p>
+        <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items carry <em>Exchange Available</em> within <strong>3 days (72 hours)</strong> of delivery. Cash returns are not available. Exchange Orders cannot be rejected by the owner.</p>
+        <p><strong>5. Old Cloth vs New Cloth Price Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via UPI QR scanner + proof. Missing proof triggers a red-blink alert.</p>
+        <p><strong>6. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until payment is confirmed (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally. Manual PDF backup anytime does not reset either timeline.</p>
+        <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen for browsing and exchanges. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash on Delivery &amp; No Cash Return)</strong>. Customer payments go directly to the shop owner's UPI ID, and any exchange refund difference is sent via UPI QR + payment proof. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
       </div>
 
       <label class="vh-tg-check" for="vhTgCheckbox">
@@ -2113,6 +2360,10 @@
 
     <main class="container">
       <div id="vh15DayTopBanner" class="banner-danger banner-box vh-cycle-banner vh-blink" onclick="vhOpenRupeeLedgerModal()"></div>
+      <div id="vhV23RedActionBar" class="vh-red-action-bar">
+        <span id="vhV23RedActionText">Backup &amp; Reset Pending</span>
+        <button type="button" class="btn" style="flex:none;padding:5px 10px;background:#fff;color:#b91c1c;" onclick="vhV23SaveAndResetData()">Save Data &amp; Reset (PDF)</button>
+      </div>
       <!-- TAB 1: Customer Explore OR Owner Orders -->
       <section id="tab-primary" class="section active">
         <div id="customerExploreView">
@@ -2135,9 +2386,10 @@
             <span>Orders &amp; Store Visits</span>
             <span class="meta-line" id="ownerOrdersSummaryText"></span>
           </div>
-          <div class="seg-tabs" style="margin-bottom:10px;">
-            <button type="button" class="seg-btn active" id="ownerHomeTabOnline" onclick="vhV21SwitchHomeOrderTab('owner', 'online')">Online Orders (<span id="ownerOnlineTabCnt">0</span>)</button>
-            <button type="button" class="seg-btn" id="ownerHomeTabVisit" onclick="vhV21SwitchHomeOrderTab('owner', 'visit')">Store Visits (<span id="ownerVisitTabCnt">0</span>)</button>
+          <div class="seg-tabs vh-seg-3" style="margin-bottom:10px;">
+            <button type="button" class="seg-btn active" id="ownerHomeTabOnline" onclick="vhV21SwitchHomeOrderTab('owner', 'online')">Online (<span id="ownerOnlineTabCnt">0</span>)</button>
+            <button type="button" class="seg-btn" id="ownerHomeTabVisit" onclick="vhV21SwitchHomeOrderTab('owner', 'visit')">Visits (<span id="ownerVisitTabCnt">0</span>)</button>
+            <button type="button" class="seg-btn" id="ownerHomeTabExchange" onclick="vhV21SwitchHomeOrderTab('owner', 'exchange')">Exchange (<span id="ownerExchangeTabCnt">0</span>)</button>
           </div>
           <div id="ownerPendingAlertBanner" class="banner-warn banner-box" style="display:none;margin-bottom:10px;"></div>
           <div id="shopOrdersList"></div>
@@ -2158,6 +2410,15 @@
       <section id="tab-saved" class="section">
         <h2 class="heading">Saved Products</h2>
         <div class="grid" id="savedOutfitsGrid"></div>
+      </section>
+
+      <!-- TAB CART (Customer Cart — Single-Item Checkout, No Delivery Line) -->
+      <section id="tab-cart" class="section">
+        <div class="heading">
+          <span>My Cart</span>
+          <span class="meta-line" id="vhCartSummaryMeta">Buy items one at a time</span>
+        </div>
+        <div id="vhCartListBox"></div>
       </section>
 
       <!-- TAB 3 (Customer Orders) OR Owner Catalog -->
@@ -2216,7 +2477,7 @@
           </div>
 
           <div>
-            <label class="field-lbl">Online Price (₹) — Owner sirf apna price daalega</label>
+            <label class="field-lbl">Online Price (₹) — Owner enters only their base price</label>
             <input id="outfitOnlinePrice" type="number" min="1" placeholder="e.g. 1699" oninput="vhSyncAddFeePreview()" required />
             <input id="outfitStorePrice" type="hidden" value="0" />
           </div>
@@ -2229,7 +2490,7 @@
               <span>Customer Final Price (Total)</span>
               <strong id="vhPrevFinalPrice">₹0</strong>
             </div>
-            <div class="meta-line">Note: Yeh platform fee owner ko nahi bharni; publish hote hi lock ho jayegi aur kabhi edit nahi ho sakti.</div>
+            <div class="meta-line">Note: This platform fee is auto-locked when published and cannot be edited later.</div>
           </div>
 
           <div>
@@ -2250,6 +2511,19 @@
           <label class="field-lbl">Upload up to 10 photos</label>
           <input id="outfitPhotos" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple onchange="handlePhotoPreview(event)" />
           <div class="thumbs" id="photoPreview"></div>
+          <div class="vh-exch-builder" id="vhAddExchangeBuilder">
+            <label class="field-lbl">Exchange Policy (No Cash Return)</label>
+            <div class="two-col" style="margin-top:2px;">
+              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="EXCHANGE_AVAILABLE" checked onchange="vhV22ToggleAddReasons()" /> Exchange Available (3 Days)</label>
+              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="RETURN_NOT_AVAILABLE" onchange="vhV22ToggleAddReasons()" /> Return Not Available</label>
+            </div>
+            <div id="vhAddExchangeReasonsWrap" style="display:grid;gap:6px;">
+              <label class="field-lbl">Exchange Reasons (Tick presets or tap '+' to add as many as you want)</label>
+              <div id="vhAddPresetReasons" style="display:grid;gap:5px;"></div>
+              <div id="vhAddCustomReasons" style="display:grid;gap:6px;"></div>
+              <button type="button" class="btn" style="width:fit-content;" onclick="vhV22AddCustomReasonInput('')">+ Add Reason</button>
+            </div>
+          </div>
           <button type="submit" class="btn btn-primary" id="publishOutfitBtn">Publish Outfit</button>
         </form>
       </section>
@@ -2386,6 +2660,20 @@
     </div>
   </div>
 
+
+  <!-- Full-Screen Owner Profile / Shop Catalog Overlay (v2.4) -->
+  <div id="vhOwnerProfileFullView" class="vh-fs-profile" aria-hidden="true">
+    <div class="vh-fs-header">
+      <button type="button" class="vh-fs-back" onclick="vhV22CloseOwnerProfile()" aria-label="Back">&larr;</button>
+      <div style="min-width:0;flex:1;">
+        <div id="vhFsShopTitle" class="title-text" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Shop Profile</div>
+        <div id="vhFsShopSub" class="meta-line" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      </div>
+      <button type="button" class="icon-btn" id="vhFsFollowBtn" style="display:none;">+ Follow</button>
+    </div>
+    <div class="vh-fs-body" id="vhFsProfileBody"></div>
+  </div>
+
   <!-- Firebase Compat SDKs (App + Auth + Firestore + Analytics) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2403,7 +2691,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v2.1";
+    const APP_VERSION = "v2.4";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -7110,37 +7398,32 @@
         const su = typeof sessionUser !== "undefined" ? sessionUser : window.sessionUser;
         if (!su) return;
         const done = getDoneOrdersForUser();
-        const rowsHtml = done.length
-          ? done.map((o) => `
-              <tr>
-                <td>${o.id || ""}</td>
-                <td>${o.outfitTitle || ""}</td>
-                <td>${o.size || ""}</td>
-                <td>₹${o.price || 0}</td>
-                <td>${o.status || ""}</td>
-                <td>${o.createdAt || ""}</td>
-              </tr>
-            `).join("")
-          : `<tr><td colspan="6">No completed/closed orders to export.</td></tr>`;
-
-        const win = window.open("", "_blank", "noopener,noreferrer");
-        if (!win) {
-          alert("Print/PDF window blocked. Please allow pop-ups or use browser Print -> Save as PDF.");
-          return;
+        const today = new Date().toISOString().slice(0, 10);
+        const lines = [
+          "Order ID      | Type     | Amount   | Status           | Date                 | Item",
+          "---------------------------------------------------------------------------------------------"
+        ];
+        done.forEach((o) => {
+          lines.push([
+            String(o.id || "").padEnd(13).slice(0, 13),
+            (o.isExchange ? "EXCHANGE" : "NORMAL").padEnd(8),
+            ("Rs." + Number(o.orderTotal || o.price || 0).toFixed(0)).padEnd(8),
+            String(o.status || "").padEnd(16).slice(0, 16),
+            String(o.createdAt || "").padEnd(20).slice(0, 20),
+            String(o.outfitTitle || "").slice(0, 22)
+          ].join(" | "));
+        });
+        lines.push("---------------------------------------------------------------------------------------------");
+        lines.push(`Total Records: ${done.length}`);
+        if (typeof window.vhGenerateAndDownloadPdf === "function") {
+          window.vhGenerateAndDownloadPdf(
+            `ClothHub_Backup_${String(su.id || "user").replace("@", "")}_${today}.pdf`,
+            `ClothHub - ${su.role === "owner" ? "Shop Owner" : "Customer"} Order Backup`,
+            `Account: ${su.name || ""} (${su.id || ""})  |  Date: ${today}`,
+            lines
+          );
+          if (typeof showToast === "function") showToast("PDF backup downloaded!");
         }
-        win.document.write(`<!DOCTYPE html><html><head><title>ClothHub Backup</title><style>
-          body{font-family:Arial,sans-serif;padding:20px;color:#111;}
-          h2{margin-bottom:6px;} p{color:#555;font-size:13px;}
-          table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px;}
-          th,td{border:1px solid #ccc;padding:7px;text-align:left;}
-          th{background:#f3f4f6;}
-        </style></head><body>
-          <h2>ClothHub — ${su.role === "owner" ? "Shop Owner" : "Customer"} Order Backup</h2>
-          <p>Account: ${su.name || ""} (${su.id || ""}) · Exported: ${new Date().toLocaleString()}</p>
-          <table><thead><tr><th>Order ID</th><th>Item</th><th>Size</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-          <script>window.onload=function(){window.print();};<\/script>
-        </body></html>`);
-        win.document.close();
       };
 
       window.vhDeleteOldDoneOrders = async function () {
@@ -7189,7 +7472,7 @@
         window._vhPendingCleanupResume = typeof resumeFn === "function" ? resumeFn : null;
         openModal(`
           <div class="title-text">15-Din Backup &amp; Cleanup</div>
-          <p class="meta-line">15 din poore ho gaye hain. Aage badhne se pehle apne completed/closed orders (${doneCount}) ka PDF backup le lein, phir sirf apne side ke purane done orders delete karein (active orders aur doosre side ka record safe rahega).</p>
+          <p class="meta-line">15 days have been completed. Before continuing, please save a backup of your completed/closed orders (${doneCount}) and delete old completed records from your side (active orders stay safe).</p>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhExportDoneOrdersPdf()">1. Export Data (PDF)</button>
             <button type="button" class="btn btn-danger" onclick="vhDeleteOldDoneOrders()">2. Delete Old Data to Continue</button>
@@ -7226,7 +7509,7 @@
 
 
     // --- First-Launch Terms & Conditions Gate ---
-    const VH_TERMS_ACCEPTED_KEY = "vh_terms_accepted_v21";
+    const VH_TERMS_ACCEPTED_KEY = "vh_terms_accepted_v22";
 
     window.vhHasAcceptedTerms = function () {
       try {
@@ -7281,15 +7564,17 @@
         }
       } catch {}
       openModal(`
-        <div class="title-text">Terms &amp; Conditions</div>
+        <div class="title-text">Terms &amp; Conditions (v2.4)</div>
         <div class="meta-line">${acceptedText}</div>
-        <div class="vh-tg-box" style="max-height:52vh;">
-          <div style="font-weight:800;">Clothing-Only Boutique Marketplace &amp; Partner Terms</div>
-          <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
-          <p><strong>2. Variable Platform Fee:</strong> Platform fees per completed order are slab-based according to outfit price, not fixed.</p>
-          <p><strong>3. 15-Day Settlement Cycle:</strong> Shop owners settle accumulated platform fees every 15 days with payment proof. After 15 days, new orders lock until developer approval (call first outside the payout window).</p>
-          <p><strong>4. Backup &amp; Reset:</strong> Owners should export old records and reset periodically while live orders continue.</p>
-          <p><strong>5. UPI &amp; Account Responsibility:</strong> Customer payments go directly to the shop owner's UPI ID. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
+        <div class="vh-tg-box" style="max-height:56vh;">
+          <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
+          <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers.</p>
+          <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add items to Cart and buy one item at a time. Bill shows <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em> (no Delivery line).</p>
+          <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> Normal order Marketplace Fee goes to the Developer. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements and never added to fee totals).</p>
+          <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items allow Exchange within <strong>3 days (72 hours)</strong> of delivery. No cash return; owners cannot reject exchange requests.</p>
+          <p><strong>5. Old Cloth vs New Cloth Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via Confirm Popup → Agree → UPI QR Scanner → Proof upload. Missing proof triggers red-blink alert on owner card and shows <em>Paid — Check UPI App (Proof Pending)</em> to customer.</p>
+          <p><strong>6. 15-Day Settlement &amp; Date-Range Statements:</strong> Owners settle normal-order fees every 15 days. Both Owner and Developer can select From–To dates and download PDF statements.</p>
+          <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen. Payments go directly to the shop owner's UPI ID.</p>
         </div>
         <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
       `);
@@ -7849,7 +8134,7 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v2.1";
+          const want = (su.role === "owner" ? "Shop Owner" : "Customer") + " · v2.4";
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
@@ -10303,20 +10588,20 @@
               <div class="meta-line">Owner: <strong>₹${oNet}</strong> | Platform Fee: <strong>₹${oFee}</strong> (Locked)</div>
             </div>
           `;
-        }).join("") || `<p class="meta-line">Abhi koi order ledger mein nahi hai.</p>`;
+        }).join("") || `<p class="meta-line">No orders in the ledger yet.</p>`;
 
         openModal(`
           <div class="title-text">₹ Ledger — ${esc(ownerLive.storeName || ownerLive.id)}</div>
           <div class="banner-box ${cyc.locked ? "banner-danger vh-blink" : (cyc.inGrace ? "banner-warn vh-blink" : (cyc.proofPendingVerify ? "banner-ok" : "banner-info"))}">
             ${cyc.locked
-              ? "Pay the 15 days app fee and continue this app — New orders locked (Purane orders safe)"
+              ? "Pay the 15-day platform fee to continue — New orders are locked (existing orders remain safe)"
               : (cyc.inGrace
                   ? ((sub && sub.rejectReason)
                       ? `1-Day Grace Active — Problem: <strong>${esc(sub.rejectReason)}</strong>. Dobara payment NA karein, 24 ghante mein sahi proof upload karein warna app bandh hogi.`
-                      : "1-Day Grace Active — Aapne payment screenshot nahi daala tha. Dobara payment NA karein, 24 ghante mein sirf proof upload karein warna app bandh hogi.")
+                      : "1-Day Grace Active — Payment screenshot was missing. Do NOT pay again; upload proof within 24 hours to avoid lock.")
                   : (cyc.proofPendingVerify
-                      ? `Payment Proof Submitted — Developer verify kar raha hai. App normal chal rahi hai (Cycle Day ${cyc.elapsedDays} / 15).`
-                      : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} din baaki`
+                      ? `Payment Proof Submitted — Under developer verification. App is running normally (Cycle Day ${cyc.elapsedDays} / 15).`
+                      : `Cycle Day ${cyc.elapsedDays} / 15 · ${cyc.daysLeft} days left`
                     )
                 )
             }
@@ -10356,7 +10641,7 @@
                   ? `<button type="button" class="btn btn-primary" onclick="vhOpenOwnerFeePayModal(${led.d15.feeSum || led.all.feeSum}, false)">Pay Platform Fee (₹${led.d15.feeSum || led.all.feeSum})</button>`
                   : `${callDevHref
                       ? `<a class="btn-link btn-ok" href="${callDevHref}">📞 Call Developer (10m Emergency Unlock)</a>`
-                      : `<button type="button" class="btn btn-warn" onclick="alert('Payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) ke bahar hai. Developer ko call karke 10-min Emergency Unlock maangein.')">Outside Payout Time — Call Developer</button>`
+                      : `<button type="button" class="btn btn-warn" onclick="alert('Outside payout window (${esc(cfg.payoutStart)} - ${esc(cfg.payoutEnd)}) Please call the developer to request a 10-minute emergency unlock.')">Outside Payout Time — Call Developer</button>`
                     }`
                 )
             }
@@ -10595,7 +10880,7 @@
             sessionStorage.setItem(DEV_SESSION_KEY, JSON.stringify({ uid, email }));
             document.getElementById("authGate").style.display = "none";
             document.getElementById("appShell").style.display = "block";
-            document.getElementById("rolePill").textContent = "Developer · v2.1";
+            document.getElementById("rolePill").textContent = "Developer · v2.4";
             refreshRupeeHeaderAndBanner();
             showToast("Developer login verified!");
             window.vhOpenDeveloperDashboard();
@@ -10992,7 +11277,7 @@
 
         const initConfirmedSum = scopedRows.filter((r) => r.mode === "Confirmed").reduce((s, r) => s + Number(r.amount || 0), 0);
         openModal(`
-          <div class="title-text">${esc(title)} (v2.1)</div>
+          <div class="title-text">${esc(title)} (v2.4)</div>
           <div class="two-col">
             <div>
               <label class="field-lbl">From Date</label>
@@ -11018,7 +11303,7 @@
               <option value="">All Stores (${owners.length})</option>
               ${owners.map((o) => `<option value="${esc(o.docKey)}">${esc(o.storeName || o.name || o.id)} (${esc(o.id)})</option>`).join("")}
             </select>
-          ` : `<div class="banner-info banner-box">Store Statement — aapke har fee payment, Developer confirmation, rejection aur cycle reset ka poora record</div>`}
+          ` : `<div class="banner-info banner-box">Store Statement — complete record of your fee payments, confirmations, rejections, and cycle resets</div>`}
           <div id="vhStmtSummaryLine" class="meta-line">Entries: <strong>${scopedRows.length}</strong> · Confirmed Paid Total: <strong>₹${initConfirmedSum}</strong></div>
           <div id="vhStmtListBox" class="vh-ledger-log" style="max-height:320px;">${renderStatementEntriesHtml(scopedRows)}</div>
           <div class="btn-row">
@@ -11357,7 +11642,7 @@
         const da = document.getElementById("vhDevAccountView");
         if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
 
-        document.getElementById("rolePill").textContent = "Developer · v2.1";
+        document.getElementById("rolePill").textContent = "Developer · v2.4";
         const rBtn = document.getElementById("vhRupeeLedgerBtn");
         if (rBtn) rBtn.classList.add("show");
 
@@ -11388,6 +11673,2135 @@
       setTimeout(() => {
         if (isDev()) applyDeveloper2TabShell();
       }, 400);
+    })();
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // ClothHub v2.4 Engine:
+    // - Add to Cart + Bottom Cart Tab + Single-Item Checkout (No Delivery Line)
+    // - Exchange Available / Return Not Available (5 Presets + Unlimited '+' Reasons)
+    // - 3-Day Exchange Flow + Close (X) -> Full-Screen Owner Catalog
+    // - Old Cloth vs New Cloth Price Diff + Verified Refund Flow (QR + Proof + Red-Blink Alert)
+    // - Marketplace Fee Routing (Normal -> Developer, Exchange -> Owner, ₹0 Dev Fee)
+    // - Separate Exchange Orders in Statement + Owner/Developer Date-Range CSV & Print/PDF Export
+    // - Full-Screen Owner Profile Overlay (Fixes Half-Screen Issue)
+    // NOTE: Existing Login / Register / Logout logic is 100% untouched.
+    // =========================================================================
+    (function vhV22UnifiedEngine() {
+      const PRESET_EXCHANGE_REASONS = [
+        "Size did not fit",
+        "Color looked different",
+        "Fabric did not match expectations",
+        "Stitching issue",
+        "Design / pattern did not match"
+      ];
+      const EXCHANGE_WINDOW_MS = 72 * 60 * 60 * 1000;
+      const CART_KEY_PREFIX = "vh_cart_v22_";
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+      function getSU() {
+        return typeof sessionUser !== "undefined" ? sessionUser : window.sessionUser;
+      }
+      function getCartStorageKey() {
+        const su = getSU();
+        return CART_KEY_PREFIX + (su && su.docKey ? su.docKey : "guest");
+      }
+      function getCartItems() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(getCartStorageKey()) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      }
+      function saveCartItems(items) {
+        try { localStorage.setItem(getCartStorageKey(), JSON.stringify(items || [])); } catch {}
+        updateCartBadge();
+      }
+      function updateCartBadge() {
+        const cnt = getCartItems().length;
+        const el = document.getElementById("vhCartTabBadge");
+        if (el) {
+          if (cnt > 0) {
+            el.style.display = "inline-block";
+            el.textContent = String(cnt);
+          } else {
+            el.style.display = "none";
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // A. OWNER ADD-OUTFIT: 5 Preset Checkboxes + Unlimited '+' Custom Boxes
+      // ---------------------------------------------------------------------
+      window.vhV22InitAddReasonsBuilder = function () {
+        const presetWrap = document.getElementById("vhAddPresetReasons");
+        const customWrap = document.getElementById("vhAddCustomReasons");
+        if (!presetWrap || !customWrap) return;
+        if (!presetWrap.dataset.inited) {
+          presetWrap.dataset.inited = "1";
+          presetWrap.innerHTML = PRESET_EXCHANGE_REASONS.map((r, i) => `
+            <label class="vh-preset-row">
+              <input type="checkbox" class="vh-add-preset-cb" data-idx="${i}" checked />
+              <span>${esc(r)}</span>
+            </label>
+          `).join("");
+        }
+        window.vhV22ToggleAddReasons();
+      };
+
+      window.vhV22ToggleAddReasons = function () {
+        const pol = document.querySelector('input[name="outfitExchangePolicy"]:checked')?.value || "EXCHANGE_AVAILABLE";
+        const wrap = document.getElementById("vhAddExchangeReasonsWrap");
+        if (wrap) wrap.style.display = pol === "EXCHANGE_AVAILABLE" ? "grid" : "none";
+      };
+
+      window.vhV22AddCustomReasonInput = function (initialVal = "") {
+        const customWrap = document.getElementById("vhAddCustomReasons");
+        if (!customWrap) return;
+        const row = document.createElement("div");
+        row.className = "vh-custom-reason-row";
+        row.innerHTML = `
+          <input type="text" class="vh-add-custom-reason-inp" placeholder="Enter a custom exchange reason" value="${esc(initialVal)}" />
+          <button type="button" class="btn btn-danger" style="flex:none;padding:7px 10px;" onclick="this.parentElement.remove()">×</button>
+        `;
+        customWrap.appendChild(row);
+      };
+
+      function readOwnerAddExchangeConfig() {
+        const policy = document.querySelector('input[name="outfitExchangePolicy"]:checked')?.value || "EXCHANGE_AVAILABLE";
+        const presetChecked = Array.from(document.querySelectorAll(".vh-add-preset-cb:checked"))
+          .map((cb) => PRESET_EXCHANGE_REASONS[Number(cb.dataset.idx)])
+          .filter(Boolean);
+        const customAdded = Array.from(document.querySelectorAll(".vh-add-custom-reason-inp"))
+          .map((inp) => inp.value.trim())
+          .filter(Boolean);
+        return {
+          policy,
+          exchangeReasons: Array.from(new Set([...presetChecked, ...customAdded]))
+        };
+      }
+
+      // Hook addOutfit to attach exchange policy + reasons onto the newly created outfit
+      const prevAddOutfitV22 = window.addOutfit;
+      if (typeof prevAddOutfitV22 === "function") {
+        window.addOutfit = async function (e) {
+          const cfg = readOwnerAddExchangeConfig();
+          const res = await prevAddOutfitV22.call(this, e);
+          const su = getSU();
+          if (su && su.role === "owner" && Array.isArray(appState.outfits) && appState.outfits[0] && appState.outfits[0].ownerId === su.id) {
+            appState.outfits[0].policy = cfg.policy;
+            appState.outfits[0].exchangeReasons = cfg.exchangeReasons;
+            if (typeof persistState === "function") await persistState();
+            const cw = document.getElementById("vhAddCustomReasons");
+            if (cw) cw.innerHTML = "";
+          }
+          return res;
+        };
+      }
+
+      // ---------------------------------------------------------------------
+      // B. FULL-SCREEN OWNER PROFILE / SHOP CATALOG (Fixes Half-Screen Bug)
+      // ---------------------------------------------------------------------
+      window.vhV22OpenOwnerProfileFullScreen = function (ownerHandle, options = {}) {
+        const su = getSU();
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(ownerHandle) : null) || {
+          id: ownerHandle,
+          storeName: ownerHandle,
+          openTime: "10:00",
+          closeTime: "21:00"
+        };
+        const overlay = document.getElementById("vhOwnerProfileFullView");
+        const titleEl = document.getElementById("vhFsShopTitle");
+        const subEl = document.getElementById("vhFsShopSub");
+        const followBtn = document.getElementById("vhFsFollowBtn");
+        const bodyEl = document.getElementById("vhFsProfileBody");
+        if (!overlay || !bodyEl) return;
+
+        if (overlay.parentElement !== document.body) {
+          document.body.appendChild(overlay);
+        }
+
+        const isOpen = typeof isShopCurrentlyOpen === "function" ? isShopCurrentlyOpen(owner) : true;
+        const st = typeof getStoreStats === "function" ? getStoreStats(ownerHandle) : { outfitCount: 0, followers: 0, avg: null, reviewCount: 0 };
+        const timingStr = `${typeof formatTime12 === "function" ? formatTime12(owner.openTime || "10:00") : (owner.openTime || "10:00")} – ${typeof formatTime12 === "function" ? formatTime12(owner.closeTime || "21:00") : (owner.closeTime || "21:00")}`;
+        const shopOutfits = (appState.outfits || []).filter((o) => o && o.ownerId === ownerHandle);
+        const isFollowing = Boolean(su && Array.isArray(su.following) && su.following.includes(ownerHandle));
+        const isExchangeBrowse = options.mode === "EXCHANGE_BROWSE";
+
+        if (titleEl) titleEl.textContent = owner.storeName || owner.id;
+        if (subEl) subEl.textContent = `${owner.id} · ${isOpen ? "OPEN" : "CLOSED"} (${timingStr})`;
+        if (followBtn) {
+          if (su && su.role === "customer") {
+            followBtn.style.display = "inline-flex";
+            followBtn.textContent = isFollowing ? "Following ✓" : "+ Follow";
+            followBtn.onclick = async () => {
+              if (typeof toggleFollowStore === "function") await toggleFollowStore(ownerHandle);
+              window.vhV22OpenOwnerProfileFullScreen(ownerHandle, options);
+            };
+          } else {
+            followBtn.style.display = "none";
+          }
+        }
+
+        const savedSet = new Set((su && su.savedOutfits) || []);
+        const activeExchOldPrice = Number(options.oldPaidTotal || sessionStorage.getItem("vh_exch_old_total") || 0);
+        const activeExchOldTitle = String(options.oldClothTitle || sessionStorage.getItem("vh_exch_old_title") || "");
+        const activeExchOrderId = String(options.exchangeOrderId || sessionStorage.getItem("vh_exch_order_id") || "");
+
+        bodyEl.innerHTML = `
+          <div class="ig-profile-card" style="margin-bottom:12px;">
+            <div class="ig-left">
+              <div class="title-text">${esc(owner.storeName || owner.id)}</div>
+              <div class="meta-line">${esc(owner.id)} · ${esc(owner.address || "Local Boutique")}</div>
+              <div class="meta-line">Contact: ${esc(owner.phone || "N/A")} · Status: <strong>${isOpen ? "OPEN" : "CLOSED"}</strong></div>
+              <div class="ig-stats">
+                <div class="ig-stat-box"><strong>${st.outfitCount}</strong><span>Outfits</span></div>
+                <div class="ig-stat-box"><strong>${st.followers}</strong><span>Followers</span></div>
+                <div class="ig-stat-box"><strong>${st.avg ? st.avg + " ★ (" + st.reviewCount + ")" : "New ★"}</strong><span>Rating</span></div>
+              </div>
+            </div>
+            <img src="${owner.avatar || (typeof defaultAvatar === "function" ? defaultAvatar(owner.storeName || owner.id) : "")}" class="ig-avatar-right" alt="Logo" />
+          </div>
+
+          ${isExchangeBrowse ? `
+            <div class="banner-warn banner-box" style="margin-bottom:12px;">
+              <strong>Exchange Mode Active</strong> (${esc(activeExchOrderId)} · Old Cloth: ${esc(activeExchOldTitle)} ₹${activeExchOldPrice})<br/>
+              Select any new item from this shop — the exact price difference (Old vs New) will be calculated automatically.
+              <div class="btn-row" style="margin-top:6px;">
+                <button type="button" class="btn" onclick="vhV22ClearExchangeContext();vhV22OpenOwnerProfileFullScreen('${esc(ownerHandle)}', {})">Exit Exchange Mode</button>
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="heading">
+            <span>Full Store Catalog (${shopOutfits.length})</span>
+          </div>
+          <div class="grid">
+            ${shopOutfits.map((o) => {
+              const photos = Array.isArray(o.photos) && o.photos.length ? o.photos : [defaultAvatar(o.title)];
+              const inStock = typeof isOutfitInStock === "function" ? isOutfitInStock(o) : true;
+              const isSaved = savedSet.has(o.id);
+              const polLabel = o.policy === "RETURN_NOT_AVAILABLE" ? "Return Not Available" : "Exchange Available (3d)";
+              return `
+                <div class="card">
+                  <div class="card-img-wrap">
+                    <img src="${photos[0]}" alt="${esc(o.title)}" onclick='vhV22CloseOwnerProfile();viewOutfitModal(${JSON.stringify(o.id)})' />
+                    ${!inStock ? `<div class="oos-overlay"><div class="oos-banner-text">Out of Stock</div></div>` : ""}
+                  </div>
+                  <div class="card-body">
+                    <div class="card-title-clamp" onclick='vhV22CloseOwnerProfile();viewOutfitModal(${JSON.stringify(o.id)})'>${esc(o.title)}</div>
+                    <div class="price-pair">
+                      <span class="price-main">₹${o.onlinePrice}</span>
+                      <span class="price-sub">${esc(polLabel)}</span>
+                    </div>
+                    <div class="meta-line">Sizes: ${(o.sizes || []).slice(0, 4).join(", ")}</div>
+                    <div class="btn-row">
+                      ${su && su.role === "customer" ? (
+                        !inStock
+                          ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
+                          : `<button type="button" class="btn btn-primary" onclick="vhV22OpenPolicyAddToCart('${esc(o.id)}', ${isExchangeBrowse ? "true" : "false"})">${isExchangeBrowse ? "Select for Exchange" : "Add to Cart"}</button>
+                             <button type="button" class="btn" onclick="toggleSaveOutfit('${esc(o.id)}');vhV22OpenOwnerProfileFullScreen('${esc(ownerHandle)}', ${JSON.stringify(options)})">${isSaved ? "Saved ✓" : "Save"}</button>`
+                      ) : `<button type="button" class="btn" onclick='vhV22CloseOwnerProfile();viewOutfitModal(${JSON.stringify(o.id)})'>View</button>`}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("") || `<p class="meta-line">No products listed in this shop yet.</p>`}
+          </div>
+        `;
+
+        document.body.classList.add("vh-fs-open");
+        overlay.classList.add("open");
+        overlay.setAttribute("aria-hidden", "false");
+        bodyEl.scrollTop = 0;
+        if (window.vhMediaVault && typeof window.vhMediaVault.hydrateTree === "function") {
+          window.vhMediaVault.hydrateTree(overlay);
+        }
+      };
+
+      window.vhV22CloseOwnerProfile = function () {
+        const overlay = document.getElementById("vhOwnerProfileFullView");
+        if (overlay) {
+          overlay.classList.remove("open");
+          overlay.setAttribute("aria-hidden", "true");
+        }
+        document.body.classList.remove("vh-fs-open");
+      };
+
+      window.vhV22ClearExchangeContext = function () {
+        sessionStorage.removeItem("vh_exch_order_id");
+        sessionStorage.removeItem("vh_exch_owner_id");
+        sessionStorage.removeItem("vh_exch_old_total");
+        sessionStorage.removeItem("vh_exch_old_title");
+        sessionStorage.removeItem("vh_exch_upi_id");
+        sessionStorage.removeItem("vh_exch_upi_phone");
+        sessionStorage.removeItem("vh_exch_reasons");
+      };
+
+      // Override cramped modal openStoreProfileModal -> Full-Screen Profile!
+      window.openStoreProfileModal = function (ownerHandle) {
+        if (typeof closeModal === "function") closeModal();
+        window.vhV22OpenOwnerProfileFullScreen(ownerHandle, {});
+      };
+
+      // ---------------------------------------------------------------------
+      // C. PRE-ORDER POLICY POPUP + ADD TO CART + SINGLE-ITEM BILL (NO DELIVERY)
+      // ---------------------------------------------------------------------
+      function splitItemAndMarketplaceFee(outfit) {
+        const total = Number(outfit.onlinePrice || 0);
+        const appFee = outfit.appFee != null
+          ? Number(outfit.appFee)
+          : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(total) : 25);
+        const ownerNet = outfit.ownerNetPrice != null
+          ? Number(outfit.ownerNetPrice)
+          : Math.max(0, total - appFee);
+        return {
+          itemsAmount: ownerNet,
+          marketplaceFee: appFee,
+          orderTotal: ownerNet + appFee
+        };
+      }
+
+      window.vhV22OpenPolicyAddToCart = function (outfitId, forceExchange = false) {
+        const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
+        if (!o) return;
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(o.ownerId) : null) || { id: o.ownerId, storeName: o.ownerId };
+        const isExchangePolicy = o.policy !== "RETURN_NOT_AVAILABLE";
+        const reasons = Array.isArray(o.exchangeReasons) && o.exchangeReasons.length
+          ? o.exchangeReasons
+          : PRESET_EXCHANGE_REASONS;
+        const split = splitItemAndMarketplaceFee(o);
+
+        const activeExchOwner = sessionStorage.getItem("vh_exch_owner_id") || "";
+        const activeExchId = sessionStorage.getItem("vh_exch_order_id") || "";
+        const isExchangeItem = Boolean(forceExchange || (activeExchId && activeExchOwner === o.ownerId));
+
+        openModal(`
+          <div class="title-text">${isExchangePolicy ? "Exchange Available (No Cash Return)" : "Return Not Available"}</div>
+          <div class="meta-line">${esc(o.title)} · ${esc(owner.storeName || o.ownerId)}</div>
+          <div class="banner-info banner-box">
+            ${isExchangePolicy
+              ? `<strong>3-Day Exchange Reasons:</strong><div style="margin-top:4px;">${reasons.map(esc).join(" • ")}</div>`
+              : `Return/exchange is not available for this product.`
+            }
+          </div>
+          <label class="field-lbl">Select Size</label>
+          <select id="vhCartPickSize">${(o.sizes || ["Free Size"]).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>
+          <div class="vh-bill-box">
+            <div class="vh-bill-row"><span>Items:</span><span>₹${split.itemsAmount.toFixed(2)}</span></div>
+            <div class="vh-bill-row"><span>Marketplace Fee:</span><span>₹${split.marketplaceFee.toFixed(2)}</span></div>
+            <div class="vh-bill-total"><span>Order Total:</span><span>₹${split.orderTotal.toFixed(2)}</span></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22ConfirmAddToCart('${esc(o.id)}', ${isExchangeItem ? "true" : "false"})">${isExchangeItem ? "Add Exchange Item to Cart" : "Add to Cart"}</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22ConfirmAddToCart = function (outfitId, isExchangeItem = false) {
+        const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
+        if (!o) return;
+        const size = document.getElementById("vhCartPickSize")?.value || ((o.sizes && o.sizes[0]) || "Free Size");
+        const split = splitItemAndMarketplaceFee(o);
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(o.ownerId) : null) || { id: o.ownerId, storeName: o.ownerId };
+
+        const cartEntry = {
+          cartId: "CART-" + Date.now() + "-" + Math.floor(Math.random() * 999),
+          outfitId: o.id,
+          ownerId: o.ownerId,
+          storeName: owner.storeName || o.ownerId,
+          title: o.title,
+          image: (Array.isArray(o.photos) && o.photos[0]) || (typeof defaultAvatar === "function" ? defaultAvatar(o.title) : ""),
+          size,
+          itemsAmount: split.itemsAmount,
+          marketplaceFee: split.marketplaceFee,
+          orderTotal: split.orderTotal,
+          policy: o.policy || "EXCHANGE_AVAILABLE",
+          exchangeReasons: Array.isArray(o.exchangeReasons) ? o.exchangeReasons : PRESET_EXCHANGE_REASONS,
+          isExchange: Boolean(isExchangeItem),
+          oldOrderId: isExchangeItem ? (sessionStorage.getItem("vh_exch_order_id") || "") : "",
+          oldClothTitle: isExchangeItem ? (sessionStorage.getItem("vh_exch_old_title") || "") : "",
+          oldPaidTotal: isExchangeItem ? Number(sessionStorage.getItem("vh_exch_old_total") || 0) : 0,
+          refundUpiId: isExchangeItem ? (sessionStorage.getItem("vh_exch_upi_id") || "") : "",
+          refundUpiPhone: isExchangeItem ? (sessionStorage.getItem("vh_exch_upi_phone") || "") : "",
+          selectedExchangeReasons: isExchangeItem ? (sessionStorage.getItem("vh_exch_reasons") || "") : ""
+        };
+
+        const items = getCartItems();
+        items.unshift(cartEntry);
+        saveCartItems(items);
+        if (isExchangeItem) window.vhV22ClearExchangeContext();
+        closeModal();
+        window.vhV22CloseOwnerProfile();
+        window.vhV22RenderCartTab();
+        if (typeof showToast === "function") showToast("Added to Cart! Go to the Cart tab to buy items one by one.");
+      };
+
+      window.vhV22DeleteCartItem = function (cartId) {
+        saveCartItems(getCartItems().filter((x) => x.cartId !== cartId));
+        window.vhV22RenderCartTab();
+        if (typeof showToast === "function") showToast("Item removed from Cart.");
+      };
+
+      function computeSingleCartBill(item) {
+        const itemsAmt = Number(item.itemsAmount || 0);
+        const mktFee = Number(item.marketplaceFee || 0);
+        const orderTotal = itemsAmt + mktFee;
+        if (item.isExchange) {
+          const oldPaid = Number(item.oldPaidTotal || 0);
+          const diff = orderTotal - oldPaid;
+          return {
+            isExchange: true,
+            itemsAmount: itemsAmt,
+            marketplaceFeeShown: mktFee,
+            orderTotal,
+            oldClothPrice: oldPaid,
+            newClothPrice: orderTotal,
+            feeRecipient: "OWNER",
+            developerFee: 0,
+            diffMode: diff > 0 ? "CUSTOMER_PAYS" : (diff < 0 ? "OWNER_REFUNDS" : "EVEN_SWAP"),
+            amountToPayNow: diff > 0 ? diff : 0,
+            amountToRefund: diff < 0 ? Math.abs(diff) : 0
+          };
+        }
+        return {
+          isExchange: false,
+          itemsAmount: itemsAmt,
+          marketplaceFeeShown: mktFee,
+          orderTotal,
+          oldClothPrice: 0,
+          newClothPrice: orderTotal,
+          feeRecipient: "DEVELOPER",
+          developerFee: mktFee,
+          diffMode: "NORMAL_ORDER",
+          amountToPayNow: orderTotal,
+          amountToRefund: 0
+        };
+      }
+
+      window.vhV22RenderCartTab = function () {
+        const box = document.getElementById("vhCartListBox");
+        const meta = document.getElementById("vhCartSummaryMeta");
+        if (!box) return;
+        const items = getCartItems();
+        updateCartBadge();
+        if (meta) meta.textContent = `${items.length} item${items.length === 1 ? "" : "s"} · Buy items one by one`;
+
+        if (!items.length) {
+          box.innerHTML = `<div class="panel"><p class="meta-line">Your cart is empty. Go to Explore and tap <strong>Add to Cart</strong> on any item.</p></div>`;
+          return;
+        }
+
+        box.innerHTML = items.map((it) => {
+          const b = computeSingleCartBill(it);
+          const exchNote = b.isExchange
+            ? (b.diffMode === "CUSTOMER_PAYS"
+                ? `<div class="banner-info banner-box">Exchange Adjustment: Old Cloth ₹${b.oldClothPrice.toFixed(2)} &rarr; New Cloth ₹${b.newClothPrice.toFixed(2)} · <strong>Pay Only Difference: ₹${b.amountToPayNow.toFixed(2)}</strong></div>`
+                : b.diffMode === "OWNER_REFUNDS"
+                  ? `<div class="banner-ok banner-box">Exchange Adjustment: Old Cloth ₹${b.oldClothPrice.toFixed(2)} &rarr; New Cloth ₹${b.newClothPrice.toFixed(2)} · <strong>Owner Will Refund: ₹${b.amountToRefund.toFixed(2)}</strong></div>`
+                  : `<div class="banner-ok banner-box">Even Exchange: Old Cloth ₹${b.oldClothPrice.toFixed(2)} &rarr; New Cloth ₹${b.newClothPrice.toFixed(2)} · <strong>Pay ₹0.00</strong></div>`)
+            : "";
+
+          return `
+            <div class="vh-cart-card">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <img src="${it.image}" alt="${esc(it.title)}" style="width:66px;height:66px;border-radius:10px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
+                <div style="min-width:0;flex:1;">
+                  <div class="title-text">${esc(it.title)}</div>
+                  <div class="meta-line">Sold by ${esc(it.storeName)} · Size: <strong>${esc(it.size)}</strong></div>
+                  <div class="meta-line">${it.isExchange ? "Exchange Order (3-Day Window)" : (it.policy === "RETURN_NOT_AVAILABLE" ? "Return Not Available" : "Exchange Available (3 Days)")}</div>
+                </div>
+              </div>
+              <div class="vh-bill-box">
+                <div class="vh-bill-row"><span>Items:</span><span>₹${b.itemsAmount.toFixed(2)}</span></div>
+                <div class="vh-bill-row"><span>Marketplace Fee:</span><span>₹${b.marketplaceFeeShown.toFixed(2)}</span></div>
+                <div class="vh-bill-total"><span>Order Total:</span><span>₹${b.orderTotal.toFixed(2)}</span></div>
+              </div>
+              ${exchNote}
+              <div class="btn-row" style="padding-top:0;">
+                <button type="button" class="btn btn-primary" onclick="vhV22OpenSingleCartCheckout('${esc(it.cartId)}')">Buy 1 item${b.isExchange ? (b.amountToPayNow > 0 ? " (Pay ₹" + b.amountToPayNow.toFixed(0) + ")" : " (Exchange)") : " (₹" + b.orderTotal.toFixed(0) + ")"}</button>
+                <button type="button" class="btn btn-danger" style="flex:none;" onclick="vhV22DeleteCartItem('${esc(it.cartId)}')">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        if (window.vhMediaVault && typeof window.vhMediaVault.hydrateTree === "function") {
+          window.vhMediaVault.hydrateTree(box);
+        }
+      };
+
+      window.vhV22OpenSingleCartCheckout = function (cartId) {
+        const su = getSU();
+        if (!su) return;
+        const item = getCartItems().find((x) => x.cartId === cartId);
+        if (!item) return;
+        const o = (appState.outfits || []).find((x) => x && x.id === item.outfitId);
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(item.ownerId) : null) || { id: item.ownerId, storeName: item.storeName };
+        if (o && typeof isOutfitInStock === "function" && !isOutfitInStock(o)) {
+          return showToast("This outfit is currently Out of Stock.");
+        }
+        const b = computeSingleCartBill(item);
+
+        openModal(`
+          <div class="title-text">${b.isExchange ? "Confirm Exchange Order" : "Checkout — 1 Item"}</div>
+          <div class="meta-line">${esc(item.title)} (Size ${esc(item.size)}) · ${esc(owner.storeName || item.ownerId)}</div>
+          <div class="vh-bill-box">
+            <div class="vh-bill-row"><span>Items:</span><span>₹${b.itemsAmount.toFixed(2)}</span></div>
+            <div class="vh-bill-row"><span>Marketplace Fee:</span><span>₹${b.marketplaceFeeShown.toFixed(2)}</span></div>
+            <div class="vh-bill-total"><span>Order Total:</span><span>₹${b.orderTotal.toFixed(2)}</span></div>
+            ${b.isExchange ? `
+              <div class="vh-bill-row" style="margin-top:4px;"><span>Old Cloth Paid:</span><span>₹${b.oldClothPrice.toFixed(2)}</span></div>
+              <div class="vh-bill-row"><span>${b.diffMode === "OWNER_REFUNDS" ? "Owner Refund (Old − New):" : "Pay Now (New − Old):"}</span><strong>₹${(b.diffMode === "OWNER_REFUNDS" ? b.amountToRefund : b.amountToPayNow).toFixed(2)}</strong></div>
+            ` : ""}
+          </div>
+          <label class="field-lbl">Delivery Address</label>
+          <input id="vhCartChkAddr" value="${esc(su.address || "")}" placeholder="Enter delivery address" required />
+          <label class="field-lbl">Contact Phone (10 Digits)</label>
+          <input id="vhCartChkPhone" type="tel" inputmode="numeric" value="${esc(su.phone || "")}" placeholder="10-digit mobile number" required />
+          ${b.isExchange && b.diffMode === "OWNER_REFUNDS" ? `
+            <label class="field-lbl">Your UPI ID (For ₹${b.amountToRefund.toFixed(2)} Owner Refund)</label>
+            <input id="vhCartChkRefundUpi" value="${esc(item.refundUpiId || "")}" placeholder="e.g. yourname@okicici" required />
+          ` : ""}
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22PlaceSingleCartOrder('${esc(item.cartId)}')">${b.isExchange ? "Place Exchange Order" : "Place Order Request"}</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22PlaceSingleCartOrder = async function (cartId) {
+        const su = getSU();
+        if (!su) return;
+        const item = getCartItems().find((x) => x.cartId === cartId);
+        if (!item) return;
+        const addr = (document.getElementById("vhCartChkAddr")?.value || "").trim();
+        const phoneEl = document.getElementById("vhCartChkPhone");
+        const phone = typeof window.vhRequirePhone10 === "function"
+          ? window.vhRequirePhone10((phoneEl?.value || "").trim(), "Contact Phone Number", phoneEl)
+          : (phoneEl?.value || "").trim();
+        if (!addr) return alert("Please enter delivery address.");
+        if (!phone) return;
+
+        const b = computeSingleCartBill(item);
+        const refundUpi = b.isExchange && b.diffMode === "OWNER_REFUNDS"
+          ? (document.getElementById("vhCartChkRefundUpi")?.value || item.refundUpiId || "").trim()
+          : (item.refundUpiId || "");
+        if (b.isExchange && b.diffMode === "OWNER_REFUNDS" && (!refundUpi || !refundUpi.includes("@"))) {
+          return alert("Please enter a valid UPI ID so the shop owner can refund ₹" + b.amountToRefund.toFixed(2) + ".");
+        }
+
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(item.ownerId) : null) || {
+          docKey: makeAccountKey("owner", item.ownerId),
+          id: item.ownerId,
+          storeName: item.storeName,
+          phone: "",
+          address: ""
+        };
+
+        const orderId = (b.isExchange ? "EXCH-" : "ORD-") + Date.now().toString().slice(-6);
+        const newOrder = {
+          id: orderId,
+          outfitId: item.outfitId,
+          outfitTitle: item.title,
+          outfitImage: item.image,
+          price: b.isExchange ? b.amountToPayNow : b.orderTotal,
+          itemsAmount: b.itemsAmount,
+          marketplaceFeeShown: b.marketplaceFeeShown,
+          orderTotal: b.orderTotal,
+          ownerNetPrice: b.itemsAmount,
+          appFee: b.developerFee, // 0 on exchange, slab fee on normal order
+          feeRecipient: b.feeRecipient,
+          feeStatus: b.feeStatus,
+          isExchange: b.isExchange,
+          orderType: b.isExchange ? "EXCHANGE" : "NORMAL",
+          oldOrderId: item.oldOrderId || "",
+          oldClothTitle: item.oldClothTitle || "",
+          oldClothPrice: b.oldClothPrice,
+          newClothTitle: item.title,
+          newClothPrice: b.newClothPrice,
+          diffMode: b.diffMode,
+          amountToPayNow: b.amountToPayNow,
+          amountToRefund: b.amountToRefund,
+          refundUpiId: refundUpi,
+          refundUpiPhone: item.refundUpiPhone || phone,
+          exchangeReasonsText: item.selectedExchangeReasons || "",
+          exchangeStatus: b.isExchange ? "EXCHANGE_REQUESTED" : "",
+          refundState: b.isExchange && b.diffMode === "OWNER_REFUNDS" ? "PENDING_OWNER_ACTION" : "",
+          proofMissingAlert: false,
+          policy: item.policy || "EXCHANGE_AVAILABLE",
+          size: item.size,
+          mode: "Buy Online",
+          meta: {},
+          stepIndex: 0,
+          stepTimestamps: { Placed: typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString() },
+          deliveryPartner: "",
+          trackingLink: "",
+          status: b.isExchange ? "Exchange Requested" : "Pending Approval",
+          approvedAt: null,
+          paymentDeadline: null,
+          paymentProof: null,
+          rejectReason: "",
+          reviewed: false,
+          createdAt: typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString(),
+          createdAtTs: Date.now(),
+          customerId: su.id,
+          customerDocKey: su.docKey,
+          ownerId: item.ownerId,
+          ownerDocKey: owner.docKey,
+          deliveryPhone: phone,
+          customer: {
+            id: su.id,
+            name: su.name,
+            phone,
+            address: addr
+          },
+          store: {
+            id: item.ownerId,
+            name: owner.storeName || item.storeName || item.ownerId,
+            phone: owner.phone || "",
+            address: owner.address || ""
+          }
+        };
+
+        appState.orders.unshift(newOrder);
+        if (typeof pushNotification === "function") {
+          if (b.isExchange) {
+            pushNotification(owner.docKey, `EXCHANGE ORDER (${orderId}): Old "${item.oldClothTitle}" (₹${b.oldClothPrice}) → New "${item.title}" (₹${b.newClothPrice}). ${b.diffMode === "OWNER_REFUNDS" ? "Refund ₹" + b.amountToRefund + " to customer" : "Customer pays ₹" + b.amountToPayNow}.`);
+            pushNotification(su.docKey, `Exchange order ${orderId} placed with ${owner.storeName || item.ownerId}.`);
+          } else {
+            pushNotification(owner.docKey, `ALERT: New order request (${orderId}) for "${item.title}" (Size ${item.size}) from ${su.name}.`);
+            pushNotification(su.docKey, `Order ${orderId} sent to ${owner.storeName || item.ownerId}. Waiting for approval.`);
+          }
+        }
+
+        // Remove ONLY this single purchased item from Cart
+        saveCartItems(getCartItems().filter((x) => x.cartId !== cartId));
+        if (typeof persistState === "function") await persistState();
+        if (typeof db !== "undefined" && db) {
+          try { await db.collection("vh_orders_v11").doc(orderId).set(JSON.parse(JSON.stringify(newOrder)), { merge: true }); } catch {}
+        }
+        closeModal();
+        window.vhV22RenderCartTab();
+        if (typeof renderOrders === "function") renderOrders();
+        if (typeof showToast === "function") showToast(b.isExchange ? "Exchange order placed!" : "Order request placed!");
+        const ordBtn = document.querySelector('nav.bottom button[data-sec="tab-secondary"]');
+        if (ordBtn && typeof switchMainTab === "function") switchMainTab("tab-secondary", ordBtn);
+      };
+
+      // ---------------------------------------------------------------------
+      // D. 3-DAY CUSTOMER EXCHANGE MODAL + CLOSE (X) -> FULL-SCREEN CATALOG
+      // ---------------------------------------------------------------------
+      function isOrderEligibleFor3DayExchange(ord) {
+        if (!ord || ord.isExchange) return false;
+        if (ord.status !== "Delivered" && ord.status !== "Visit Completed") return false;
+        const outfit = (appState.outfits || []).find((x) => x && x.id === ord.outfitId);
+        const pol = ord.policy || (outfit && outfit.policy) || "EXCHANGE_AVAILABLE";
+        if (pol === "RETURN_NOT_AVAILABLE") return false;
+        const deliveredTs = Number(ord.deliveredAt || ord.updatedAt || ord.createdAtTs || 0);
+        if (!deliveredTs) return true;
+        return (Date.now() - deliveredTs) <= EXCHANGE_WINDOW_MS;
+      }
+
+      window.vhV22OpenCustomerExchangeModal = function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const outfit = (appState.outfits || []).find((x) => x && x.id === ord.outfitId);
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(ord.ownerId) : null) || { id: ord.ownerId, storeName: ord.store?.name || ord.ownerId, phone: ord.store?.phone || "" };
+        const reasons = (outfit && Array.isArray(outfit.exchangeReasons) && outfit.exchangeReasons.length)
+          ? outfit.exchangeReasons
+          : PRESET_EXCHANGE_REASONS;
+        const oldPaid = Number(ord.orderTotal || ord.price || 0);
+
+        openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="title-text">Request Exchange (Within 3 Days)</div>
+            <button type="button" class="icon-btn" title="Explore Shop Catalog" onclick="vhV22JumpToShopCatalogForExchange('${esc(ord.id)}')">✕ Catalog</button>
+          </div>
+          <div class="meta-line">Order: <strong>${esc(ord.id)}</strong> · ${esc(ord.outfitTitle)} (Paid: ₹${oldPaid})</div>
+          <div class="meta-line">Tap reason(s) below (no checkboxes):</div>
+          <div class="size-chips-wrap" id="vhExchReasonChips">
+            ${reasons.map((r) => `<button type="button" class="vh-exch-chip" onclick="this.classList.toggle('selected')">${esc(r)}</button>`).join("")}
+          </div>
+          <input id="vhExchNewSize" placeholder="New size / preference (e.g. L, XL)" />
+          <input id="vhExchCustUpi" placeholder="Your UPI ID (for owner refund if new item costs less)" />
+          <input id="vhExchCustPhone" type="tel" inputmode="numeric" value="${esc((ord.customer && ord.customer.phone) || (getSU() && getSU().phone) || "")}" placeholder="UPI-linked 10-digit Phone" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22JumpToShopCatalogForExchange('${esc(ord.id)}')">Browse Shop Catalog (Pick New Cloth)</button>
+          </div>
+          <div class="btn-row" style="padding-top:0;">
+            <button type="button" class="btn btn-ok" onclick="vhV22SendExchangeWhatsApp('${esc(ord.id)}', false)">WhatsApp Exchange</button>
+            <button type="button" class="btn" onclick="vhV22SendExchangeWhatsApp('${esc(ord.id)}', true)">Visit Store (WA)</button>
+          </div>
+        `);
+      };
+
+      window.vhV22JumpToShopCatalogForExchange = function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const selectedReasons = Array.from(document.querySelectorAll("#vhExchReasonChips .vh-exch-chip.selected"))
+          .map((el) => el.textContent.trim()).filter(Boolean);
+        const upi = (document.getElementById("vhExchCustUpi")?.value || "").trim();
+        const phone = (document.getElementById("vhExchCustPhone")?.value || (ord.customer && ord.customer.phone) || "").trim();
+        const oldPaid = Number(ord.orderTotal || ord.price || 0);
+
+        sessionStorage.setItem("vh_exch_order_id", ord.id);
+        sessionStorage.setItem("vh_exch_owner_id", ord.ownerId);
+        sessionStorage.setItem("vh_exch_old_total", String(oldPaid));
+        sessionStorage.setItem("vh_exch_old_title", ord.outfitTitle || "Old Cloth");
+        sessionStorage.setItem("vh_exch_upi_id", upi);
+        sessionStorage.setItem("vh_exch_upi_phone", phone);
+        sessionStorage.setItem("vh_exch_reasons", selectedReasons.join(", "));
+
+        closeModal();
+        window.vhV22OpenOwnerProfileFullScreen(ord.ownerId, {
+          mode: "EXCHANGE_BROWSE",
+          exchangeOrderId: ord.id,
+          oldPaidTotal: oldPaid,
+          oldClothTitle: ord.outfitTitle || "Old Cloth"
+        });
+      };
+
+      window.vhV22SendExchangeWhatsApp = function (orderId, isVisitStore) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(ord.ownerId) : null) || {};
+        const phone = owner.phone || (ord.store && ord.store.phone) || "";
+        const selectedReasons = Array.from(document.querySelectorAll("#vhExchReasonChips .vh-exch-chip.selected"))
+          .map((el) => el.textContent.trim()).filter(Boolean);
+        const newSize = (document.getElementById("vhExchNewSize")?.value || "").trim();
+        const lines = isVisitStore
+          ? [
+              "Store Visit Exchange Request",
+              `Order ID: ${ord.id}`,
+              `Item: ${ord.outfitTitle}`,
+              `Customer Address: ${(ord.customer && ord.customer.address) || ""}`,
+              "Note: Customer wants to visit shop for exchange."
+            ]
+          : [
+              "Exchange Request (3-Day Window)",
+              `Order ID: ${ord.id}`,
+              `Item: ${ord.outfitTitle}`,
+              `Reasons: ${selectedReasons.join(", ") || "Not specified"}`,
+              `Requested Size/Preference: ${newSize || "Same item"}`,
+              `Address: ${(ord.customer && ord.customer.address) || ""}`
+            ];
+        const link = typeof buildWhatsAppLink === "function" ? buildWhatsAppLink(phone, lines.join("\n")) : "";
+        if (!link) return alert("Shop owner WhatsApp number is not available.");
+        if (typeof openExternalUrl === "function") openExternalUrl(link);
+        else window.open(link, "_blank", "noopener");
+      };
+
+      // ---------------------------------------------------------------------
+      // E. OWNER EXCHANGE APPROVAL + OLD vs NEW REFUND FLOW (QR + PROOF + RED BLINK)
+      // ---------------------------------------------------------------------
+      window.vhV22OwnerApproveExchange = async function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const su = getSU();
+        if (!su || su.role !== "owner") return;
+
+        // Case 1: New Cloth is cheaper -> Owner must refund difference using verified popup + QR + proof flow
+        if (ord.diffMode === "OWNER_REFUNDS" && Number(ord.amountToRefund || 0) > 0) {
+          window.vhV22OpenOwnerRefundConfirmPopup(orderId);
+          return;
+        }
+
+        // Case 2: New Cloth is costlier -> Customer pays ONLY difference (5-min payment window)
+        if (ord.diffMode === "CUSTOMER_PAYS" && Number(ord.amountToPayNow || 0) > 0) {
+          ord.status = "Awaiting Payment";
+          ord.exchangeStatus = "EXCHANGE_APPROVED_AWAITING_DIFF";
+          ord.price = Number(ord.amountToPayNow);
+          ord.paymentDeadline = Date.now() + (typeof PAY_WINDOW_MS !== "undefined" ? PAY_WINDOW_MS : 300000);
+          ord.approvedAt = Date.now();
+          ord.updatedAt = Date.now();
+          const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+          if (typeof pushNotification === "function") {
+            pushNotification(custKey, `Exchange Approved (${ord.id})! Pay ONLY the price difference ₹${ord.amountToPayNow} within 5 minutes.`);
+          }
+        } else {
+          // Case 3: Even Swap (₹0)
+          ord.status = "Confirmed";
+          ord.exchangeStatus = "EXCHANGE_APPROVED";
+          ord.stepIndex = 1;
+          ord.approvedAt = Date.now();
+          ord.updatedAt = Date.now();
+          const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+          if (typeof pushNotification === "function") {
+            pushNotification(custKey, `Exchange Approved (${ord.id})! Even swap confirmed (₹0 extra).`);
+          }
+        }
+
+        if (typeof persistState === "function") await persistState();
+        if (typeof db !== "undefined" && db) {
+          try { await db.collection("vh_orders_v11").doc(ord.id).set(JSON.parse(JSON.stringify(ord)), { merge: true }); } catch {}
+        }
+        if (typeof renderOrders === "function") renderOrders();
+        if (typeof showToast === "function") showToast("Exchange approved!");
+      };
+
+      window.vhV22OpenOwnerRefundConfirmPopup = function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const oldP = Number(ord.oldClothPrice || 0);
+        const newP = Number(ord.newClothPrice || 0);
+        const refAmt = Math.max(0, Number(ord.amountToRefund ?? (oldP - newP)));
+        openModal(`
+          <div class="title-text">Confirm Exchange Refund — ${esc(ord.id)}</div>
+          <div class="banner-warn banner-box" style="line-height:1.55;">
+            <div><strong>Old Cloth:</strong> ${esc(ord.oldClothTitle || "Previous Item")} — <strong>₹${oldP.toFixed(2)}</strong></div>
+            <div><strong>New Cloth:</strong> ${esc(ord.newClothTitle || ord.outfitTitle)} — <strong>₹${newP.toFixed(2)}</strong></div>
+            <div style="margin-top:6px;font-size:1rem;"><strong>Refund Customer Difference: ₹${refAmt.toFixed(2)}</strong></div>
+            <div style="margin-top:4px;"><strong>Customer:</strong> ${esc((ord.customer && ord.customer.name) || ord.customerId)} (${esc(ord.customerId)})</div>
+            <div><strong>Customer UPI ID:</strong> ${esc(ord.refundUpiId || "Not provided")}</div>
+            <div><strong>Phone:</strong> ${esc(ord.refundUpiPhone || (ord.customer && ord.customer.phone) || "N/A")}</div>
+          </div>
+          <p class="meta-line">After agreeing, the exact ₹${refAmt.toFixed(2)} UPI QR scanner will open. If submitted without proof, the order card will blink red.</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22OpenOwnerRefundScanner('${esc(ord.id)}', false)">Agree &amp; Open Scanner</button>
+            <button type="button" class="btn" onclick="closeModal()">Close</button>
+          </div>
+        `);
+      };
+
+      window._vhV22RefundProofImg = "";
+      window.vhV22HandleRefundProofFile = async function (e) {
+        const f = e.target && e.target.files && e.target.files[0];
+        if (!f) { window._vhV22RefundProofImg = ""; return; }
+        const dataUrl = typeof fileToCleanDataUrl === "function" ? await fileToCleanDataUrl(f, 520, 0.72) : "";
+        window._vhV22RefundProofImg = dataUrl;
+        const prev = document.getElementById("vhExchRefundPrevImg");
+        if (prev && dataUrl) { prev.src = dataUrl; prev.style.display = "block"; }
+      };
+
+      window.vhV22OpenOwnerRefundScanner = function (orderId, proofOnly = false) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        window._vhV22RefundProofImg = "";
+        const oldP = Number(ord.oldClothPrice || 0);
+        const newP = Number(ord.newClothPrice || 0);
+        const refAmt = Math.max(0, Number(ord.amountToRefund ?? (oldP - newP)));
+        const upi = String(ord.refundUpiId || "").trim();
+        const custName = (ord.customer && ord.customer.name) || ord.customerId || "Customer";
+        const qrUrl = upi && typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(upi, custName, refAmt) : "";
+        const deepLink = upi ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(custName)}&am=${refAmt.toFixed(2)}&cu=INR` : "";
+
+        openModal(`
+          <div class="title-text">${proofOnly ? "Submit Refund Proof Now" : "Pay Exchange Refund via UPI"}</div>
+          <div class="banner-info banner-box">
+            Old Cloth ₹${oldP.toFixed(2)} &minus; New Cloth ₹${newP.toFixed(2)} = <strong>Refund ₹${refAmt.toFixed(2)}</strong>
+          </div>
+          ${!proofOnly ? `
+            <div class="qr-box-card">
+              ${qrUrl ? `<img src="${qrUrl}" alt="Customer Refund UPI QR" />` : `<div class="meta-line">Customer UPI ID missing</div>`}
+              <div style="font-weight:800;">Pay ₹${refAmt.toFixed(2)} to ${esc(upi || "N/A")}</div>
+              ${deepLink ? `<a class="btn-link btn-primary" href="${deepLink}">Open UPI App (₹${refAmt.toFixed(2)})</a>` : ""}
+            </div>
+          ` : ""}
+          <label class="field-lbl">UTR / Reference ID</label>
+          <input id="vhExchRefundUtr" value="${esc(ord.refundUtr || "")}" placeholder="Enter UTR / Transaction ID" />
+          <label class="field-lbl">Upload Refund Screenshot</label>
+          <img id="vhExchRefundPrevImg" class="mini-preview-img" alt="Proof Preview" />
+          <input type="file" accept="image/*" onchange="vhV22HandleRefundProofFile(event)" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22SubmitOwnerExchangeRefund('${esc(ord.id)}')">Submit</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22SubmitOwnerExchangeRefund = async function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord) return;
+        const utr = (document.getElementById("vhExchRefundUtr")?.value || "").trim();
+        let imgPtr = window._vhV22RefundProofImg || ord.refundProofImage || "";
+        if (imgPtr && window.vhMediaVault && typeof window.vhMediaVault.saveDataUrl === "function" && !window.vhMediaVault.isPointer(imgPtr)) {
+          imgPtr = await window.vhMediaVault.saveDataUrl(imgPtr);
+        }
+        const hasProof = Boolean(utr || imgPtr);
+
+        ord.status = "Confirmed";
+        ord.exchangeStatus = "EXCHANGE_APPROVED";
+        ord.stepIndex = Math.max(1, Number(ord.stepIndex || 1));
+        ord.feeRecipient = "OWNER";
+        ord.developerFee = 0;
+        ord.appFee = 0;
+        ord.refundUtr = utr;
+        ord.refundProofImage = imgPtr;
+        ord.proofUploaded = hasProof;
+        ord.proofMissingAlert = !hasProof;
+        ord.refundState = hasProof ? "PAID_WITH_PROOF" : "PAID_PROOF_PENDING";
+        ord.refundSubmittedAt = typeof nowFormattedStamp === "function" ? nowFormattedStamp() : new Date().toLocaleString();
+        ord.updatedAt = Date.now();
+        window._vhV22RefundProofImg = "";
+
+        const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+        if (typeof pushNotification === "function") {
+          pushNotification(
+            custKey,
+            hasProof
+              ? `Exchange Refund Paid (${ord.id}): ₹${Number(ord.amountToRefund || 0).toFixed(2)} sent with proof (UTR: ${utr || "Screenshot attached"}).`
+              : `Exchange Refund Paid (${ord.id}): The owner has sent ₹${Number(ord.amountToRefund || 0).toFixed(2)} — please check your UPI/bank app (proof is not uploaded yet).`
+          );
+        }
+
+        if (typeof persistState === "function") await persistState();
+        if (typeof db !== "undefined" && db) {
+          try { await db.collection("vh_orders_v11").doc(ord.id).set(JSON.parse(JSON.stringify(ord)), { merge: true }); } catch {}
+        }
+        closeModal();
+        if (typeof renderOrders === "function") renderOrders();
+        if (typeof showToast === "function") showToast(hasProof ? "Refund submitted with proof!" : "Refund marked paid — Red alert active until proof uploaded.");
+      };
+
+      // ---------------------------------------------------------------------
+      // F. OVERRIDE BOTTOM NAV (Customer Cart Tab) & EXPLORE CARDS (Add to Cart)
+      // ---------------------------------------------------------------------
+      const origSetupBottomNav = window.setupBottomNav;
+      if (typeof origSetupBottomNav === "function") {
+        window.setupBottomNav = function () {
+          const su = getSU();
+          if (su && su.role === "customer") {
+            const nav = document.getElementById("bottomNav");
+            if (nav) {
+              nav.style.gridTemplateColumns = "repeat(5, 1fr)";
+              nav.innerHTML = `
+                <button type="button" class="active" data-sec="tab-primary" onclick="switchMainTab('tab-primary', this)">Explore</button>
+                <button type="button" data-sec="tab-cart" onclick="switchMainTab('tab-cart', this)">Cart<span class="tab-badge" id="vhCartTabBadge" style="display:none;">0</span></button>
+                <button type="button" data-sec="tab-saved" onclick="switchMainTab('tab-saved', this)">Saved</button>
+                <button type="button" data-sec="tab-secondary" onclick="switchMainTab('tab-secondary', this)">Orders</button>
+                <button type="button" data-sec="tab-profile" onclick="switchMainTab('tab-profile', this)">Account</button>
+              `;
+              updateCartBadge();
+              if (typeof updateNotifBadge === "function") updateNotifBadge();
+              return;
+            }
+          }
+          return origSetupBottomNav.apply(this, arguments);
+        };
+      }
+
+      const origSwitchMainTab = window.switchMainTab;
+      if (typeof origSwitchMainTab === "function") {
+        window.switchMainTab = function (secId, btnEl) {
+          origSwitchMainTab.apply(this, arguments);
+          if (secId === "tab-cart") window.vhV22RenderCartTab();
+          if (secId === "tab-add") window.vhV22InitAddReasonsBuilder();
+        };
+      }
+
+      // Wrap buildOutfitCardHtml so Customer sees "Add to Cart" instead of direct "Buy Online"
+      const origBuildOutfitCardHtml = window.buildOutfitCardHtml;
+      if (typeof origBuildOutfitCardHtml === "function") {
+        window.buildOutfitCardHtml = function (o, savedSet, isSavedTab) {
+          let htmlStr = origBuildOutfitCardHtml.apply(this, arguments);
+          htmlStr = htmlStr.replace(
+            new RegExp(`onclick="openBuyModal\\('${o.id}', 'online'\\)">Buy Online</button>`, "g"),
+            `onclick="vhV22OpenPolicyAddToCart('${o.id}', false)">Add to Cart</button>`
+          );
+          return htmlStr;
+        };
+      }
+
+      // Wrap viewOutfitModal so Customer sees "Add to Cart"
+      const origViewOutfitModal = window.viewOutfitModal;
+      if (typeof origViewOutfitModal === "function") {
+        window.viewOutfitModal = function (outfitId) {
+          origViewOutfitModal.apply(this, arguments);
+          const box = document.getElementById("modalBox");
+          if (box) {
+            box.querySelectorAll("button").forEach((b) => {
+              if (b.textContent.trim() === "Buy Online") {
+                b.textContent = "Add to Cart";
+                b.setAttribute("onclick", `closeModal();vhV22OpenPolicyAddToCart('${outfitId}', false)`);
+              }
+            });
+          }
+        };
+      }
+
+      // ---------------------------------------------------------------------
+      // G. ENHANCE OWNER & CUSTOMER ORDERS RENDERING (Exchange Tab + 3-Day Button + Red-Blink)
+      // ---------------------------------------------------------------------
+      let ownerHomeTabV22 = "online";
+      const origSwitchHomeOrderTab = window.vhV21SwitchHomeOrderTab;
+      window.vhV21SwitchHomeOrderTab = function (role, tab) {
+        if (role === "owner") {
+          ownerHomeTabV22 = tab === "exchange" ? "exchange" : (tab === "visit" ? "visit" : "online");
+          const bOn = document.getElementById("ownerHomeTabOnline");
+          const bVis = document.getElementById("ownerHomeTabVisit");
+          const bEx = document.getElementById("ownerHomeTabExchange");
+          if (bOn) bOn.classList.toggle("active", ownerHomeTabV22 === "online");
+          if (bVis) bVis.classList.toggle("active", ownerHomeTabV22 === "visit");
+          if (bEx) bEx.classList.toggle("active", ownerHomeTabV22 === "exchange");
+          if (ownerHomeTabV22 !== "exchange" && typeof origSwitchHomeOrderTab === "function") {
+            origSwitchHomeOrderTab(role, tab);
+            return;
+          }
+          if (typeof window.vhV21RenderAllOrders === "function") window.vhV21RenderAllOrders();
+          return;
+        }
+        if (typeof origSwitchHomeOrderTab === "function") return origSwitchHomeOrderTab(role, tab);
+      };
+
+      const origRenderAllOrders = window.vhV21RenderAllOrders;
+      if (typeof origRenderAllOrders === "function") {
+        window.vhV21RenderAllOrders = function () {
+          origRenderAllOrders.apply(this, arguments);
+          const su = getSU();
+          if (!su) return;
+
+          // 1. Owner Exchange Orders count & tab rendering (NO Reject button, Red-Blink on missing proof)
+          if (su.role === "owner") {
+            const ownerExchOrders = (appState.orders || []).filter((o) => o && o.ownerId === su.id && o.isExchange);
+            const cntEl = document.getElementById("ownerExchangeTabCnt");
+            if (cntEl) cntEl.textContent = String(ownerExchOrders.length);
+
+            if (ownerHomeTabV22 === "exchange") {
+              const listEl = document.getElementById("shopOrdersList");
+              if (listEl) {
+                listEl.innerHTML = ownerExchOrders.length
+                  ? ownerExchOrders.map((ord) => {
+                      const missingProof = Boolean(ord.proofMissingAlert || ord.refundState === "PAID_PROOF_PENDING");
+                      const refAmt = Number(ord.amountToRefund || 0);
+                      const payDiff = Number(ord.amountToPayNow || 0);
+                      const needsApprove = ord.status === "Exchange Requested" || ord.exchangeStatus === "EXCHANGE_REQUESTED";
+                      return `
+                        <div class="order-card ${missingProof ? "vh-proof-missing-blink" : ""}" data-order-id="${esc(ord.id)}">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong>${esc(ord.id)} · Exchange Order</strong>
+                            <span class="role-pill" style="${missingProof ? "background:#dc2626;color:#fff;" : ""}">${missingProof ? "Proof not submitted" : esc(ord.status || "Exchange")}</span>
+                          </div>
+                          <div class="meta-line">Old Cloth: <strong>${esc(ord.oldClothTitle || "-")} (₹${Number(ord.oldClothPrice || 0).toFixed(0)})</strong> &rarr; New Cloth: <strong>${esc(ord.newClothTitle || ord.outfitTitle)} (₹${Number(ord.newClothPrice || 0).toFixed(0)})</strong></div>
+                          <div class="meta-line">Customer: <strong>${esc((ord.customer && ord.customer.name) || ord.customerId)}</strong> (${esc(ord.customerId)}) · Phone: ${esc(ord.deliveryPhone || (ord.customer && ord.customer.phone) || "N/A")}</div>
+                          <div class="banner-info banner-box">
+                            ${refAmt > 0
+                              ? `Owner Refund Difference: <strong>₹${refAmt.toFixed(2)}</strong> (UPI: ${esc(ord.refundUpiId || "N/A")}) · Developer Fee: <strong>₹0</strong>`
+                              : `Customer Pays Difference: <strong>₹${payDiff.toFixed(2)}</strong> (Marketplace Fee → Owner, Developer Fee: <strong>₹0</strong>)`
+                            }
+                          </div>
+                          ${missingProof ? `<div class="banner-danger banner-box"><strong>Proof not submitted!</strong> Please upload refund proof or open the scanner again.</div>` : ""}
+                          <div class="btn-row">
+                            <button type="button" class="btn" onclick="openOrderReceiptModal('${esc(ord.id)}')">View Receipt</button>
+                            ${needsApprove ? `<button type="button" class="btn btn-primary" onclick="vhV22OwnerApproveExchange('${esc(ord.id)}')">${refAmt > 0 ? "Approve & Refund ₹" + refAmt.toFixed(0) : "Approve Exchange"}</button>` : ""}
+                            ${missingProof ? `
+                              <button type="button" class="btn btn-primary" onclick="vhV22OpenOwnerRefundScanner('${esc(ord.id)}', true)">Submit Proof Now</button>
+                              <button type="button" class="btn btn-ok" onclick="vhV22OpenOwnerRefundScanner('${esc(ord.id)}', false)">Open Scanner Again</button>
+                            ` : ""}
+                          </div>
+                        </div>
+                      `;
+                    }).join("")
+                  : `<p class="meta-line">No exchange orders yet.</p>`;
+              }
+            }
+          }
+
+          // 2. Customer side: Inject "Request Exchange (3 Days)" on eligible delivered history cards + Refund Status banner
+          if (su.role === "customer") {
+            document.querySelectorAll("#customerHistoryList .order-card, #activeOrdersList .order-card").forEach((card) => {
+              const oid = card.getAttribute("data-order-id");
+              if (!oid) return;
+              const ord = (appState.orders || []).find((x) => x && x.id === oid);
+              if (!ord) return;
+
+              // Show Customer Exchange Refund Status (Proof Attached vs Check UPI App)
+              if (ord.isExchange && ord.diffMode === "OWNER_REFUNDS" && !card.querySelector(".vh-cust-refund-status")) {
+                const statusDiv = document.createElement("div");
+                statusDiv.className = "vh-cust-refund-status banner-box " + (ord.refundState === "PAID_WITH_PROOF" ? "banner-ok" : "banner-warn");
+                if (ord.refundState === "PAID_WITH_PROOF") {
+                  statusDiv.innerHTML = `<strong>Refund Paid (Proof Attached)</strong> — ₹${Number(ord.amountToRefund || 0).toFixed(2)} · UTR: ${esc(ord.refundUtr || "Attached")} ${ord.refundProofImage ? `<button type="button" class="btn" style="margin-top:4px;" onclick='viewFullPhotoModal(${JSON.stringify(ord.refundProofImage)}, "Exchange Refund Proof")'>View Proof</button>` : ""}`;
+                } else if (ord.refundState === "PAID_PROOF_PENDING") {
+                  statusDiv.innerHTML = `<strong>Paid — Check UPI App (Proof Pending)</strong><div style="margin-top:2px;">The owner has sent ₹${Number(ord.amountToRefund || 0).toFixed(2)} bhej diye hain, apna UPI/bank message app check karein; proof abhi upload nahi hua.</div>`;
+                } else {
+                  statusDiv.innerHTML = `<strong>Exchange Requested — Pending Owner Refund (₹${Number(ord.amountToRefund || 0).toFixed(2)})</strong>`;
+                }
+                const btnRow = card.querySelector(".btn-row");
+                if (btnRow) card.insertBefore(statusDiv, btnRow);
+              }
+
+              // Inject 3-Day Request Exchange button on eligible completed orders
+              if (isOrderEligibleFor3DayExchange(ord) && !card.querySelector(".vh-req-exchange-btn")) {
+                const btnRow = card.querySelector(".btn-row");
+                if (btnRow) {
+                  const btn = document.createElement("button");
+                  btn.type = "button";
+                  btn.className = "btn btn-primary vh-req-exchange-btn";
+                  btn.textContent = "Request Exchange (3d)";
+                  btn.onclick = () => window.vhV22OpenCustomerExchangeModal(ord.id);
+                  btnRow.appendChild(btn);
+                }
+              }
+            });
+          }
+        };
+        window.renderOrders = window.vhV21RenderAllOrders;
+      }
+
+      // ---------------------------------------------------------------------
+      // H. FEE LEDGER & STATEMENT SEPARATION + OWNER/DEVELOPER DATE-RANGE DOWNLOAD
+      // ---------------------------------------------------------------------
+      const origComputeOwnerLedger = window.vhComputeOwnerLedger;
+      if (typeof origComputeOwnerLedger === "function") {
+        window.vhComputeOwnerLedger = function (ownerHandle) {
+          const base = origComputeOwnerLedger.apply(this, arguments);
+          const allMatched = Array.isArray(base.orders) ? base.orders : [];
+          const normalOrders = allMatched.filter((o) => o && !o.isExchange && o.orderType !== "EXCHANGE");
+          const exchangeOrders = (appState.orders || []).filter((o) => {
+            if (!o || (!o.isExchange && o.orderType !== "EXCHANGE")) return false;
+            if (ownerHandle && o.ownerId !== ownerHandle) return false;
+            return true;
+          });
+
+          const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+          const now = Date.now();
+          const parseTs = (o) => Number(o.createdAtTs || o.confirmedAt || o.approvedAt || Date.parse(o.createdAt || "") || 0);
+          const summarize = (arr) => arr.reduce((acc, o) => {
+            const baseOwner = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - Number(o.appFee != null ? o.appFee : window.vhComputeAppFee(o.price || 0)));
+            const fee = o.appFee != null ? Number(o.appFee) : window.vhComputeAppFee(baseOwner);
+            acc.ownerSum += baseOwner;
+            acc.feeSum += fee;
+            acc.count += 1;
+            return acc;
+          }, { ownerSum: 0, feeSum: 0, count: 0 });
+
+          const byDays = (days) => summarize(normalOrders.filter((o) => (now - parseTs(o)) <= days * ONE_DAY_MS));
+          return {
+            orders: normalOrders,
+            exchangeOrders,
+            all: summarize(normalOrders),
+            d1: byDays(1),
+            d7: byDays(7),
+            d15: byDays(15)
+          };
+        };
+      }
+
+      // Enhance Statement Modal (Owner & Developer Both): Separate Exchange Orders + Date-Range CSV & Print/PDF Download
+      const origOpenStatementFilterModal = window.vhOpenStatementFilterModal;
+      if (typeof origOpenStatementFilterModal === "function") {
+        window.vhOpenStatementFilterModal = async function (fixedOwnerDocKey = "", fixedOwnerHandle = "", title = "Statement") {
+          await origOpenStatementFilterModal.apply(this, arguments);
+          const box = document.getElementById("modalBox");
+          if (!box) return;
+
+          const extraWrap = document.createElement("div");
+          extraWrap.id = "vhV22StmtExtras";
+          extraWrap.style.display = "grid";
+          extraWrap.style.gap = "8px";
+          extraWrap.innerHTML = `
+            <div class="btn-row" style="padding-top:2px;">
+              <button type="button" class="btn btn-primary" onclick="vhV22DownloadStatementPdf('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')">Download Statement (PDF)</button>
+              <button type="button" class="btn btn-ok" onclick="vhV22PrintStatementPdf('${esc(fixedOwnerDocKey)}','${esc(fixedOwnerHandle)}')">Print View</button>
+            </div>
+            <div class="sub-heading" style="margin:4px 0 0;">Exchange Orders (Separate — Developer Fee ₹0, Not Added to Total)</div>
+            <div id="vhV22StmtExchangeBox" class="vh-ledger-log" style="max-height:180px;"></div>
+          `;
+
+          const listBox = document.getElementById("vhStmtListBox");
+          if (listBox && listBox.parentElement) {
+            listBox.insertAdjacentElement("afterend", extraWrap);
+          } else {
+            box.appendChild(extraWrap);
+          }
+          window.vhV22RenderExchangeStatementRows(fixedOwnerDocKey, fixedOwnerHandle);
+        };
+      }
+
+      const origApplyStatementFilter = window.vhApplyStatementFilter;
+      if (typeof origApplyStatementFilter === "function") {
+        window.vhApplyStatementFilter = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+          origApplyStatementFilter.apply(this, arguments);
+          window.vhV22RenderExchangeStatementRows(fixedOwnerDocKey, fixedOwnerHandle);
+        };
+      }
+
+      function getFilteredOrdersForStatement(fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const fromStr = document.getElementById("vhStmtFrom")?.value || "";
+        const toStr = document.getElementById("vhStmtTo")?.value || "";
+        const selStore = fixedOwnerDocKey || (document.getElementById("vhStmtStoreSel")?.value || "");
+        const fromTs = fromStr ? new Date(fromStr + "T00:00:00").getTime() : 0;
+        const toTs = toStr ? new Date(toStr + "T23:59:59").getTime() : Number.MAX_SAFE_INTEGER;
+
+        const parseTs = (o) => Number(o.createdAtTs || o.confirmedAt || o.approvedAt || Date.parse(o.createdAt || "") || 0);
+        const list = (appState.orders || []).filter((o) => {
+          if (!o) return false;
+          if (fixedOwnerHandle && o.ownerId !== fixedOwnerHandle && o.ownerDocKey !== fixedOwnerDocKey) return false;
+          if (!fixedOwnerHandle && selStore && o.ownerDocKey !== selStore) return false;
+          const ts = parseTs(o);
+          return ts >= fromTs && ts <= toTs;
+        });
+
+        return {
+          fromStr: fromStr || "Start",
+          toStr: toStr || "Today",
+          normalOrders: list.filter((o) => !o.isExchange && o.orderType !== "EXCHANGE"),
+          exchangeOrders: list.filter((o) => o.isExchange || o.orderType === "EXCHANGE")
+        };
+      }
+
+      window.vhV22RenderExchangeStatementRows = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const box = document.getElementById("vhV22StmtExchangeBox");
+        if (!box) return;
+        const { exchangeOrders } = getFilteredOrdersForStatement(fixedOwnerDocKey, fixedOwnerHandle);
+        if (!exchangeOrders.length) {
+          box.innerHTML = `<p class="meta-line">No exchange orders in the selected date range.</p>`;
+          return;
+        }
+        box.innerHTML = exchangeOrders.map((o) => `
+          <div class="vh-stmt-exchange-card">
+            <div style="display:flex;justify-content:space-between;gap:6px;">
+              <strong>${esc(o.id)} [EXCHANGE]</strong>
+              <span class="meta-line">${esc(o.createdAt || "")}</span>
+            </div>
+            <div>Old: <strong>₹${Number(o.oldClothPrice || 0).toFixed(2)}</strong> &rarr; New: <strong>₹${Number(o.newClothPrice || 0).toFixed(2)}</strong></div>
+            <div>Diff Paid: ₹${Number(o.amountToPayNow || 0).toFixed(2)} | Owner Refund: ₹${Number(o.amountToRefund || 0).toFixed(2)} | Proof: ${esc(o.refundState || "N/A")}</div>
+            <div class="meta-line">Marketplace Fee (Shown): ₹${Number(o.marketplaceFeeShown || 0).toFixed(2)} (Owner) | Developer Fee: <strong>₹0.00 (Not Added)</strong></div>
+          </div>
+        `).join("");
+      };
+
+      window.vhV22DownloadStatementPdf = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const su = getSU();
+        const role = (su && su.role ? su.role : "USER").toUpperCase();
+        const { fromStr, toStr, normalOrders, exchangeOrders } = getFilteredOrdersForStatement(fixedOwnerDocKey, fixedOwnerHandle);
+        let totalDevFee = 0;
+        let totalNormalSales = 0;
+        const lines = [];
+        lines.push("=== NORMAL ORDERS (Developer Marketplace Fee Included) ===");
+        lines.push("Order ID      | Date                 | Item                 | Total     | Dev Fee");
+        lines.push("---------------------------------------------------------------------------------------------");
+        if (!normalOrders.length) {
+          lines.push("No normal orders in selected date range.");
+        } else {
+          normalOrders.forEach((o) => {
+            const tot = Number(o.orderTotal || o.price || 0);
+            const fee = Number(o.appFee != null ? o.appFee : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(o.price || 0) : 0));
+            totalNormalSales += tot;
+            totalDevFee += fee;
+            lines.push([
+              String(o.id || "").padEnd(13).slice(0, 13),
+              String(o.createdAt || "").padEnd(20).slice(0, 20),
+              String(o.outfitTitle || "").padEnd(20).slice(0, 20),
+              ("Rs." + tot.toFixed(0)).padEnd(9),
+              "Rs." + fee.toFixed(0)
+            ].join(" | "));
+          });
+        }
+        lines.push("");
+        lines.push("=== EXCHANGE ORDERS (Separate - Developer Fee Rs.0, Not Added) ===");
+        lines.push("Order ID      | Old -> New           | Diff Paid / Refund   | Proof Status    | Dev Fee");
+        lines.push("---------------------------------------------------------------------------------------------");
+        if (!exchangeOrders.length) {
+          lines.push("No exchange orders in selected date range.");
+        } else {
+          exchangeOrders.forEach((o) => {
+            const oldNew = `Rs.${Number(o.oldClothPrice || 0).toFixed(0)} -> Rs.${Number(o.newClothPrice || 0).toFixed(0)}`;
+            const diffStr = Number(o.amountToRefund || 0) > 0
+              ? `Refund Rs.${Number(o.amountToRefund || 0).toFixed(0)}`
+              : `Pay Rs.${Number(o.amountToPayNow || 0).toFixed(0)}`;
+            lines.push([
+              String(o.id || "").padEnd(13).slice(0, 13),
+              oldNew.padEnd(20).slice(0, 20),
+              diffStr.padEnd(20).slice(0, 20),
+              String(o.refundState || "N/A").padEnd(15).slice(0, 15),
+              "Rs.0 (Owner)"
+            ].join(" | "));
+          });
+        }
+        lines.push("---------------------------------------------------------------------------------------------");
+        lines.push(`Normal Orders: ${normalOrders.length} (Sales: Rs.${totalNormalSales.toFixed(2)})  |  Total Dev Fee: Rs.${totalDevFee.toFixed(2)}`);
+        lines.push(`Exchange Orders: ${exchangeOrders.length}  |  Exchange Dev Fee Added: Rs.0.00`);
+
+        if (typeof window.vhGenerateAndDownloadPdf === "function") {
+          window.vhGenerateAndDownloadPdf(
+            `ClothHub_${role}_Statement_${fromStr}_to_${toStr}.pdf`,
+            `ClothHub v2.4 - ${role} Statement (PDF)`,
+            `Date Range: ${fromStr} to ${toStr}`,
+            lines
+          );
+          if (typeof showToast === "function") showToast("Statement PDF downloaded!");
+        }
+      };
+
+      window.vhV22DownloadStatementCsv = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const su = getSU();
+        const role = (su && su.role ? su.role : "user").toUpperCase();
+        const { fromStr, toStr, normalOrders, exchangeOrders } = getFilteredOrdersForStatement(fixedOwnerDocKey, fixedOwnerHandle);
+        const csvEsc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+        const headers = [
+          "Section", "Order ID", "Date", "Store", "Item", "Old Cloth Price", "New Cloth Price",
+          "Items Amount", "Marketplace Fee Shown", "Fee Recipient", "Developer Fee Added",
+          "Customer Diff Paid", "Owner Diff Refunded", "Refund Proof Status", "Order Total", "Status"
+        ];
+        const rows = [headers.map(csvEsc).join(",")];
+        let totalDevFee = 0;
+
+        normalOrders.forEach((o) => {
+          const devFee = Number(o.appFee != null ? o.appFee : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(o.price || 0) : 0));
+          totalDevFee += devFee;
+          rows.push([
+            "NORMAL_ORDER", o.id, o.createdAt || "", o.ownerId || "", o.outfitTitle || "",
+            "", "", Number(o.ownerNetPrice || o.itemsAmount || 0).toFixed(2),
+            devFee.toFixed(2), "DEVELOPER", devFee.toFixed(2), "0.00", "0.00", "N/A",
+            Number(o.orderTotal || o.price || 0).toFixed(2), o.status || ""
+          ].map(csvEsc).join(","));
+        });
+
+        exchangeOrders.forEach((o) => {
+          rows.push([
+            "EXCHANGE_ORDER_SEPARATE", o.id, o.createdAt || "", o.ownerId || "", o.outfitTitle || "",
+            Number(o.oldClothPrice || 0).toFixed(2), Number(o.newClothPrice || 0).toFixed(2),
+            Number(o.itemsAmount || 0).toFixed(2), Number(o.marketplaceFeeShown || 0).toFixed(2),
+            "OWNER", "0.00", Number(o.amountToPayNow || 0).toFixed(2), Number(o.amountToRefund || 0).toFixed(2),
+            o.refundState || "N/A", Number(o.orderTotal || 0).toFixed(2), o.status || ""
+          ].map(csvEsc).join(","));
+        });
+
+        rows.push("");
+        rows.push(["SUMMARY", "Role", role, "From", fromStr, "To", toStr].map(csvEsc).join(","));
+        rows.push(["TOTAL_DEVELOPER_FEE_NORMAL_ONLY", totalDevFee.toFixed(2), "EXCHANGE_ORDERS_DEV_FEE_ADDED", "0.00"].map(csvEsc).join(","));
+
+        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `ClothHub_${role}_Statement_${fromStr}_to_${toStr}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        if (typeof showToast === "function") showToast("Statement CSV downloaded!");
+      };
+
+      window.vhV22PrintStatementPdf = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+        const su = getSU();
+        const role = (su && su.role ? su.role : "USER").toUpperCase();
+        const { fromStr, toStr, normalOrders, exchangeOrders } = getFilteredOrdersForStatement(fixedOwnerDocKey, fixedOwnerHandle);
+        let totalDevFee = 0;
+        const normHtml = normalOrders.map((o) => {
+          const f = Number(o.appFee != null ? o.appFee : (typeof window.vhComputeAppFee === "function" ? window.vhComputeAppFee(o.price || 0) : 0));
+          totalDevFee += f;
+          return `<tr><td>${esc(o.id)}</td><td>${esc(o.createdAt)}</td><td>${esc(o.outfitTitle)}</td><td>₹${Number(o.orderTotal || o.price || 0).toFixed(2)}</td><td>₹${f.toFixed(2)}</td></tr>`;
+        }).join("") || `<tr><td colspan="5">No normal orders in selected range.</td></tr>`;
+
+        const exchHtml = exchangeOrders.map((o) =>
+          `<tr><td>${esc(o.id)}</td><td>${esc(o.createdAt)}</td><td>₹${Number(o.oldClothPrice || 0).toFixed(2)} → ₹${Number(o.newClothPrice || 0).toFixed(2)}</td><td>Diff Paid: ₹${Number(o.amountToPayNow || 0).toFixed(2)} / Refund: ₹${Number(o.amountToRefund || 0).toFixed(2)}</td><td>₹0.00 (Owner)</td></tr>`
+        ).join("") || `<tr><td colspan="5">No exchange orders in selected range.</td></tr>`;
+
+        const win = window.open("", "_blank", "noopener,noreferrer");
+        if (!win) return alert("Pop-up blocked. Please allow pop-ups to print/save PDF.");
+        win.document.write(`<!DOCTYPE html><html><head><title>ClothHub Statement v2.4</title><style>
+          body{font-family:Arial,sans-serif;padding:20px;color:#111;}
+          h2,h3{margin:8px 0;} p{color:#444;font-size:13px;}
+          table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:12px;}
+          th,td{border:1px solid #ccc;padding:7px;text-align:left;} th{background:#f3f4f6;}
+        </style></head><body>
+          <h2>ClothHub v2.4 — ${esc(role)} Statement</h2>
+          <p>Date Range: <strong>${esc(fromStr)}</strong> to <strong>${esc(toStr)}</strong> · Total Developer Fee (Normal Orders Only): <strong>₹${totalDevFee.toFixed(2)}</strong></p>
+          <h3>Normal Orders (Developer Fee Included)</h3>
+          <table><thead><tr><th>Order ID</th><th>Date</th><th>Item</th><th>Total</th><th>Dev Fee</th></tr></thead><tbody>${normHtml}</tbody></table>
+          <h3>Exchange Orders (Separate — Developer Fee ₹0, Not Added)</h3>
+          <table><thead><tr><th>Order ID</th><th>Date</th><th>Old → New</th><th>Price Difference</th><th>Dev Fee</th></tr></thead><tbody>${exchHtml}</tbody></table>
+          <script>window.onload=function(){window.print();};<\/script>
+        </body></html>`);
+        win.document.close();
+      };
+
+      // Boot hooks
+      window.addEventListener("DOMContentLoaded", () => {
+        window.vhV22InitAddReasonsBuilder();
+        updateCartBadge();
+      });
+      setTimeout(() => {
+        window.vhV22InitAddReasonsBuilder();
+        updateCartBadge();
+      }, 300);
+    })();
+  </script>
+
+<!-- Day 15 Backup & Reset / Day 16 Mandatory Fee Lock Modal -->
+  <div id="vhDay16LockOverlay" class="vh-day16-lock-overlay" role="dialog" aria-modal="true">
+    <div class="vh-day16-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div class="title-text" id="vhD16Title" style="color:#dc2626;">Day 16 — App Locked</div>
+        <button type="button" class="icon-btn" id="vhD16CloseBtn" style="display:none;" onclick="vhD16DismissToBanner()">✕</button>
+      </div>
+      <div id="vhD16Body" class="meta-line" style="color:var(--text);font-size:0.86rem;line-height:1.5;"></div>
+      <div id="vhD16Actions" style="display:grid;gap:8px;"></div>
+    </div>
+  </div>
+
+<script>
+    // =========================================================================
+    // ClothHub v2.4 — Day 15 Backup & Reset + Day 16 Mandatory Lock Engine
+    // =========================================================================
+    (function vhDay15Day16Engine() {
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const DAY15_KEY = "vh_d15_saved_";
+      const DONE_STATUSES = new Set(["Delivered", "Visit Completed", "Cancelled", "Rejected", "Payment Expired", "Payment Expired (Closed)"]);
+
+      function getSU() {
+        return typeof sessionUser !== "undefined" ? sessionUser : window.sessionUser;
+      }
+
+      function getOwnerCycleDays(owner) {
+        if (!owner) return 0;
+        const startTs = Number(owner.cycleStartAt || owner.createdAt || Date.now());
+        return Math.floor(Math.max(0, Date.now() - startTs) / ONE_DAY_MS);
+      }
+
+      function isOwnerDay16Locked(owner) {
+        if (!owner) return false;
+        const days = getOwnerCycleDays(owner);
+        if (days < 16) return false;
+        const sub = owner.lastFeeSubmission || null;
+        const proofPending = Boolean(sub && sub.hasFullProof && sub.status === "Pending Developer Verify");
+        const settled = Boolean(owner.cycleSettled);
+        const inGrace = !proofPending && Date.now() < Number(owner.proofGraceUntil || 0);
+        return !settled && !proofPending && !inGrace;
+      }
+
+      function getOwnerDoneOrders(ownerHandle) {
+        return (appState.orders || []).filter((o) => o && o.ownerId === ownerHandle && DONE_STATUSES.has(String(o.status || "")));
+      }
+
+      // Pure-JS Real PDF File Generator (Zero Excel/CSV, Zero Popup Blocker)
+      window.vhGenerateAndDownloadPdf = function (filename, title, subtitle, lines) {
+        function pdfEsc(str) {
+          return String(str || "")
+            .replace(/₹/g, "Rs.")
+            .replace(/→/g, "->")
+            .replace(/—/g, "-")
+            .replace(/–/g, "-")
+            .replace(/[^ -~]/g, " ")
+            .replace(/\\/g, "\\\\")
+            .replace(/\(/g, "\\(")
+            .replace(/\)/g, "\\)");
+        }
+
+        const safeLines = Array.isArray(lines) && lines.length ? lines : ["No records found."];
+        const linesPerPage = 44;
+        const pages = [];
+        for (let i = 0; i < safeLines.length; i += linesPerPage) {
+          pages.push(safeLines.slice(i, i + linesPerPage));
+        }
+
+        const objects = [];
+        const addObj = (body) => {
+          objects.push(body);
+          return objects.length;
+        };
+
+        const catalogId = addObj(""); // placeholder 1
+        const pagesId = addObj("");   // placeholder 2
+        const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+        const fontMonoId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
+
+        const pageIds = [];
+        pages.forEach((pageLines, pageIdx) => {
+          let stream = "BT\n";
+          stream += `/F2 15 Tf 40 800 Td (${pdfEsc(title)}) Tj\n`;
+          stream += `/F1 9 Tf 0 -16 Td (${pdfEsc(subtitle + "  |  Page " + (pageIdx + 1) + " of " + pages.length)}) Tj\n`;
+          stream += `/F3 8.5 Tf 0 -20 Td (${pdfEsc("---------------------------------------------------------------------------------------------")}) Tj\n`;
+          pageLines.forEach((ln) => {
+            const clipped = String(ln || "").slice(0, 96);
+            stream += `0 -14 Td (${pdfEsc(clipped)}) Tj\n`;
+          });
+          stream += "ET";
+
+          const contentId = addObj(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+          const pageId = addObj(
+            `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontRegId} 0 R /F2 ${fontBoldId} 0 R /F3 ${fontMonoId} 0 R >> >> /Contents ${contentId} 0 R >>`
+          );
+          pageIds.push(pageId);
+        });
+
+        objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+        objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
+
+        let pdf = "%PDF-1.4\n";
+        const offsets = [0];
+        objects.forEach((objBody, idx) => {
+          offsets.push(pdf.length);
+          pdf += `${idx + 1} 0 obj\n${objBody}\nendobj\n`;
+        });
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+        for (let i = 1; i <= objects.length; i++) {
+          pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+        }
+        pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+        const blob = new Blob([pdf], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename.endsWith(".pdf") ? filename : (filename + ".pdf");
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+
+      function exportOwnerBackupPdf(ownerHandle) {
+        const done = getOwnerDoneOrders(ownerHandle);
+        const today = new Date().toISOString().slice(0, 10);
+        const lines = [];
+        lines.push("Order ID      | Type     | Amount   | Status           | Date                 | Item");
+        lines.push("---------------------------------------------------------------------------------------------");
+        let normalTotal = 0;
+        let exchangeCount = 0;
+        done.forEach((o) => {
+          const amt = Number(o.orderTotal || o.price || 0);
+          const type = o.isExchange ? "EXCHANGE" : "NORMAL";
+          if (o.isExchange) exchangeCount++; else normalTotal += amt;
+          const row = [
+            String(o.id || "").padEnd(13).slice(0, 13),
+            type.padEnd(8),
+            ("Rs." + amt.toFixed(0)).padEnd(8),
+            String(o.status || "").padEnd(16).slice(0, 16),
+            String(o.createdAt || "").padEnd(20).slice(0, 20),
+            String(o.outfitTitle || "").slice(0, 22)
+          ].join(" | ");
+          lines.push(row);
+        });
+        lines.push("---------------------------------------------------------------------------------------------");
+        lines.push(`Total Completed/Closed Orders: ${done.length}  |  Normal Sales: Rs.${normalTotal.toFixed(2)}  |  Exchange Orders: ${exchangeCount}`);
+        window.vhGenerateAndDownloadPdf(
+          `ClothHub_15Day_Backup_${ownerHandle.replace("@", "")}_${today}.pdf`,
+          "ClothHub - 15-Day Data Backup (PDF)",
+          `Shop Owner: ${ownerHandle}  |  Exported: ${today}`,
+          lines
+        );
+      }
+
+      function updateRedBlinkBanner(show, text) {
+        const banner = document.getElementById("vh15DayTopBanner");
+        if (!banner) return;
+        if (show) {
+          banner.style.display = "block";
+          banner.textContent = text || "Fee overdue (Day 16+) — Pay platform fee now to unlock orders and new outfits.";
+          banner.onclick = () => window.vhD16OpenPayFeePopup();
+        }
+      }
+
+      window.vhD16SaveAndReset = async function (isDay16) {
+        const su = getSU();
+        if (!su || su.role !== "owner") return;
+        exportOwnerBackupPdf(su.id);
+
+        const doneIds = new Set(getOwnerDoneOrders(su.id).map((o) => o.id));
+        if (doneIds.size) {
+          appState.orders = (appState.orders || []).filter((o) => !o || !doneIds.has(o.id));
+          if (typeof db !== "undefined" && db) {
+            for (const oid of doneIds) {
+              try { await db.collection("vh_orders_v11").doc(oid).delete(); } catch {}
+            }
+          }
+          if (typeof persistState === "function") await persistState();
+        }
+
+        const cycleKey = DAY15_KEY + su.docKey;
+        localStorage.setItem(cycleKey, String(Date.now()));
+        su.ledgerResetAt = Date.now();
+        if (typeof persistAccount === "function") await persistAccount(su);
+
+        if (typeof showToast === "function") showToast("Data saved and old completed records reset.");
+
+        if (isDay16) {
+          window.vhD16OpenPayFeePopup();
+        } else {
+          const ov = document.getElementById("vhDay16LockOverlay");
+          if (ov) ov.classList.remove("open");
+        }
+      };
+
+      window.vhD16OpenPayFeePopup = function () {
+        const ov = document.getElementById("vhDay16LockOverlay");
+        const title = document.getElementById("vhD16Title");
+        const body = document.getElementById("vhD16Body");
+        const actions = document.getElementById("vhD16Actions");
+        const closeBtn = document.getElementById("vhD16CloseBtn");
+        if (!ov || !title || !body || !actions) return;
+
+        title.textContent = "Pay Fee to Unlock App";
+        body.innerHTML = "Your 15-day cycle is complete. Please pay your pending platform fee to reopen your shop for customers and publish new outfits.";
+        if (closeBtn) closeBtn.style.display = "grid";
+
+        actions.innerHTML = `
+          <button type="button" class="btn btn-primary" onclick="vhD16GoToFeeScreen()">Pay Fee Now</button>
+          <button type="button" class="btn" onclick="vhD16DismissToBanner()">Close (Show Red Alert)</button>
+        `;
+        ov.classList.add("open");
+      };
+
+      window.vhD16GoToFeeScreen = function () {
+        const ov = document.getElementById("vhDay16LockOverlay");
+        if (ov) ov.classList.remove("open");
+        if (typeof window.vhOpenRupeeLedgerModal === "function") {
+          window.vhOpenRupeeLedgerModal();
+        }
+      };
+
+      window.vhD16DismissToBanner = function () {
+        const ov = document.getElementById("vhDay16LockOverlay");
+        if (ov) ov.classList.remove("open");
+        updateRedBlinkBanner(true, "Day 16 Lock Active — Pay fee first to accept orders and add new outfits.");
+      };
+
+      window.vhD16CheckOwnerCycle = function () {
+        const su = getSU();
+        if (!su || su.role !== "owner") return;
+        const ownerLive = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su;
+        const days = getOwnerCycleDays(ownerLive);
+        const savedFlag = Number(localStorage.getItem(DAY15_KEY + su.docKey) || 0);
+        const ov = document.getElementById("vhDay16LockOverlay");
+        const title = document.getElementById("vhD16Title");
+        const body = document.getElementById("vhD16Body");
+        const actions = document.getElementById("vhD16Actions");
+        const closeBtn = document.getElementById("vhD16CloseBtn");
+        if (!ov || !title || !body || !actions) return;
+
+        // Day 16+: Mandatory alert (non-dismissible until Save & Reset done, then Pay Fee popup)
+        if (isOwnerDay16Locked(ownerLive)) {
+          updateRedBlinkBanner(true, "Day 16 Lock Active — Pay fee first to accept orders and add new outfits.");
+          if (!savedFlag || (Date.now() - savedFlag > 2 * ONE_DAY_MS)) {
+            title.textContent = "Day 16 — Action Required";
+            body.innerHTML = "Your shop is temporarily locked. First <strong>Save Data &amp; Reset</strong> your completed records, then proceed to <strong>Pay Fee</strong>.";
+            if (closeBtn) closeBtn.style.display = "none";
+            actions.innerHTML = `<button type="button" class="btn btn-primary" onclick="vhD16SaveAndReset(true)">Save Data &amp; Reset to Continue</button>`;
+            ov.classList.add("open");
+          } else if (!sessionStorage.getItem("vh_d16_popup_shown")) {
+            sessionStorage.setItem("vh_d16_popup_shown", "1");
+            window.vhD16OpenPayFeePopup();
+          }
+          return;
+        }
+
+        // Day 15: Popup to save data & reset
+        if (days === 15 && (!savedFlag || (Date.now() - savedFlag > ONE_DAY_MS))) {
+          title.textContent = "Day 15 — Save Data & Reset";
+          body.innerHTML = "Your 15-day cycle is complete today. Save a backup of your completed orders and reset old records to start a fresh cycle.";
+          if (closeBtn) closeBtn.style.display = "grid";
+          actions.innerHTML = `
+            <button type="button" class="btn btn-primary" onclick="vhD16SaveAndReset(false)">Save Data &amp; Reset Cycle</button>
+          `;
+          ov.classList.add("open");
+        }
+      };
+
+      // Owner side: block new outfit publish on Day 16 lock with "Pay fee first"
+      const origAddOutfitD16 = window.addOutfit;
+      if (typeof origAddOutfitD16 === "function") {
+        window.addOutfit = async function (e) {
+          const su = getSU();
+          if (su && su.role === "owner") {
+            const ownerLive = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su;
+            if (isOwnerDay16Locked(ownerLive)) {
+              if (e && e.preventDefault) e.preventDefault();
+              alert("Pay fee first");
+              window.vhD16OpenPayFeePopup();
+              return;
+            }
+          }
+          return origAddOutfitD16.call(this, e);
+        };
+      }
+
+      // Customer side: show "This shop is off" and disable ordering for Day-16 locked owners
+      const origBuildCardD16 = window.buildOutfitCardHtml;
+      if (typeof origBuildCardD16 === "function") {
+        window.buildOutfitCardHtml = function (o, savedSet, isSavedTab) {
+          const owner = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(o.ownerId) : null);
+          if (owner && isOwnerDay16Locked(owner)) {
+            const photos = Array.isArray(o.photos) && o.photos.length ? o.photos : [typeof defaultAvatar === "function" ? defaultAvatar(o.title) : ""];
+            return `
+              <div class="card" style="opacity:0.78;">
+                <div class="card-img-wrap">
+                  <img src="${photos[0]}" alt="${o.title}" />
+                  <div class="oos-overlay"><div class="oos-banner-text">This shop is off</div></div>
+                </div>
+                <div class="card-body">
+                  <span class="vh-shop-off-tag">This shop is off</span>
+                  <div class="card-title-clamp">${o.title}</div>
+                  <div class="price-pair"><span class="price-main">₹${o.onlinePrice}</span></div>
+                  <div class="meta-line">${owner.storeName || o.ownerId}</div>
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-disabled" disabled>This shop is off</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          return origBuildCardD16.apply(this, arguments);
+        };
+      }
+
+      const origPolicyCartD16 = window.vhV22OpenPolicyAddToCart;
+      if (typeof origPolicyCartD16 === "function") {
+        window.vhV22OpenPolicyAddToCart = function (outfitId, forceExchange) {
+          const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
+          const owner = o && typeof getOwnerByHandle === "function" ? getOwnerByHandle(o.ownerId) : null;
+          if (owner && isOwnerDay16Locked(owner)) {
+            alert("This shop is off");
+            return;
+          }
+          return origPolicyCartD16.apply(this, arguments);
+        };
+      }
+
+      setTimeout(window.vhD16CheckOwnerCycle, 900);
+      setInterval(window.vhD16CheckOwnerCycle, 60000);
+    })();
+  </script>
+
+
+  <script id="vhV24Engine">
+    // =========================================================================
+    // ClothHub v2.4 Engine (Runs AFTER v2.2 & Day15/16 so all hooks bind cleanly)
+    // - Dual 15-Day Timelines (Owner: Fee + Data | Customer: Data)
+    // - Colors: Day 1-6 Green | 7-11 Light Yellow | 12-14 Yellow | 15/Cutoff Red
+    // - 30-Min Pre-Cutoff (Data) & Exact 15-Day Cutoff (Fee) — live orders continue
+    // - Permanent Save Data (PDF, No Reset) + Cross (x) Red Bar Save & Reset (PDF)
+    // - Contact Developer (Call + WhatsApp ONLY)
+    // - Two-Way WhatsApp on Fee Pay / Confirm + Developer Completed Payments List
+    // - 100% Online UPI Payments Only (No Cash) | Auth 100% Untouched
+    // =========================================================================
+    (function vhV24UnifiedEngine() {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const FIFTEEN_DAYS_MS = 15 * DAY_MS;
+      const THIRTY_MIN_MS = 30 * 60 * 1000;
+      const COMPLETED_PAY_KEY = "vh_dev_completed_payments_v24";
+
+      function getSU() {
+        try { if (typeof sessionUser !== "undefined" && sessionUser) return sessionUser; } catch {}
+        return window.sessionUser || null;
+      }
+
+      function escHtml(v) {
+        return String(v ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function getDevPhone() {
+        try {
+          const cfg = JSON.parse(localStorage.getItem("vh_settlement_cfg_v11") || "{}");
+          const p = String(cfg.devPhone || "").replace(/\D/g, "");
+          if (p) return p.length === 10 ? "91" + p : p;
+        } catch {}
+        return "917972614311";
+      }
+
+      function getOwnerFeeStart(owner) {
+        return Number((owner && (owner.feeCycleStartAt || owner.lastFeeConfirmedAt || owner.cycleStartAt || owner.createdAt)) || Date.now());
+      }
+
+      function getDataStart(acc) {
+        const key = "vh_data_cycle_start_" + (acc && acc.docKey ? acc.docKey : "guest");
+        const saved = Number(localStorage.getItem(key) || 0);
+        if (saved > 0) return saved;
+        const base = Number((acc && (acc.dataCycleStartAt || acc.ledgerResetAt || acc.createdAt)) || Date.now());
+        localStorage.setItem(key, String(base));
+        return base;
+      }
+
+      function getTimelineColorMeta(elapsedMs, isLockedOrCutoff) {
+        const days = Math.floor(Math.max(0, elapsedMs) / DAY_MS);
+        const dayNum = Math.min(15, days + 1);
+        if (isLockedOrCutoff || days >= 15) {
+          return { cls: "vh-tl-red", label: "Day " + dayNum + "/15 · RED" };
+        }
+        if (days >= 12) {
+          return { cls: "vh-tl-yellow-full", label: "Day " + dayNum + "/15 · YELLOW" };
+        }
+        if (days >= 7) {
+          return { cls: "vh-tl-yellow-light", label: "Day " + dayNum + "/15 · LIGHT YELLOW" };
+        }
+        return { cls: "vh-tl-green", label: "Day " + dayNum + "/15 · GREEN" };
+      }
+
+      window.vhV23IsFeeLocked = function (owner) {
+        if (!owner) return false;
+        const sub = owner.lastFeeSubmission || null;
+        if (sub && sub.status === "Confirmed") return false;
+        if (owner.cycleSettled) return false;
+        const elapsed = Math.max(0, Date.now() - getOwnerFeeStart(owner));
+        return elapsed >= FIFTEEN_DAYS_MS;
+      };
+
+      window.vhV23IsDataCutoff = function (acc) {
+        if (!acc) return false;
+        const elapsed = Math.max(0, Date.now() - getDataStart(acc));
+        return elapsed >= (FIFTEEN_DAYS_MS - THIRTY_MIN_MS);
+      };
+
+      function getCompletedPayments() {
+        try {
+          const v24 = JSON.parse(localStorage.getItem(COMPLETED_PAY_KEY) || "null");
+          if (Array.isArray(v24)) return v24;
+          const v23 = JSON.parse(localStorage.getItem("vh_dev_completed_payments_v23") || "[]");
+          return Array.isArray(v23) ? v23 : [];
+        } catch { return []; }
+      }
+
+      function saveCompletedPayments(arr) {
+        try { localStorage.setItem(COMPLETED_PAY_KEY, JSON.stringify(arr || [])); } catch {}
+      }
+
+      // Permanent Save Data (PDF) — Does NOT reset any timeline
+      window.vhV23SaveDataPdfNoReset = function () {
+        const su = getSU();
+        if (!su) return;
+        const today = new Date().toISOString().slice(0, 10);
+        const orders = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
+        const mine = orders.filter((o) => o && (su.role === "owner" ? o.ownerId === su.id : o.customerId === su.id));
+        const lines = [
+          "Order ID      | Type     | Amount   | Status           | Date                 | Item",
+          "---------------------------------------------------------------------------------------------"
+        ];
+        mine.forEach((o) => {
+          lines.push([
+            String(o.id || "").padEnd(13).slice(0, 13),
+            (o.isExchange ? "EXCHANGE" : "NORMAL").padEnd(8),
+            ("Rs." + Number(o.orderTotal || o.price || 0).toFixed(0)).padEnd(8),
+            String(o.status || "").padEnd(16).slice(0, 16),
+            String(o.createdAt || "").padEnd(20).slice(0, 20),
+            String(o.outfitTitle || "").slice(0, 22)
+          ].join(" | "));
+        });
+        lines.push("---------------------------------------------------------------------------------------------");
+        lines.push("Total Records: " + mine.length + " (Manual PDF Backup - No Timeline Reset)");
+        if (typeof window.vhGenerateAndDownloadPdf === "function") {
+          window.vhGenerateAndDownloadPdf(
+            "ClothHub_v2.4_Data_" + String(su.id || "user").replace("@", "") + "_" + today + ".pdf",
+            "ClothHub v2.4 - Permanent Data Backup (PDF)",
+            "Account: " + (su.name || "") + " (" + (su.id || "") + ")  |  Exported: " + today,
+            lines
+          );
+        }
+        if (typeof showToast === "function") showToast("PDF downloaded (no timelines reset).");
+      };
+
+      // Save Data (PDF) + Reset Data Timeline ONLY (Fee Timeline untouched)
+      window.vhV23SaveAndResetData = async function () {
+        const su = getSU();
+        if (!su) return;
+        window.vhV23SaveDataPdfNoReset();
+        const key = "vh_data_cycle_start_" + su.docKey;
+        const now = Date.now();
+        localStorage.setItem(key, String(now));
+        su.dataCycleStartAt = now;
+        sessionStorage.removeItem("vh_v24_data_modal_dismissed");
+        const bar = document.getElementById("vhV23RedActionBar");
+        if (bar) bar.classList.remove("show");
+        const ov = document.getElementById("vhDay16LockOverlay");
+        if (ov) ov.classList.remove("open");
+        if (su.role === "owner" && typeof persistAccount === "function") {
+          try { await persistAccount(su); } catch {}
+        }
+        window.vhV23RenderProfileTimelines();
+        if (typeof showToast === "function") showToast("PDF saved & Data Timeline reset!");
+      };
+
+      // Contact Developer (Call + WhatsApp ONLY)
+      window.vhV23ContactDeveloper = function (mode) {
+        const clean = getDevPhone();
+        if (mode === "call") {
+          window.location.href = "tel:+" + clean;
+        } else {
+          const su = getSU() || {};
+          const msg = "Hello Developer, Shop Owner " + (su.storeName || su.name || "") + " (" + (su.id || "") + ") needs assistance on ClothHub v2.4.";
+          const url = "https://wa.me/" + clean + "?text=" + encodeURIComponent(msg);
+          if (typeof openExternalUrl === "function") openExternalUrl(url);
+          else window.open(url, "_blank", "noopener");
+        }
+      };
+
+      // Render Dual Timelines (Owner) / Data Timeline (Customer) + Permanent PDF + Contact Dev
+      window.vhV23RenderProfileTimelines = function () {
+        const su = getSU();
+        if (!su || su.role === "developer") return;
+        const isOwner = su.role === "owner";
+        const host = isOwner ? document.getElementById("ownerProfileView") : document.getElementById("customerProfileView");
+        if (!host) return;
+
+        const dataStart = getDataStart(su);
+        const dataElapsed = Math.max(0, Date.now() - dataStart);
+        const dataCutoff = window.vhV23IsDataCutoff(su);
+        const dataMeta = getTimelineColorMeta(dataElapsed, dataCutoff);
+        const dataDay = Math.min(15, Math.floor(dataElapsed / DAY_MS) + 1);
+
+        let feeHtml = "";
+        if (isOwner) {
+          const ownerLive = (typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su;
+          const feeStart = getOwnerFeeStart(ownerLive);
+          const feeElapsed = Math.max(0, Date.now() - feeStart);
+          const feeLocked = window.vhV23IsFeeLocked(ownerLive);
+          const feeMeta = getTimelineColorMeta(feeElapsed, feeLocked);
+          const feeDay = Math.min(15, Math.floor(feeElapsed / DAY_MS) + 1);
+          feeHtml = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div><strong>Fee Timeline:</strong> Day ${feeDay} / 15 ${feeLocked ? "(LOCKED — Pay Fee)" : "(Active)"}</div>
+              <span class="vh-tl-pill ${feeMeta.cls}">${feeMeta.label}</span>
+            </div>
+          `;
+        }
+
+        let box = host.querySelector("#vhV24TimelineCard");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "vhV24TimelineCard";
+          box.className = "vh-tl-card";
+          const card = host.querySelector(".ig-profile-card");
+          if (card && card.parentElement) card.insertAdjacentElement("afterend", box);
+          else host.prepend(box);
+        }
+
+        const nextHtml = `
+          ${feeHtml}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div><strong>Data Timeline:</strong> Day ${dataDay} / 15 ${dataCutoff ? "(30-Min Pre-Cutoff)" : "(Active)"}</div>
+            <span class="vh-tl-pill ${dataMeta.cls}">${dataMeta.label}</span>
+          </div>
+          <div class="meta-line">100% Online UPI Payments Only · Permanent PDF backup does not reset timelines.</div>
+          <div class="btn-row" style="padding-top:0;">
+            <button type="button" class="btn btn-primary" onclick="vhV23SaveDataPdfNoReset()">Save Data (PDF)</button>
+            ${isOwner ? `
+              <button type="button" class="btn" onclick="vhV23ContactDeveloper('call')">Call Developer</button>
+              <button type="button" class="btn btn-ok" onclick="vhV23ContactDeveloper('wa')">WhatsApp Developer</button>
+            ` : ""}
+          </div>
+        `;
+        if (box.innerHTML !== nextHtml) box.innerHTML = nextHtml;
+
+        const bar = document.getElementById("vhV23RedActionBar");
+        if (bar) {
+          if (dataCutoff && sessionStorage.getItem("vh_v24_data_modal_dismissed") === "1") {
+            bar.classList.add("show");
+            const txt = document.getElementById("vhV23RedActionText");
+            if (txt) txt.textContent = "15-Day Data Cutoff — Save PDF & Reset";
+          } else {
+            bar.classList.remove("show");
+          }
+        }
+      };
+
+      // Override Day-15/16 popup check cleanly:
+      // - Fee Lock strictly at EXACT 15 days
+      // - Data Cutoff at 30 mins before 15 days (existing live/pending orders continue)
+      // - Day 14-15 reminder toast/alert for Owner & Customer
+      window.vhD16CheckOwnerCycle = function () {
+        const su = getSU();
+        if (!su || su.role === "developer") return;
+        const isOwner = su.role === "owner";
+        const ownerLive = isOwner ? ((typeof getOwnerByHandle === "function" ? getOwnerByHandle(su.id) : null) || su) : null;
+        const feeLocked = isOwner ? window.vhV23IsFeeLocked(ownerLive) : false;
+        const dataStart = getDataStart(su);
+        const dataElapsed = Math.max(0, Date.now() - dataStart);
+        const dataDays = Math.floor(dataElapsed / DAY_MS);
+        const dataCutoff = window.vhV23IsDataCutoff(su);
+
+        const banner = document.getElementById("vh15DayTopBanner");
+        const ov = document.getElementById("vhDay16LockOverlay");
+        const title = document.getElementById("vhD16Title");
+        const body = document.getElementById("vhD16Body");
+        const actions = document.getElementById("vhD16Actions");
+        const closeBtn = document.getElementById("vhD16CloseBtn");
+
+        // 1. Exact 15-day Fee Lock (Owner)
+        if (isOwner && feeLocked) {
+          if (banner) {
+            banner.style.display = "block";
+            banner.textContent = "15-Day Fee Complete — Pay fee now to unlock new orders & outfits (live orders continue).";
+            banner.onclick = () => { if (typeof window.vhOpenRupeeLedgerModal === "function") window.vhOpenRupeeLedgerModal(); };
+          }
+          if (ov && title && body && actions && sessionStorage.getItem("vh_v24_fee_modal_dismissed") !== "1") {
+            title.textContent = "15-Day Platform Fee Due";
+            body.innerHTML = "Your 15-day Fee Timeline is complete. Pay your platform fee via UPI to unlock new orders &amp; outfits immediately after confirmation. Existing live/pending orders continue normally.";
+            if (closeBtn) {
+              closeBtn.style.display = "grid";
+              closeBtn.onclick = () => {
+                sessionStorage.setItem("vh_v24_fee_modal_dismissed", "1");
+                ov.classList.remove("open");
+              };
+            }
+            actions.innerHTML = `<button type="button" class="btn btn-primary" onclick="document.getElementById('vhDay16LockOverlay').classList.remove('open');if(typeof vhOpenRupeeLedgerModal==='function')vhOpenRupeeLedgerModal();">Pay Fee Now (UPI)</button>`;
+            ov.classList.add("open");
+          }
+          return;
+        }
+        if (banner) banner.style.display = "none";
+
+        // 2. 30-Min Pre-Cutoff Data Lock (Owner & Customer)
+        if (dataCutoff) {
+          if (ov && title && body && actions && sessionStorage.getItem("vh_v24_data_modal_dismissed") !== "1") {
+            title.textContent = "15-Day Data Cutoff (30-Min Window)";
+            body.innerHTML = "Your 15-day Data Timeline is within 30 minutes of completion. Save your data as PDF and reset your Data Timeline. Existing live/pending orders continue normally.";
+            if (closeBtn) {
+              closeBtn.style.display = "grid";
+              closeBtn.onclick = () => {
+                sessionStorage.setItem("vh_v24_data_modal_dismissed", "1");
+                ov.classList.remove("open");
+                window.vhV23RenderProfileTimelines();
+              };
+            }
+            actions.innerHTML = `<button type="button" class="btn btn-primary" onclick="vhV23SaveAndResetData()">Save Data &amp; Reset (PDF)</button>`;
+            ov.classList.add("open");
+          }
+          return;
+        }
+
+        // 3. Day 14-15 Reminder Alert (non-locking)
+        if (dataDays >= 13 && sessionStorage.getItem("vh_v24_day14_reminded") !== "1") {
+          sessionStorage.setItem("vh_v24_day14_reminded", "1");
+          if (typeof showToast === "function") {
+            showToast("Reminder: Day " + (dataDays + 1) + "/15 of your Data Timeline — save a PDF backup anytime from your profile.");
+          }
+        }
+      };
+
+      // Two-Way WhatsApp on Owner Fee Payment (Early fee pay resets ONLY Fee Timeline)
+      const origSubmitFee = window.vhSubmitOwnerFeeSettlement;
+      if (typeof origSubmitFee === "function") {
+        window.vhSubmitOwnerFeeSettlement = async function (amount, proofOnly) {
+          const res = await origSubmitFee.apply(this, arguments);
+          const su = getSU();
+          if (su && su.role === "owner") {
+            const nowStr = new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+            const msg = "ClothHub v2.4 Fee Paid:\nStore: " + (su.storeName || su.id) + "\nOwner: " + (su.name || "") + " (" + su.id + ")\nAmount: Rs." + Number(amount || 0).toFixed(2) + "\nDate & Time: " + nowStr;
+            const url = "https://wa.me/" + getDevPhone() + "?text=" + encodeURIComponent(msg);
+            if (typeof openExternalUrl === "function") openExternalUrl(url);
+            else window.open(url, "_blank", "noopener");
+          }
+          return res;
+        };
+      }
+
+      // Two-Way WhatsApp on Developer Confirmation + Completed Payments Record + Instant Unlock
+      const origDevConfirm = window.vhDevConfirmOwnerPaid;
+      if (typeof origDevConfirm === "function") {
+        window.vhDevConfirmOwnerPaid = async function (docKey) {
+          const ownerBefore = (typeof accountsMap !== "undefined" && accountsMap[docKey]) ? { ...accountsMap[docKey] } : null;
+          const res = await origDevConfirm.apply(this, arguments);
+          const ownerAfter = (typeof accountsMap !== "undefined" && accountsMap[docKey]) ? accountsMap[docKey] : ownerBefore;
+          if (ownerAfter) {
+            const nowTs = Date.now();
+            const nowStr = new Date(nowTs).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+            ownerAfter.feeCycleStartAt = nowTs;
+            ownerAfter.lastFeeConfirmedAt = nowTs;
+            ownerAfter.cycleSettled = false;
+            if (typeof persistAccount === "function") {
+              try { await persistAccount(ownerAfter); } catch {}
+            }
+            const amt = Number((ownerAfter.lastFeeSubmission && ownerAfter.lastFeeSubmission.amount) || 0);
+            const list = getCompletedPayments();
+            list.unshift({
+              id: "PAY-" + String(nowTs).slice(-6),
+              ownerId: ownerAfter.id || docKey,
+              ownerName: ownerAfter.name || "",
+              storeName: ownerAfter.storeName || ownerAfter.id || "",
+              amount: amt,
+              confirmedAt: nowStr
+            });
+            saveCompletedPayments(list.slice(0, 200));
+
+            const phone = String(ownerAfter.phone || ownerAfter.payPhone || "").replace(/\D/g, "");
+            if (phone) {
+              const clean = phone.length === 10 ? "91" + phone : phone;
+              const msg = "ClothHub v2.4 Fee Confirmed!\nStore: " + (ownerAfter.storeName || ownerAfter.id) + "\nAmount: Rs." + amt.toFixed(2) + "\nConfirmed At: " + nowStr + "\nAll shop features are now unlocked and Fee Timeline reset.";
+              const url = "https://wa.me/" + clean + "?text=" + encodeURIComponent(msg);
+              if (typeof openExternalUrl === "function") openExternalUrl(url);
+              else window.open(url, "_blank", "noopener");
+            }
+          }
+          setTimeout(vhV24EnsureDevCompletedPayments, 150);
+          return res;
+        };
+      }
+
+      // Hydrate Developer Completed Payments in Developer Dashboard / Modal
+      function vhV24EnsureDevCompletedPayments() {
+        const su = getSU();
+        if (!su || su.role !== "developer") return;
+        const rows = getCompletedPayments();
+        const htmlBlock = `
+          <div class="sub-heading" style="margin:6px 0 0;">Completed Payments (${rows.length})</div>
+          <div class="vh-ledger-log" style="max-height:190px;">
+            ${rows.length ? rows.map((r) => `
+              <div class="vh-stmt-entry">
+                <strong>${escHtml(r.storeName || r.ownerId)} (${escHtml(r.ownerName || "")}) · Rs.${Number(r.amount || 0).toFixed(2)}</strong>
+                <span class="meta-line">Confirmed: ${escHtml(r.confirmedAt || "")}</span>
+              </div>
+            `).join("") : `<p class="meta-line">No completed payments recorded yet.</p>`}
+          </div>
+        `;
+        // Inject in Developer Home View if visible
+        const devHome = document.getElementById("vhDevHomeView");
+        if (devHome && devHome.style.display !== "none") {
+          let box = devHome.querySelector("#vhDevCompletedPaymentsHome");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "vhDevCompletedPaymentsHome";
+            box.className = "panel";
+            devHome.appendChild(box);
+          }
+          if (box.innerHTML !== htmlBlock) box.innerHTML = htmlBlock;
+        }
+        // Also inject in modalBox if open
+        const modalBox = document.getElementById("modalBox");
+        const modalBg = document.getElementById("modalBg");
+        if (modalBox && modalBg && modalBg.classList.contains("open") && !modalBox.querySelector("#vhDevCompletedPaymentsBox")) {
+          const wrap = document.createElement("div");
+          wrap.id = "vhDevCompletedPaymentsBox";
+          wrap.style.display = "grid";
+          wrap.style.gap = "6px";
+          wrap.innerHTML = htmlBlock;
+          modalBox.appendChild(wrap);
+        }
+      }
+
+      // Wrap renderProfileViews & renderAll so timelines render immediately on every view update
+      const origRenderProfile = window.renderProfileViews;
+      if (typeof origRenderProfile === "function") {
+        window.renderProfileViews = function () {
+          const r = origRenderProfile.apply(this, arguments);
+          window.vhV23RenderProfileTimelines();
+          return r;
+        };
+      }
+
+      const origRenderAll = window.renderAll;
+      if (typeof origRenderAll === "function") {
+        window.renderAll = function () {
+          const r = origRenderAll.apply(this, arguments);
+          window.vhV23RenderProfileTimelines();
+          vhV24EnsureDevCompletedPayments();
+          return r;
+        };
+      }
+
+      // Periodic refresh + initial boot
+      setTimeout(() => {
+        window.vhV23RenderProfileTimelines();
+        vhV24EnsureDevCompletedPayments();
+        window.vhD16CheckOwnerCycle();
+      }, 500);
+      setInterval(() => {
+        window.vhV23RenderProfileTimelines();
+        vhV24EnsureDevCompletedPayments();
+      }, 4000);
     })();
   </script>
 
