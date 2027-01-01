@@ -11698,8 +11698,13 @@
         const sub = owner.lastFeeSubmission || null;
 
         openModal(`
-          <div class="title-text">${esc(owner.storeName || owner.name || owner.id)} (${esc(owner.id)})</div>
-          <div class="meta-line">${esc(owner.address || "Location")} · ${esc(owner.phone || "No phone")}</div>
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;">
+              <div class="title-text">${esc(owner.storeName || owner.name || owner.id)} (${esc(owner.id)})</div>
+              <div class="meta-line">${esc(owner.address || "Location")} · ${esc(owner.phone || "No phone")}</div>
+            </div>
+            <button type="button" class="icon-btn" style="flex:none;width:32px;height:32px;padding:0;display:grid;place-items:center;font-size:0.9rem;font-weight:800;" title="Close" aria-label="Close" onclick="closeModal()">✕</button>
+          </div>
           <div class="banner-box ${cyc.locked ? "banner-danger" : (cyc.inGrace ? "banner-warn" : "banner-info")}">
             Limit: <strong>Day ${cyc.elapsedDays}/15</strong> (${cyc.daysLeft}d left) · Status: <strong>${cyc.locked ? "LOCKED" : (cyc.inGrace ? "1-Day Grace" : "Active")}</strong>
           </div>
