@@ -11765,8 +11765,20 @@
             <div class="title-text">Developer Account</div>
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement</button>
+              <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement (PDF)</button>
+              <button type="button" class="btn" onclick="vhV24DevSaveDataPdf()">Save Data (PDF)</button>
               <button type="button" class="btn" onclick="vhOpenDeveloperDashboard()">UPI &amp; Payout Settings</button>
+            </div>
+            <div class="vh-tl-card" style="margin:6px 0 2px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div><strong>Developer Data Control:</strong> Optional / Anytime</div>
+                <span class="vh-tl-pill vh-tl-green"><span class="vh-tl-dot"></span>No Auto-Lock</span>
+              </div>
+              <div class="meta-line">Developer ke liye koi compulsory 15-day lock nahi hai. Apne man se kabhi bhi Statement/Data PDF download karein ya data reset karein.</div>
+              <div class="btn-row" style="padding-top:0;">
+                <button type="button" class="btn btn-primary" onclick="vhV24DevSaveDataPdf()">Download Full Data (PDF)</button>
+                <button type="button" class="btn btn-danger" onclick="vhV24DevManualResetData()">Reset Data (Optional)</button>
+              </div>
             </div>
             <label class="field-lbl">Change Developer Username (Firestore)</label>
             <div class="btn-row">
@@ -12962,12 +12974,52 @@
         };
       }
 
-      // Hydrate Developer Completed Payments
+      // Developer: Download Full Date-Wise Data PDF (All Stores Orders + Totals + Fee Calc)
+      window.vhV24DevSaveDataPdf = function () {
+        const su = getSU();
+        if (!su || su.role !== "developer") return;
+        const today = new Date().toISOString().slice(0, 10);
+        const allOrders = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
+        window.vhBuildRichOrderPdf({
+          filename: `ClothHub_v2.4_Developer_FullData_${today}.pdf`,
+          title: "ClothHub - Developer Complete Data & Fee Statement",
+          subtitle: `Developer: @${su.username || "admin"}  |  All Stores Combined`,
+          dateRangeLabel: "All Dates (Date-Wise)",
+          orders: allOrders
+        });
+        if (typeof showToast === "function") showToast("Developer Full Data PDF downloaded!");
+      };
+
+      // Developer: Optional Manual Data Reset (No forced lock, runs ONLY when developer chooses)
+      window.vhV24DevManualResetData = function () {
+        const su = getSU();
+        if (!su || su.role !== "developer") return;
+        const saveFirst = confirm("Reset se pehle Developer Full Data PDF download karna hai?\n\nOK = Pehle PDF download karein\nCancel = Bina PDF ke aage badhein");
+        if (saveFirst) {
+          window.vhV24DevSaveDataPdf();
+        }
+        const ok = confirm("Confirm Developer Data Reset?\n\nIsse Developer ka Completed Payments log aur statement reset marker fresh ho jayega. App lock nahi hoga aur aap kabhi bhi dobara use kar sakte hain.");
+        if (!ok) return;
+        saveCompletedPayments([]);
+        try {
+          localStorage.setItem("vh_dev_last_reset_at_v24", String(Date.now()));
+        } catch {}
+        vhV24EnsureDevCompletedPayments();
+        if (typeof showToast === "function") showToast("Developer data reset complete!");
+      };
+
+      // Hydrate Developer Completed Payments + Quick Owner-Style PDF & Optional Reset Card
       function vhV24EnsureDevCompletedPayments() {
         const su = getSU();
         if (!su || su.role !== "developer") return;
         const rows = getCompletedPayments();
         const htmlBlock = `
+          <div class="btn-row" style="padding-top:0;margin-bottom:6px;">
+            <button type="button" class="btn btn-primary" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Statement (PDF)</button>
+            <button type="button" class="btn" onclick="vhV24DevSaveDataPdf()">Save Data (PDF)</button>
+            <button type="button" class="btn btn-danger" onclick="vhV24DevManualResetData()">Reset Data</button>
+          </div>
+          <div class="meta-line" style="margin-bottom:4px;">Optional: Developer apne man se kabhi bhi PDF save ya data reset kar sakta hai (koi auto-lock nahi).</div>
           <div class="sub-heading" style="margin:6px 0 0;">Completed Payments (${rows.length})</div>
           <div class="vh-ledger-log" style="max-height:190px;">
             ${rows.length ? rows.map((r) => `
