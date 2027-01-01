@@ -2128,6 +2128,66 @@
     }
     .vh-red-action-bar.show { display: flex; }
 
+
+    /* === ClothHub v2.1 Color Variant Option & Customer Color Picker === */
+    .vh-color-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .vh-color-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 3px 0;
+    }
+    .vh-color-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .vh-color-chip.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(159, 18, 57, 0.28);
+    }
+    .vh-color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.22);
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .vh-color-chip.selected .vh-color-dot {
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+    .vh-color-picker-block {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .vh-color-picker-block.vh-color-err {
+      border-color: #dc2626 !important;
+      background: rgba(254, 226, 226, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -2552,6 +2612,24 @@
             <input id="outfitCustomSize" placeholder="e.g. 42, 44 or Custom Tailored" />
           </div>
 
+          <div class="vh-color-box" id="vhAddColorBox">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-size:0.84rem;font-weight:800;">Available Colors Option</div>
+                <div class="meta-line" id="vhAddColorToggleHint">ON — Enter color names (required). Turn OFF if no extra colors.</div>
+              </div>
+              <label class="switch-wrap" title="Toggle Colors Available">
+                <input type="checkbox" id="outfitHasColors" checked onchange="vhToggleAddColorOption()" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div id="vhAddColorInputWrap" style="display:grid;gap:6px;margin-top:4px;">
+              <label class="field-lbl">Enter Color Names (comma separated — e.g. Red, Blue, Green, Yellow)</label>
+              <input id="outfitColorsInput" placeholder="e.g. Red, Blue, Green, Yellow" oninput="vhRenderColorPreview('outfitColorsInput', 'vhAddColorPreview')" />
+              <div class="vh-color-chips-wrap" id="vhAddColorPreview"></div>
+            </div>
+          </div>
+
           <label class="field-lbl">Upload up to 10 photos</label>
           <input id="outfitPhotos" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple onchange="handlePhotoPreview(event)" />
           <div class="thumbs" id="photoPreview"></div>
@@ -2751,6 +2829,193 @@
       "Ethnic / Full Set": ["S", "M", "L", "XL", "XXL", "3XL", "Unstitched"],
       "Footwear / Free Size": ["Free Size", "6", "7", "8", "9", "10"]
     };
+
+    window._vhSelectedColorByOutfit = window._vhSelectedColorByOutfit || {};
+
+    function vhEscAttr(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function vhParseColors(raw) {
+      const parts = String(raw || "").split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+      const seen = new Set();
+      const out = [];
+      parts.forEach((p) => {
+        const key = p.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(p);
+        }
+      });
+      return out;
+    }
+
+    function vhGetOutfitColors(o) {
+      if (!o || o.hasColors === false) return [];
+      return Array.isArray(o.colors) ? o.colors.map((c) => String(c || "").trim()).filter(Boolean) : [];
+    }
+
+    function vhResolveSwatchCss(name) {
+      const n = String(name || "").trim().toLowerCase();
+      if (!n) return "";
+      const map = {
+        "sky blue": "#38bdf8",
+        "navy blue": "#1e3a8a",
+        "dark blue": "#1d4ed8",
+        "light blue": "#93c5fd",
+        "royal blue": "#2563eb",
+        "dark green": "#166534",
+        "light green": "#86efac",
+        "olive green": "#4d7c0f",
+        "mint green": "#6ee7b7",
+        "bottle green": "#064e3b",
+        "off white": "#f8fafc",
+        "cream": "#fef3c7",
+        "beige": "#e7d8c9",
+        "maroon": "#800000",
+        "wine": "#722f37",
+        "peach": "#fdba74",
+        "mustard": "#ca8a04",
+        "mustard yellow": "#ca8a04",
+        "light pink": "#f9a8d4",
+        "baby pink": "#fbcfe8",
+        "hot pink": "#ec4899",
+        "rani pink": "#db2777",
+        "rose": "#f43f5e",
+        "lavender": "#c4b5fd",
+        "lilac": "#d8b4fe",
+        "grey": "#6b7280",
+        "gray": "#6b7280",
+        "charcoal": "#374151",
+        "silver": "#cbd5e1",
+        "gold": "#eab308",
+        "golden": "#eab308",
+        "brown": "#78350f",
+        "coffee": "#5c3a21",
+        "khaki": "#c3b091",
+        "denim": "#3b82f6",
+        "teal": "#0d9488",
+        "turquoise": "#14b8a6",
+        "coral": "#fb7185",
+        "magenta": "#d946ef",
+        "violet": "#7c3aed",
+        "purple": "#9333ea",
+        "orange": "#f97316",
+        "yellow": "#facc15",
+        "red": "#dc2626",
+        "blue": "#2563eb",
+        "green": "#16a34a",
+        "black": "#111827",
+        "white": "#ffffff",
+        "pink": "#ec4899"
+      };
+      if (map[n]) return map[n];
+      try {
+        if (window.CSS && typeof CSS.supports === "function" && CSS.supports("color", n)) return n;
+      } catch {}
+      return "";
+    }
+
+    function vhRenderColorPreview(inputId, previewId) {
+      const inp = document.getElementById(inputId);
+      const box = document.getElementById(previewId);
+      if (!inp || !box) return;
+      const list = vhParseColors(inp.value);
+      box.innerHTML = list.map((c) => {
+        const dot = vhResolveSwatchCss(c);
+        return `<span class="vh-color-chip" style="cursor:default;">${dot ? `<span class="vh-color-dot" style="background:${dot};"></span>` : ""}${vhEscAttr(c)}</span>`;
+      }).join("");
+    }
+
+    function vhToggleAddColorOption() {
+      const chk = document.getElementById("outfitHasColors");
+      const wrap = document.getElementById("vhAddColorInputWrap");
+      const hint = document.getElementById("vhAddColorToggleHint");
+      const isOn = chk ? Boolean(chk.checked) : true;
+      if (wrap) wrap.style.display = isOn ? "grid" : "none";
+      if (hint) {
+        hint.textContent = isOn
+          ? "ON — Enter color names (required). Turn OFF if no extra colors."
+          : "OFF — No color options; customers will order this outfit directly.";
+      }
+    }
+
+    function vhToggleEditColorOption() {
+      const chk = document.getElementById("editOutfitHasColors");
+      const wrap = document.getElementById("vhEditColorInputWrap");
+      const hint = document.getElementById("vhEditColorToggleHint");
+      const isOn = chk ? Boolean(chk.checked) : false;
+      if (wrap) wrap.style.display = isOn ? "grid" : "none";
+      if (hint) {
+        hint.textContent = isOn
+          ? "ON — Enter color names (required). Turn OFF if no extra colors."
+          : "OFF — No color options; customers will order this outfit directly.";
+      }
+    }
+
+    function vhSelectColorChip(outfitId, colorVal, containerId) {
+      window._vhSelectedColorByOutfit[outfitId] = colorVal;
+      const wrap = document.getElementById(containerId);
+      if (wrap) {
+        wrap.classList.remove("vh-color-err");
+        wrap.querySelectorAll(".vh-color-chip").forEach((btn) => {
+          btn.classList.toggle("selected", btn.getAttribute("data-color") === colorVal);
+        });
+      }
+      const hidden = document.getElementById("vhChosenColorInput");
+      if (hidden) hidden.value = colorVal;
+      const lbl = document.getElementById(containerId + "_label");
+      if (lbl) lbl.innerHTML = `Selected Color: <strong>${vhEscAttr(colorVal)}</strong>`;
+    }
+
+    function vhBuildColorPickerHtml(o, containerId) {
+      const colors = vhGetOutfitColors(o);
+      if (!colors.length) return "";
+      const prev = window._vhSelectedColorByOutfit[o.id] || "";
+      const chosen = colors.includes(prev) ? prev : "";
+      if (!chosen) delete window._vhSelectedColorByOutfit[o.id];
+      return `
+        <div class="vh-color-picker-block" id="${containerId}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <label class="field-lbl" style="margin:0;color:var(--text);">Choose Color (Required)</label>
+            <span class="meta-line" id="${containerId}_label">${chosen ? `Selected Color: <strong>${vhEscAttr(chosen)}</strong>` : "Tap a color to continue"}</span>
+          </div>
+          <input type="hidden" id="vhChosenColorInput" value="${vhEscAttr(chosen)}" />
+          <div class="vh-color-chips-wrap">
+            ${colors.map((c) => {
+              const dot = vhResolveSwatchCss(c);
+              const isSel = c === chosen;
+              return `<button type="button" class="vh-color-chip ${isSel ? "selected" : ""}" data-color="${vhEscAttr(c)}" onclick='vhSelectColorChip(${JSON.stringify(o.id)}, ${JSON.stringify(c)}, ${JSON.stringify(containerId)})'>${dot ? `<span class="vh-color-dot" style="background:${dot};"></span>` : ""}${vhEscAttr(c)}</button>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function vhCheckDetailColorAndBuy(outfitId, mode) {
+      const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
+      if (!o) return;
+      const colors = vhGetOutfitColors(o);
+      if (colors.length > 0) {
+        const chosen = window._vhSelectedColorByOutfit[outfitId] || "";
+        if (!chosen || !colors.includes(chosen)) {
+          const box = document.getElementById("vhDetailColorPicker");
+          if (box) {
+            box.classList.add("vh-color-err");
+            try { box.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+          }
+          alert("Please tap and choose a color first before ordering!");
+          return;
+        }
+      }
+      closeModal();
+      openBuyModal(outfitId, mode);
+    }
 
     let db = null;
     let auth = null;
@@ -5860,6 +6125,16 @@
         return;
       }
 
+      const hasColorsChk = document.getElementById("outfitHasColors");
+      const hasColors = hasColorsChk ? Boolean(hasColorsChk.checked) : false;
+      const parsedColors = hasColors ? vhParseColors(document.getElementById("outfitColorsInput")?.value || "") : [];
+      if (hasColors && !parsedColors.length) {
+        alert("Please enter at least 1 color name (e.g. Red, Blue, Green, Yellow), or turn OFF the Available Colors toggle to publish without colors.");
+        const ci = document.getElementById("outfitColorsInput");
+        if (ci) try { ci.focus(); } catch {}
+        return;
+      }
+
       const photos = draftPhotos.length ? draftPhotos : [defaultAvatar(title)];
 
       const newOutfit = {
@@ -5875,6 +6150,8 @@
         tags: (document.getElementById("outfitTags")?.value || "").split(",").map((t) => t.trim()).filter(Boolean),
         styleType: (document.getElementById("outfitStyleType")?.value || "").trim(),
         sizes: combinedSizes,
+        hasColors,
+        colors: parsedColors,
         inStock: true,
         photos,
         createdAt: Date.now()
@@ -5894,6 +6171,11 @@
       selectedAddSizes = new Set(["S", "M", "L", "XL"]);
       renderAddSizeSelector();
       document.getElementById("photoPreview").innerHTML = "";
+      const cPrev = document.getElementById("vhAddColorPreview");
+      if (cPrev) cPrev.innerHTML = "";
+      const cChk = document.getElementById("outfitHasColors");
+      if (cChk) cChk.checked = true;
+      vhToggleAddColorOption();
       showToast("Outfit published!");
       switchMainTab("tab-secondary", document.querySelectorAll("nav.bottom button")[1]);
     }
@@ -5949,11 +6231,29 @@
         <label class="field-lbl">Length / Custom Sizes (Optional)</label>
         <input id="editOutfitLength" value="${o.lengthDetail || ""}" placeholder="e.g. Length 38-40 in" />
         <input id="editOutfitCustomSizes" value="${(o.sizes || []).filter((s) => !presets.includes(s)).join(", ")}" placeholder="Extra custom sizes (comma separated)" />
+        <div class="vh-color-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-size:0.84rem;font-weight:800;">Available Colors Option</div>
+              <div class="meta-line" id="vhEditColorToggleHint">${vhGetOutfitColors(o).length ? "ON — Enter color names (required). Turn OFF if no extra colors." : "OFF — No color options; customers will order directly."}</div>
+            </div>
+            <label class="switch-wrap" title="Toggle Colors Available">
+              <input type="checkbox" id="editOutfitHasColors" ${vhGetOutfitColors(o).length ? "checked" : ""} onchange="vhToggleEditColorOption()" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div id="vhEditColorInputWrap" style="display:${vhGetOutfitColors(o).length ? "grid" : "none"};gap:6px;margin-top:4px;">
+            <label class="field-lbl">Color Names (comma separated)</label>
+            <input id="editOutfitColorsInput" value="${vhEscAttr(vhGetOutfitColors(o).join(", "))}" placeholder="e.g. Red, Blue, Green, Yellow" oninput="vhRenderColorPreview('editOutfitColorsInput', 'vhEditColorPreview')" />
+            <div class="vh-color-chips-wrap" id="vhEditColorPreview"></div>
+          </div>
+        </div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" onclick="saveEditedOutfit('${o.id}')">Save Product</button>
           <button type="button" class="btn" onclick="closeModal()">Cancel</button>
         </div>
       `);
+      vhRenderColorPreview("editOutfitColorsInput", "vhEditColorPreview");
     }
 
     function refreshEditOutfitSizes() {
@@ -5982,8 +6282,17 @@
       o.storePrice = Number(document.getElementById("editOutfitStore").value) || o.storePrice;
       o.category = document.getElementById("editOutfitCat").value;
       o.wearType = document.getElementById("editOutfitWear").value;
+      const editHasColorsChk = document.getElementById("editOutfitHasColors");
+      const editHasColors = editHasColorsChk ? Boolean(editHasColorsChk.checked) : false;
+      const editColors = editHasColors ? vhParseColors(document.getElementById("editOutfitColorsInput")?.value || "") : [];
+      if (editHasColors && !editColors.length) {
+        alert("Please enter at least 1 color name (e.g. Red, Blue, Green, Yellow), or turn OFF the Available Colors toggle.");
+        return;
+      }
       o.lengthDetail = document.getElementById("editOutfitLength").value.trim();
       o.sizes = finalSizes;
+      o.hasColors = editHasColors;
+      o.colors = editColors;
 
       await persistState();
       closeModal();
@@ -6106,6 +6415,7 @@
               <div class="meta-line" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${owner.storeName || o.ownerId} · ${timingStr}</div>
             </div>
             <div class="meta-line">${st.buyers} bought · ${(o.sizes || []).slice(0, 4).join(", ")}${(o.sizes || []).length > 4 ? "+" : ""}</div>
+            ${vhGetOutfitColors(o).length ? `<div class="meta-line">Colors: <strong>${vhEscAttr(vhGetOutfitColors(o).slice(0, 4).join(", "))}${vhGetOutfitColors(o).length > 4 ? "+" : ""}</strong></div>` : ""}
             <div class="btn-row">
               ${!inStock
                 ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
@@ -6307,6 +6617,7 @@
                   <span class="price-sub">Store ₹${o.storePrice}</span>
                 </div>
                 <div class="meta-line">Sizes: ${(o.sizes || []).join(", ")}</div>
+                ${vhGetOutfitColors(o).length ? `<div class="meta-line">Colors: <strong>${vhEscAttr(vhGetOutfitColors(o).join(", "))}</strong></div>` : ""}
                 <div class="btn-row">
                   <button type="button" class="btn btn-primary" onclick="openEditOutfitModal('${o.id}')">Edit</button>
                   <button type="button" class="btn" onclick="toggleOutfitStock('${o.id}')">${inStock ? "Out of Stock" : "In Stock"}</button>
@@ -6397,6 +6708,10 @@
         </div>
         <div class="meta-line">Category: ${o.category} · Type: ${o.wearType || o.category}</div>
         <div class="meta-line">Sizes: <strong>${o.sizes.join(", ")}</strong>${o.lengthDetail ? " (" + o.lengthDetail + ")" : ""}</div>
+        ${sessionUser.role === "customer"
+          ? vhBuildColorPickerHtml(o, "vhDetailColorPicker")
+          : (vhGetOutfitColors(o).length ? `<div class="meta-line">Colors: <strong>${vhEscAttr(vhGetOutfitColors(o).join(", "))}</strong></div>` : "")
+        }
         ${o.description ? `
           <div style="background:var(--surface-2);padding:10px 12px;border-radius:10px;border:1px solid var(--border);">
             <div style="font-size:0.72rem;font-weight:700;color:var(--muted);margin-bottom:2px;">Product Details</div>
@@ -6421,10 +6736,10 @@
             ${!inStock
               ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
               : `${isOpen
-                  ? `<button type="button" class="btn btn-primary" onclick="closeModal();openBuyModal('${o.id}', 'online')">Buy Online</button>`
+                  ? `<button type="button" class="btn btn-primary" onclick="vhCheckDetailColorAndBuy('${o.id}', 'online')">Buy Online</button>`
                   : `<button type="button" class="btn btn-disabled" onclick="closeModal();showClosedOnlineAlert('${o.id}')">Closed</button>`
                 }
-                <button type="button" class="btn" onclick="closeModal();openBuyModal('${o.id}', 'store')">Visit Store</button>`
+                <button type="button" class="btn" onclick="vhCheckDetailColorAndBuy('${o.id}', 'store')">Visit Store</button>`
             }
             <button type="button" class="btn" onclick="closeModal();toggleSaveOutfit('${o.id}')">Save</button>
           </div>
@@ -6533,6 +6848,7 @@
           <input id="visitCustPhone" type="tel" inputmode="numeric" value="${(sessionUser && sessionUser.phone) || ""}" placeholder="10-digit mobile number" required />
           <label class="field-lbl">Select Size</label>
           <select id="selSize">${o.sizes.map((s) => `<option>${s}</option>`).join("")}</select>
+          ${vhBuildColorPickerHtml(o, "vhStoreColorPicker")}
           <label class="field-lbl">Visit Date</label>
           <input type="date" id="visitDate" value="${defaultDate}" required />
           <label class="field-lbl">Visit Time (12-Hour)</label>
@@ -6587,7 +6903,20 @@
         alert("Please pick a visit date.");
         return;
       }
-      createOrder(o, size, "Buy at Store", o.storePrice, { visitDate: date, visitTime: time24, visitorName: vName, visitorPhone: vPhone });
+      const reqColors = vhGetOutfitColors(o);
+      let chosenColor = (document.getElementById("vhChosenColorInput")?.value || (window._vhSelectedColorByOutfit && window._vhSelectedColorByOutfit[o.id]) || "").trim();
+      if (reqColors.length > 0 && (!chosenColor || !reqColors.includes(chosenColor))) {
+        const box = document.getElementById("vhStoreColorPicker");
+        if (box) {
+          box.classList.add("vh-color-err");
+          try { box.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+        }
+        alert("Please tap and choose a Color before submitting visit request.");
+        return;
+      }
+      if (!reqColors.length) chosenColor = "";
+      if (window._vhSelectedColorByOutfit) delete window._vhSelectedColorByOutfit[o.id];
+      createOrder(o, size, "Buy at Store", o.storePrice, { visitDate: date, visitTime: time24, visitorName: vName, visitorPhone: vPhone, color: chosenColor });
     }
 
     function confirmOnlineRequest(outfitId) {
@@ -6615,6 +6944,7 @@
         outfitImage: mainOutfitImg,
         price: finalPrice,
         size,
+        color: (meta && meta.color) || "",
         mode,
         meta,
         stepIndex: 0,
@@ -6648,8 +6978,9 @@
         }
       });
 
+      const colorNote = (meta && meta.color) ? `, Color: ${meta.color}` : "";
       if (mode === "Buy at Store") {
-        pushNotification(owner.docKey, `ALERT: Store visit request (${orderId}) for "${outfit.title}" (Size ${size}) on ${meta.visitDate} at ${formatTime12(meta.visitTime)} from ${sessionUser.name} (${sessionUser.id}).`);
+        pushNotification(owner.docKey, `ALERT: Store visit request (${orderId}) for "${outfit.title}" (Size ${size}${colorNote}) on ${meta.visitDate} at ${formatTime12(meta.visitTime)} from ${sessionUser.name} (${sessionUser.id}).`);
         pushNotification(sessionUser.docKey, `Store visit request ${orderId} sent to ${owner.storeName || outfit.ownerId}. Wait for approval before visiting.`);
       } else {
         pushNotification(owner.docKey, `ALERT: New order request (${orderId}) for "${outfit.title}" (Size ${size}) from ${sessionUser.name} (${sessionUser.id}). Approve or Decline now!`);
@@ -7079,7 +7410,7 @@
             <img src="${ordImgSrc}" alt="${ord.outfitTitle}" style="width:58px;height:58px;border-radius:9px;object-fit:cover;border:1px solid var(--border);cursor:pointer;" onclick='viewFullPhotoModal(${JSON.stringify(ordImgSrc)}, ${JSON.stringify(ord.outfitTitle)})' />
             <div>
               <div style="font-size:0.88rem;font-weight:800;">${ord.outfitTitle}</div>
-              <div class="meta-line">Size: <strong>${ord.size}</strong> · Mode: <strong>${ord.mode}</strong></div>
+              <div class="meta-line">Size: <strong>${ord.size}</strong>${ord.color ? ` · Color: <strong>${vhEscAttr(ord.color)}</strong>` : ""} · Mode: <strong>${ord.mode}</strong></div>
               <div class="meta-line">Amount Paid / Billed: <strong>₹${ord.price}</strong></div>
             </div>
           </div>
@@ -7165,7 +7496,7 @@
               <img src="${ordImgSrc}" alt="${ord.outfitTitle}" style="width:50px;height:50px;border-radius:10px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
               <div style="min-width:0;">
                 <div class="title-text" style="font-size:0.9rem;">${ord.id} · ${ord.outfitTitle}</div>
-                <div class="meta-line">Size: <strong>${ord.size}</strong> · ${ord.mode} · ${ord.createdAt || ""}</div>
+                <div class="meta-line">Size: <strong>${ord.size}</strong>${ord.color ? ` · Color: <strong>${vhEscAttr(ord.color)}</strong>` : ""} · ${ord.mode} · ${ord.createdAt || ""}</div>
               </div>
             </div>
             <span class="price-main">₹${ord.price}</span>
@@ -8980,6 +9311,7 @@
 
           <label class="field-lbl">Select Size</label>
           <select id="v21SelSize">${(o.sizes || ["Free"]).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>
+          ${typeof vhBuildColorPickerHtml === "function" ? vhBuildColorPickerHtml(o, "vhBuyColorPicker") : ""}
 
           <label class="field-lbl">Delivery Address (Required)</label>
           ${hasSaved ? `
@@ -9054,6 +9386,18 @@
         const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
         if (!o) return;
         const size = (document.getElementById("v21SelSize")?.value || "Free").trim();
+        const reqColors = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(o) : [];
+        let chosenColor = (document.getElementById("vhChosenColorInput")?.value || (window._vhSelectedColorByOutfit && window._vhSelectedColorByOutfit[o.id]) || "").trim();
+        if (reqColors.length > 0 && (!chosenColor || !reqColors.includes(chosenColor))) {
+          const box = document.getElementById("vhBuyColorPicker");
+          if (box) {
+            box.classList.add("vh-color-err");
+            try { box.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+          }
+          alert("Please tap and choose a Color before placing the order.");
+          return;
+        }
+        if (!reqColors.length) chosenColor = "";
 
         const modeEl = document.querySelector('input[name="v21AddrMode"]:checked');
         const mode = modeEl ? modeEl.value : "new";
@@ -9097,6 +9441,7 @@
           outfitImage: "",
           price: o.onlinePrice,
           size,
+          color: chosenColor,
           mode: "Buy Online",
           deliveryAddress: chosenAddr,
           deliveryPhone: chosenPhone,
@@ -9148,7 +9493,8 @@
 
         appState.orders.unshift(newOrd);
 
-        pushNotification(owner.docKey, `NEW ORDER ${orderId}: "${o.title}" (${size}) from ${su.name} (${su.id}). Approve or Cancel now!`);
+        if (window._vhSelectedColorByOutfit) delete window._vhSelectedColorByOutfit[o.id];
+        pushNotification(owner.docKey, `NEW ORDER ${orderId}: "${o.title}" (Size: ${size}${chosenColor ? `, Color: ${chosenColor}` : ""}) from ${su.name} (${su.id}). Approve or Cancel now!`);
         pushNotification(su.docKey, `Order ${orderId} placed! Waiting for ${owner.storeName || o.ownerId} to approve.`);
 
         closeModal();
@@ -9391,7 +9737,7 @@
         openModal(`
           <div class="title-text">Pay Now — ${esc(ord.id)}</div>
           <div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer: ${fmtMMSS(rem)}</div>
-          <div class="meta-line">Item: <strong>${esc(ord.outfitTitle)}</strong> (Size: ${esc(ord.size)}) · Amount: <strong>₹${ord.price}</strong></div>
+          <div class="meta-line">Item: <strong>${esc(ord.outfitTitle)}</strong> (Size: ${esc(ord.size)}${ord.color ? `, Color: ${esc(ord.color)}` : ""}) · Amount: <strong>₹${ord.price}</strong></div>
 
           <div class="qr-box-card">
             <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Scan QR with any UPI App</div>
@@ -10070,7 +10416,7 @@
                   <div class="meta-line">Visitor: <strong>${esc(custName)}</strong> ${custHandle ? `(${esc(custHandle)})` : ""}</div>
                   <div class="meta-line">Contact: <strong>${esc(custPhone || "N/A")}</strong></div>
                   <div class="meta-line">Visit Time: <strong>${esc(visitSlot)}</strong></div>
-                  <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong> · Store Price: <strong>₹${ord.price || 0}</strong></div>
+                  <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong>${ord.color ? ` · Color: <strong>${esc(ord.color)}</strong>` : ""} · Store Price: <strong>₹${ord.price || 0}</strong></div>
                 </div>
               </div>
               ${renderContactRow(ord, "owner")}
@@ -10148,7 +10494,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;">${renderDeliveryModeTag(ord)}</div>
                 <div class="meta-line">Customer: <strong>${esc(custName)}</strong>${custPhone ? ` · ${esc(custPhone)}` : ""}</div>
-                <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong>${ref ? ` · UTR: ${esc(ref)}` : ""}</div>
+                <div class="meta-line">Size: <strong>${esc(ord.size || "Free")}</strong>${ord.color ? ` · Color: <strong>${esc(ord.color)}</strong>` : ""} · <strong>₹${ord.price || 0}</strong>${ref ? ` · UTR: ${esc(ref)}` : ""}</div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
               </div>
             </div>
@@ -10212,7 +10558,7 @@
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;">
                     <span class="vh-mode-tag" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;">🏪 Store Visit</span>
                   </div>
-                  <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · Store Price: <strong>₹${ord.price || 0}</strong></div>
+                  <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong>${ord.color ? ` · Color: <strong>${esc(ord.color)}</strong>` : ""} · Store Price: <strong>₹${ord.price || 0}</strong></div>
                   <div class="meta-line">Visit Time: <strong>${esc(visitSlot)}</strong></div>
                   ${storeAddr ? `<div class="meta-line">Shop Address: ${esc(storeAddr)}</div>` : ""}
                   ${(ord.deliveryPhone || ord.customer?.phone) ? `<div class="meta-line">My Contact No: <strong>${esc(ord.deliveryPhone || ord.customer?.phone)}</strong></div>` : ""}
@@ -10296,7 +10642,7 @@
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;">${renderDeliveryModeTag(ord)}</div>
-                <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong> · <strong>₹${ord.price || 0}</strong></div>
+                <div class="meta-line">Store: <strong>${esc(ord.store?.name || ord.ownerId || "Store")}</strong> · Size: <strong>${esc(ord.size || "Free")}</strong>${ord.color ? ` · Color: <strong>${esc(ord.color)}</strong>` : ""} · <strong>₹${ord.price || 0}</strong></div>
                 ${addr ? `<div class="meta-line">Address: ${esc(addr)}</div>` : ""}
                 ${(ord.deliveryPhone || ord.customer?.phone) ? `<div class="meta-line">My Contact No: <strong>${esc(ord.deliveryPhone || ord.customer?.phone)}</strong></div>` : ""}
               </div>
@@ -10720,6 +11066,21 @@
       const origAddOutfit = window.addOutfit;
       if (typeof origAddOutfit === "function") {
         window.addOutfit = async function (e) {
+          const hasColorsChk = document.getElementById("outfitHasColors");
+          const hasColorsOn = hasColorsChk ? Boolean(hasColorsChk.checked) : false;
+          if (hasColorsOn) {
+            const parsedC = typeof vhParseColors === "function"
+              ? vhParseColors(document.getElementById("outfitColorsInput")?.value || "")
+              : [];
+            if (!parsedC.length) {
+              if (e && e.preventDefault) e.preventDefault();
+              alert("Please enter at least 1 color name (e.g. Red, Blue, Green, Yellow), or turn OFF the Available Colors toggle to publish without colors.");
+              const ci = document.getElementById("outfitColorsInput");
+              if (ci) try { ci.focus(); } catch {}
+              return;
+            }
+          }
+          const prevTopId = (appState.outfits && appState.outfits[0]) ? appState.outfits[0].id : null;
           const pEl = document.getElementById("outfitOnlinePrice");
           const sEl = document.getElementById("outfitStorePrice");
           const ownerPrice = Math.max(0, Number(pEl && pEl.value ? pEl.value : 0));
@@ -10728,7 +11089,7 @@
           if (sEl) sEl.value = String(customerFinalPrice);
           if (pEl) pEl.value = String(customerFinalPrice);
           await origAddOutfit.call(this, e);
-          if (appState.outfits && appState.outfits[0]) {
+          if (appState.outfits && appState.outfits[0] && appState.outfits[0].id !== prevTopId) {
             appState.outfits[0].ownerNetPrice = ownerPrice;
             appState.outfits[0].appFee = lockedFee;
             appState.outfits[0].finalPrice = customerFinalPrice;
