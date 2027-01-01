@@ -3839,7 +3839,7 @@
       const isDark = document.body.classList.contains("dark");
       openModal(`
         <div class="title-text">Settings &amp; Account</div>
-        <div class="meta-line">${sessionUser.name} (${sessionUser.id}) · ${sessionUser.role === "owner" ? "Shop Owner" : "Customer"}</div>
+        <div class="meta-line">${sessionUser.name} (${sessionUser.id}) · ${sessionUser.role === "developer" ? "Developer" : (sessionUser.role === "owner" ? "Shop Owner" : "Customer")}</div>
         <div class="banner-info banner-box" id="vhDeviceMediaStatBox">Device Media Storage: Loading...</div>
         <button type="button" class="btn settings-item-btn" onclick="closeModal();openEditProfileModal();">
           Edit Account &amp; ${sessionUser.role === "owner" ? "Complete Shop Details (Timings, UPI, Logo)" : "Profile Details"}
@@ -5458,7 +5458,7 @@
 
       gate.style.display = "none";
       shell.style.display = "block";
-      document.getElementById("rolePill").textContent = isOwner ? "Shop Owner" : "Customer";
+      document.getElementById("rolePill").textContent = sessionUser.role === "developer" ? "Developer" : (isOwner ? "Shop Owner" : "Customer");
 
       document.getElementById("customerExploreView").style.display = isOwner ? "none" : "block";
       document.getElementById("ownerOrdersView").style.display = isOwner ? "block" : "none";
@@ -6225,7 +6225,7 @@
       const cur = sessionUser.holidayRange || { from: "", to: "" };
       openModal(`
         <div class="title-text">Holiday Mode (Accept Pending Requests)</div>
-        <p class="meta-line">Shop bandh hone par bhi customers request bhej sakenge (payment nahi hogi). Shop open hone par WhatsApp se notify karein.</p>
+        <p class="meta-line">Customers can still send requests while the shop is closed (no payment required). Notify them on WhatsApp once the shop reopens.</p>
         <label class="field-lbl">From Date</label>
         <input type="date" id="holFrom" value="${cur.from || ""}" />
         <label class="field-lbl">To Date</label>
@@ -6501,7 +6501,7 @@
             ` : ""}
           </div>
           <div class="price-sub" style="width:fit-content;">Visit &amp; Buy Price: ₹${o.storePrice}</div>
-          <p class="meta-line">Apna naam, contact number aur visit time bharein. Koi online payment nahi lagegi — owner aapke Store Visits tab mein dekh kar approve karega.</p>
+          <p class="meta-line">Enter your name, contact number, and preferred visit time. No online payment is required — the shop owner will review and approve it in Store Visits.</p>
           <label class="field-lbl">Your Name (Required)</label>
           <input id="visitCustName" value="${(sessionUser && sessionUser.name) || ""}" placeholder="Enter your full name" required />
           <label class="field-lbl">Contact Phone Number (10 Digits, Required)</label>
@@ -6842,7 +6842,7 @@
       if (!ord || ord.ownerId !== sessionUser.id || ord.status !== "Active") return;
       openModal(`
         <div class="title-text">Mark Out for Delivery — ${ord.id}</div>
-        <p class="meta-line">Order send karne se pehle courier / delivery partner ka naam aur <strong>tracking link</strong> ya <strong>Google Maps / live location link</strong> daal dein (dono ko dikhega).</p>
+        <p class="meta-line">Before dispatching, enter the courier / delivery partner name and a <strong>tracking link</strong> or <strong>Google Maps / live location link</strong> (visible to both).</p>
         <label class="field-lbl">Delivery Partner / Courier Name (Optional)</label>
         <input id="ofdPartner" value="${ord.deliveryPartner || ""}" placeholder="e.g. Shadowfax, Delhivery, Porter, Self Delivery" />
         <label class="field-lbl">Tracking Link OR Map Location Link (Required)</label>
@@ -7475,7 +7475,7 @@
         if (typeof window.vhGenerateAndDownloadPdf === "function") {
           window.vhGenerateAndDownloadPdf(
             `ClothHub_Backup_${String(su.id || "user").replace("@", "")}_${today}.pdf`,
-            `ClothHub - ${su.role === "owner" ? "Shop Owner" : "Customer"} Order Backup`,
+            `ClothHub - ${su.role === "developer" ? "Developer" : (su.role === "owner" ? "Shop Owner" : "Customer")} Order Backup`,
             `Account: ${su.name || ""} (${su.id || ""})  |  Date: ${today}`,
             lines
           );
@@ -8338,7 +8338,7 @@
         const su = getSU();
         const pill = document.getElementById("rolePill");
         if (pill && su) {
-          const want = (su.role === "owner" ? "Shop Owner" : "Customer");
+          const want = (su.role === "developer" ? "Developer" : (su.role === "owner" ? "Shop Owner" : "Customer"));
           if (pill.textContent !== want) pill.textContent = want;
         }
         const vBar = document.getElementById("appVersionBar");
@@ -11787,7 +11787,7 @@
                 <div><strong>Developer Data Control:</strong> Optional / Anytime</div>
                 <span class="vh-tl-pill vh-tl-green"><span class="vh-tl-dot"></span>No Auto-Lock</span>
               </div>
-              <div class="meta-line">Account tab se poora app (sabhi shops ka paid/unpaid + orders) ka Full App Statement PDF download hoga. Kisi ek shop owner ka alag statement download karne ke liye uske Shop Profile pe jaayein. (Developer ke liye data reset disabled hai.)</div>
+              <div class="meta-line">Download the Full App Statement PDF (all shops paid/unpaid summary + orders) from the Account tab. To download a single shop owner statement, open that Shop Profile. (Data reset is disabled for Developer.)</div>
             </div>
             <label class="field-lbl">Change Developer Username (Firestore)</label>
             <div class="btn-row">
@@ -12816,11 +12816,11 @@
       window.vhV21UserResetData = async function () {
         const su = getSU();
         if (!su || su.role === "developer") return;
-        const saveFirst = confirm("Reset se pehle apna Data PDF backup download karna hai?\n\nOK = Pehle PDF download karein\nCancel = Bina PDF ke aage badhein");
+        const saveFirst = confirm("Would you like to download your Data PDF backup before resetting?\n\nOK = Download PDF first\nCancel = Continue without PDF");
         if (saveFirst) {
           window.vhV23SaveDataPdfNoReset();
         }
-        const ok = confirm("Confirm Reset Data?\n\nIsse sirf aapki apni 15-day Data Timeline reset hogi (Fee Timeline aur doosron ka data safe rahega).");
+        const ok = confirm("Confirm Reset Data?\n\nThis will reset only your own 15-day Data Timeline (Fee Timeline and other users data remain safe).");
         if (!ok) return;
         await window.vhV23SaveAndResetData();
       };
@@ -13116,7 +13116,7 @@
           `Contact: ${owner.phone || "N/A"}  |  UPI ID: ${owner.upiId || "Not Set"}  |  Address: ${owner.address || "N/A"}`,
           `Transactions Happened: ${st.hasAnyTxn ? "YES" : "NO (Zero transactions recorded for this shop)"}`,
           `Orders Breakdown: Total ${st.orders.length}  |  Online: ${st.normalOnline.length}  |  Exchange: ${st.exchangeOrders.length}  |  Visits: ${st.visitOrders.length}`,
-          `TOTAL DEV FEE GENERATED: Rs.${st.totalDevFeeGenerated.toFixed(2)}  |  TOTAL PAID (DIYA): Rs.${st.totalPaid.toFixed(2)}  |  PENDING (NAHI DIYA): Rs.${st.pendingFee.toFixed(2)}`,
+          `TOTAL DEV FEE GENERATED: Rs.${st.totalDevFeeGenerated.toFixed(2)}  |  TOTAL PAID: Rs.${st.totalPaid.toFixed(2)}  |  PENDING: Rs.${st.pendingFee.toFixed(2)}`,
           `Exchange Fee (Goes to Owner | Dev Fee = Rs.0): Rs.${st.totalExchangeOwnerFee.toFixed(2)}`,
           `Payment Status Verdict: ${st.payVerdict}`,
           st.sub
@@ -13224,7 +13224,7 @@
           <div class="btn-row" style="padding-top:0;margin-bottom:6px;">
             <button type="button" class="btn btn-primary" onclick="vhV24DevSaveDataPdf()">Full App Statement (PDF)</button>
           </div>
-          <div class="meta-line" style="margin-bottom:4px;">Developer kabhi bhi Full App Statement PDF download kar sakta hai (data reset sirf shop owner ke 15 din poore hone par hi hota hai).</div>
+          <div class="meta-line" style="margin-bottom:4px;">Developer can download the Full App Statement PDF anytime (data reset is available only for Shop Owners & Customers).</div>
           <div class="sub-heading" style="margin:6px 0 0;">Completed Payments (${rows.length})</div>
           <div class="vh-ledger-log" style="max-height:190px;">
             ${rows.length ? rows.map((r) => `
