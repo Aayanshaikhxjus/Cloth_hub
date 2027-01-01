@@ -11673,7 +11673,6 @@
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhV21DevDownloadOwnerPdf('${esc(owner.docKey)}')">Owner + Dev Statement (PDF)</button>
-            <button type="button" class="btn btn-danger" onclick="vhV21DevResetSingleOwnerData('${esc(owner.docKey)}')">Reset Owner Data</button>
           </div>
           <div class="btn-row" style="padding-top:0;">
             <button type="button" class="btn" onclick="vhOpenStatementFilterModal('${esc(owner.docKey)}','${esc(owner.id)}','${esc(owner.storeName || owner.id)} — Statement')">Filter Statement</button>
@@ -11778,7 +11777,6 @@
             <div class="meta-line">Username: <strong>@${esc(sessionUser.username || "admin123")}</strong> · Email: <strong>${esc(sessionUser.email || "")}</strong></div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" onclick="vhV24DevSaveDataPdf()">Full App Statement (PDF)</button>
-              <button type="button" class="btn btn-danger" onclick="vhV24DevManualResetData()">Reset All App Data</button>
             </div>
             <div class="btn-row" style="padding-top:0;">
               <button type="button" class="btn" onclick="vhOpenStatementFilterModal('','','Developer — All Stores Statement')">Filter All Statements</button>
@@ -11789,7 +11787,7 @@
                 <div><strong>Developer Data Control:</strong> Optional / Anytime</div>
                 <span class="vh-tl-pill vh-tl-green"><span class="vh-tl-dot"></span>No Auto-Lock</span>
               </div>
-              <div class="meta-line">Account tab se poora app (sabhi shops ka paid/unpaid + orders) download ya reset hoga. Kisi ek shop owner ka statement/reset karne ke liye uske Shop Profile pe jaayein.</div>
+              <div class="meta-line">Account tab se poora app (sabhi shops ka paid/unpaid + orders) ka Full App Statement PDF download hoga. Kisi ek shop owner ka alag statement download karne ke liye uske Shop Profile pe jaayein. (Developer ke liye data reset disabled hai.)</div>
             </div>
             <label class="field-lbl">Change Developer Username (Firestore)</label>
             <div class="btn-row">
@@ -12796,7 +12794,14 @@
       // Save Data (PDF) + Reset Data Timeline ONLY (Fee Timeline untouched)
       window.vhV23SaveAndResetData = async function () {
         const su = getSU();
-        if (!su) return;
+        if (!su || su.role === "developer") return;
+        // Strict 15-day Reset Lock: only allowed when this user's own 15-day Data Timeline is complete (cutoff reached)
+        if (!window.vhV23IsDataCutoff(su)) {
+          const dataStart = getDataStart(su);
+          const daysDone = Math.min(15, Math.floor(Math.max(0, Date.now() - dataStart) / DAY_MS) + 1);
+          alert("Reset abhi LOCKED hai! Aapka 15-day cycle abhi poora nahi hua (Day " + daysDone + "/15). 15 din poore hone ke baad hi data reset unlock hoga. Abhi aap sirf PDF backup save kar sakte hain.");
+          return;
+        }
         window.vhV23SaveDataPdfNoReset();
         const key = "vh_data_cycle_start_" + su.docKey;
         const now = Date.now();
@@ -13143,45 +13148,6 @@
         if (typeof showToast === "function") showToast(`Owner + Dev PDF downloaded for ${owner.storeName || owner.id}!`);
       };
 
-      // Developer Place 1: Reset ONLY this specific Shop Owner's Developer Statement / Ledger Data
-      window.vhV21DevResetSingleOwnerData = async function (ownerDocKey) {
-        const su = getSU();
-        if (!su || su.role !== "developer") return;
-        const owner = (typeof accountsMap !== "undefined" && accountsMap[ownerDocKey]) ||
-          Object.values(accountsMap || {}).find((a) => a && a.role === "owner" && (a.docKey === ownerDocKey || a.id === ownerDocKey));
-        if (!owner) return alert("Shop owner not found.");
-
-        const label = owner.storeName || owner.id;
-        const saveFirst = confirm(`Reset se pehle "${label}" ka Owner + Developer Statement PDF download karna hai?\n\nOK = Pehle PDF download karein\nCancel = Bina PDF ke aage badhein`);
-        if (saveFirst) {
-          window.vhV21DevDownloadOwnerPdf(owner.docKey);
-        }
-        const ok = confirm(`Confirm Single-Shop Reset for "${label}" (${owner.id})?\n\nSirf isi shop owner ka Developer Statement, Fee Submission aur Completed Payments log reset hoga. Baaki shops ka data safe rahega.`);
-        if (!ok) return;
-
-        // Clear only this owner's entries from completed payments
-        const prev = getCompletedPayments();
-        const filtered = prev.filter((r) => !(r && (r.ownerDocKey === owner.docKey || r.ownerId === owner.id)));
-        saveCompletedPayments(filtered);
-
-        // Reset owner's developer statement & cycle markers
-        owner.recentStatements = [];
-        owner.lastFeeSubmission = null;
-        owner.ledgerResetAt = Date.now();
-        owner.cycleStartAt = Date.now();
-        owner.cycleSettled = false;
-        owner.proofGraceUntil = 0;
-        if (typeof accountsMap !== "undefined") accountsMap[owner.docKey] = owner;
-        try { saveJson(ACCOUNTS_KEY, accountsMap); } catch {}
-        if (typeof persistAccount === "function") {
-          try { await persistAccount(owner); } catch {}
-        }
-        vhV24EnsureDevCompletedPayments();
-        if (typeof closeModal === "function") closeModal();
-        if (typeof vhRenderDeveloperHome === "function") vhRenderDeveloperHome();
-        if (typeof showToast === "function") showToast(`"${label}" ka developer statement data reset ho gaya!`);
-      };
-
       // Developer Place 2: Account Tab / Home -> Download FULL APP Statement PDF (ALL Shops + Paid/Unpaid + Orders)
       window.vhV24DevSaveDataPdf = function () {
         const su = getSU();
@@ -13243,40 +13209,6 @@
         if (typeof showToast === "function") showToast("Developer Full App Statement PDF downloaded!");
       };
 
-      // Developer Place 2: Optional Manual FULL APP Data Reset (No forced lock, runs ONLY when developer chooses)
-      window.vhV24DevManualResetData = async function () {
-        const su = getSU();
-        if (!su || su.role !== "developer") return;
-        const saveFirst = confirm("Reset se pehle pure app ka Full Statement PDF download karna hai?\n\nOK = Pehle Full App PDF download karein\nCancel = Bina PDF ke aage badhein");
-        if (saveFirst) {
-          window.vhV24DevSaveDataPdf();
-        }
-        const ok = confirm("Confirm FULL APP Developer Data Reset?\n\nIsse sabhi shops ke Developer Completed Payments, Statement logs aur Fee settlement markers fresh reset ho jayenge. Koi auto-lock nahi lagega.");
-        if (!ok) return;
-
-        saveCompletedPayments([]);
-        const owners = Object.values(accountsMap || {}).filter((a) => a && a.role === "owner");
-        for (const own of owners) {
-          own.recentStatements = [];
-          own.lastFeeSubmission = null;
-          own.ledgerResetAt = Date.now();
-          own.cycleStartAt = Date.now();
-          own.cycleSettled = false;
-          own.proofGraceUntil = 0;
-          accountsMap[own.docKey] = own;
-          if (typeof persistAccount === "function") {
-            try { await persistAccount(own); } catch {}
-          }
-        }
-        try { saveJson(ACCOUNTS_KEY, accountsMap); } catch {}
-        try {
-          localStorage.setItem("vh_dev_last_reset_at_v21", String(Date.now()));
-        } catch {}
-        vhV24EnsureDevCompletedPayments();
-        if (typeof vhRenderDeveloperHome === "function") vhRenderDeveloperHome();
-        if (typeof showToast === "function") showToast("Full App Developer data reset complete!");
-      };
-
       // Hydrate Developer Completed Payments + Quick Owner-Style PDF & Optional Reset Card
       function vhV24EnsureDevCompletedPayments() {
         const su = getSU();
@@ -13285,9 +13217,8 @@
         const htmlBlock = `
           <div class="btn-row" style="padding-top:0;margin-bottom:6px;">
             <button type="button" class="btn btn-primary" onclick="vhV24DevSaveDataPdf()">Full App Statement (PDF)</button>
-            <button type="button" class="btn btn-danger" onclick="vhV24DevManualResetData()">Reset All App Data</button>
           </div>
-          <div class="meta-line" style="margin-bottom:4px;">Optional: Developer apne man se kabhi bhi PDF save ya data reset kar sakta hai (koi auto-lock nahi).</div>
+          <div class="meta-line" style="margin-bottom:4px;">Developer kabhi bhi Full App Statement PDF download kar sakta hai (data reset sirf shop owner ke 15 din poore hone par hi hota hai).</div>
           <div class="sub-heading" style="margin:6px 0 0;">Completed Payments (${rows.length})</div>
           <div class="vh-ledger-log" style="max-height:190px;">
             ${rows.length ? rows.map((r) => `
