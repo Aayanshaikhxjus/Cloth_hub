@@ -12795,13 +12795,6 @@
       window.vhV23SaveAndResetData = async function () {
         const su = getSU();
         if (!su || su.role === "developer") return;
-        // Strict 15-day Reset Lock: only allowed when this user's own 15-day Data Timeline is complete (cutoff reached)
-        if (!window.vhV23IsDataCutoff(su)) {
-          const dataStart = getDataStart(su);
-          const daysDone = Math.min(15, Math.floor(Math.max(0, Date.now() - dataStart) / DAY_MS) + 1);
-          alert("Reset abhi LOCKED hai! Aapka 15-day cycle abhi poora nahi hua (Day " + daysDone + "/15). 15 din poore hone ke baad hi data reset unlock hoga. Abhi aap sirf PDF backup save kar sakte hain.");
-          return;
-        }
         window.vhV23SaveDataPdfNoReset();
         const key = "vh_data_cycle_start_" + su.docKey;
         const now = Date.now();
@@ -12817,6 +12810,19 @@
         }
         window.vhV23RenderProfileTimelines();
         if (typeof showToast === "function") showToast("Detailed PDF saved & Data Timeline reset!");
+      };
+
+      // Owner & Customer: Reset own Data Timeline (with PDF backup prompt; Developer has NO reset)
+      window.vhV21UserResetData = async function () {
+        const su = getSU();
+        if (!su || su.role === "developer") return;
+        const saveFirst = confirm("Reset se pehle apna Data PDF backup download karna hai?\n\nOK = Pehle PDF download karein\nCancel = Bina PDF ke aage badhein");
+        if (saveFirst) {
+          window.vhV23SaveDataPdfNoReset();
+        }
+        const ok = confirm("Confirm Reset Data?\n\nIsse sirf aapki apni 15-day Data Timeline reset hogi (Fee Timeline aur doosron ka data safe rahega).");
+        if (!ok) return;
+        await window.vhV23SaveAndResetData();
       };
 
       // Contact Developer (Call + WhatsApp ONLY)
@@ -12881,7 +12887,7 @@
           </div>
           <div class="meta-line">100% Online UPI Payments Only · Permanent PDF backup does not reset timelines.</div>
           <div class="btn-row" style="padding-top:0;">
-            <button type="button" class="btn btn-primary" onclick="vhV23SaveDataPdfNoReset()">Save Data (PDF)</button>
+            <button type="button" class="btn btn-primary" onclick="vhV23SaveDataPdfNoReset()">Save Data (PDF)</button> <button type="button" class="btn btn-danger" onclick="vhV21UserResetData()">Reset Data</button>
             ${isOwner ? `
               <button type="button" class="btn" onclick="vhV23ContactDeveloper('call')">Call Developer</button>
               <button type="button" class="btn btn-ok" onclick="vhV23ContactDeveloper('wa')">WhatsApp Developer</button>
