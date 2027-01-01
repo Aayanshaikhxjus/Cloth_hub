@@ -2718,12 +2718,14 @@
               <div class="meta-line" id="custDispMeta">@handle · Address</div>
               <div class="meta-line" id="custDispEmail">Email: Not set</div>
               <div class="ig-stats">
-                <div class="ig-stat-box"><strong id="custStatSaved">0</strong><span>Saved</span></div>
+                <div class="ig-stat-box" style="cursor:pointer;" onclick="switchMainTab('tab-saved')"><strong id="custStatSaved">0</strong><span>Saved</span></div>
                 <div class="ig-stat-box"><strong id="custStatFollowing">0</strong><span>Following</span></div>
-                <div class="ig-stat-box"><strong id="custStatOrders">0</strong><span>Orders</span></div>
+                <div class="ig-stat-box" style="cursor:pointer;" onclick="switchMainTab('tab-secondary', document.querySelector('nav.bottom button[data-sec=tab-secondary]'))"><strong id="custStatOrders">0</strong><span>Orders</span></div>
               </div>
               <div class="btn-row" style="margin-top:6px;">
                 <button type="button" class="btn btn-primary" onclick="openEditProfileModal()">Edit Profile</button>
+                <button type="button" class="btn" onclick="switchMainTab('tab-cart', document.querySelector('nav.bottom button[data-sec=tab-cart]'))">My Cart</button>
+                <button type="button" class="btn" onclick="switchMainTab('tab-saved')">Saved</button>
                 <button type="button" class="btn" onclick="vhOpenTermsModal()">T&amp;C</button>
               </div>
             </div>
@@ -3016,6 +3018,104 @@
       closeModal();
       openBuyModal(outfitId, mode);
     }
+
+    window.vhIsBadOrderStatus = function (st) {
+      const s = String(st || "").trim().toLowerCase();
+      if (!s) return false;
+      return (
+        s.includes("cancel") ||
+        s.includes("reject") ||
+        s.includes("expire") ||
+        s.includes("decline") ||
+        s.includes("failed")
+      );
+    };
+
+    window.vhIsFeeEarnedStatus = function (st) {
+      if (window.vhIsBadOrderStatus(st)) return false;
+      const s = String(st || "").trim().toLowerCase();
+      return (
+        s === "confirmed" ||
+        s === "active" ||
+        s === "packed" ||
+        s === "out for delivery" ||
+        s === "delivered"
+      );
+    };
+
+    window.vhResolveOutfitPricing = function (o) {
+      const rawOnline = Math.max(0, Number((o && (o.finalPrice != null ? o.finalPrice : o.onlinePrice)) || 0));
+      let fee = 0;
+      let base = rawOnline;
+      if (o && o.appFee != null && !isNaN(Number(o.appFee)) && Number(o.appFee) >= 0) {
+        fee = Number(o.appFee);
+        base = o.ownerNetPrice != null && !isNaN(Number(o.ownerNetPrice))
+          ? Number(o.ownerNetPrice)
+          : Math.max(0, rawOnline - fee);
+      } else if (o && o.ownerNetPrice != null && !isNaN(Number(o.ownerNetPrice))) {
+        base = Number(o.ownerNetPrice);
+        fee = typeof window.vhComputeAppFee === "function" ? Number(window.vhComputeAppFee(base) || 0) : Math.max(0, rawOnline - base);
+      } else if (typeof window.vhComputeAppFee === "function" && rawOnline > 0) {
+        // Reverse-check fee slab so final price (base + fee) does not jump to next slab
+        const candFees = [25, 49, 99, Math.round(rawOnline - rawOnline / 1.04)];
+        let matchedFee = null;
+        for (let i = 0; i < candFees.length; i++) {
+          const cf = candFees[i];
+          const b = rawOnline - cf;
+          if (b > 0 && Number(window.vhComputeAppFee(b)) === cf) {
+            matchedFee = cf;
+            break;
+          }
+        }
+        fee = matchedFee != null ? matchedFee : Number(window.vhComputeAppFee(rawOnline) || 0);
+        base = Math.max(0, rawOnline - fee);
+      }
+      const total = rawOnline > 0 ? rawOnline : (base + fee);
+      return { base, fee, total };
+    };
+
+    window.vhResolveOrderFeeBreakdown = function (ord) {
+      if (!ord) return { itemAmt: 0, feeAmt: 0, totalAmt: 0, devFeeAmt: 0, isCancelled: true, isFeeEarned: false };
+      const st = String(ord.status || "");
+      const isCancelled = window.vhIsBadOrderStatus(st);
+      const isVisit = ord.mode === "Buy at Store";
+      const isExch = Boolean(ord.isExchange);
+      const isFeeEarned = !isCancelled && !isVisit && window.vhIsFeeEarnedStatus(st);
+
+      const totalAmt = Number(ord.orderTotal != null ? ord.orderTotal : (ord.price || 0));
+      let lockedFee = 0;
+      let itemAmt = totalAmt;
+
+      if (isVisit) {
+        lockedFee = 0;
+        itemAmt = totalAmt;
+      } else if (ord.appFee != null && !isNaN(Number(ord.appFee))) {
+        lockedFee = Number(ord.appFee);
+        itemAmt = ord.ownerNetPrice != null && !isNaN(Number(ord.ownerNetPrice))
+          ? Number(ord.ownerNetPrice)
+          : (ord.itemsAmount != null && Number(ord.itemsAmount) > 0 ? Number(ord.itemsAmount) : Math.max(0, totalAmt - lockedFee));
+      } else if (ord.marketplaceFeeShown != null && !isNaN(Number(ord.marketplaceFeeShown))) {
+        lockedFee = Number(ord.marketplaceFeeShown);
+        itemAmt = Math.max(0, totalAmt - lockedFee);
+      } else {
+        const matchedOutfit = (typeof appState !== "undefined" && Array.isArray(appState.outfits))
+          ? appState.outfits.find((x) => x && x.id === ord.outfitId)
+          : null;
+        if (matchedOutfit) {
+          const pr = window.vhResolveOutfitPricing(matchedOutfit);
+          lockedFee = pr.fee;
+          itemAmt = Math.max(0, totalAmt - lockedFee);
+        } else {
+          const pr = window.vhResolveOutfitPricing({ onlinePrice: totalAmt, ownerNetPrice: ord.ownerNetPrice });
+          lockedFee = pr.fee;
+          itemAmt = pr.base;
+        }
+      }
+
+      const feeAmt = isCancelled ? 0 : lockedFee;
+      const devFeeAmt = (isFeeEarned && !isExch) ? lockedFee : 0;
+      return { itemAmt, feeAmt, totalAmt, devFeeAmt, isCancelled, isFeeEarned };
+    };
 
     let db = null;
     let auth = null;
@@ -5676,7 +5776,7 @@
       } else {
         nav.innerHTML = `
           <button type="button" class="active" data-sec="tab-primary" onclick="switchMainTab('tab-primary', this)">Explore</button>
-          <button type="button" data-sec="tab-saved" onclick="switchMainTab('tab-saved', this)">Saved</button>
+          <button type="button" data-sec="tab-cart" onclick="switchMainTab('tab-cart', this)">Cart<span class="tab-badge" id="vhCartBadge" style="display:none;">0</span></button>
           <button type="button" data-sec="tab-search" onclick="switchMainTab('tab-search', this)">Search</button>
           <button type="button" data-sec="tab-secondary" onclick="switchMainTab('tab-secondary', this)">Orders</button>
           <button type="button" data-sec="tab-profile" onclick="switchMainTab('tab-profile', this)">Account</button>
@@ -5691,6 +5791,7 @@
       document.querySelectorAll("nav.bottom button").forEach((b) => b.classList.remove("active"));
       if (btnEl) btnEl.classList.add("active");
       if (secId === "tab-add") renderAddSizeSelector();
+      if (secId === "tab-cart" && typeof window.vhV22RenderCart === "function") window.vhV22RenderCart();
       renderAll();
     }
 
@@ -6420,10 +6521,11 @@
               ${!inStock
                 ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
                 : `${isOpen
-                    ? `<button type="button" class="btn btn-primary" onclick="openBuyModal('${o.id}', 'online')">Buy Online</button>`
+                    ? `<button type="button" class="btn btn-primary" onclick="openBuyModal('${o.id}', 'online')">Buy Bill</button>
+                       <button type="button" class="btn" onclick="vhV22OpenPolicyAddToCart('${o.id}')">+ Cart</button>`
                     : `<button type="button" class="btn btn-disabled" onclick="showClosedOnlineAlert('${o.id}')">Closed</button>`
                   }
-                  <button type="button" class="btn" onclick="openBuyModal('${o.id}', 'store')">Visit Store</button>`
+                  <button type="button" class="btn" onclick="openBuyModal('${o.id}', 'store')">Visit</button>`
               }
               <button type="button" class="btn" onclick="toggleSaveOutfit('${o.id}')">${isSaved ? (isSavedTab ? "Unsave" : "Saved ✓") : "Save"}</button>
             </div>
@@ -6736,7 +6838,8 @@
             ${!inStock
               ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
               : `${isOpen
-                  ? `<button type="button" class="btn btn-primary" onclick="vhCheckDetailColorAndBuy('${o.id}', 'online')">Buy Online</button>`
+                  ? `<button type="button" class="btn btn-primary" onclick="vhCheckDetailColorAndBuy('${o.id}', 'online')">Buy Now (Bill)</button>
+                     <button type="button" class="btn" onclick="vhV22OpenPolicyAddToCart('${o.id}')">+ Add to Cart</button>`
                   : `<button type="button" class="btn btn-disabled" onclick="closeModal();showClosedOnlineAlert('${o.id}')">Closed</button>`
                 }
                 <button type="button" class="btn" onclick="vhCheckDetailColorAndBuy('${o.id}', 'store')">Visit Store</button>`
@@ -9303,14 +9406,23 @@
         const savedPhones = getCustomerSavedPhones();
         const hasSavedPhone = savedPhones.length > 0;
         const timingStr = `${formatTime12(owner.openTime || "10:00")} – ${formatTime12(owner.closeTime || "21:00")}`;
+        const pr = typeof window.vhResolveOutfitPricing === "function"
+          ? window.vhResolveOutfitPricing(o)
+          : { base: Number(o.onlinePrice || 0), fee: 0, total: Number(o.onlinePrice || 0) };
+        const preSize = window._vhPreselectSizeForBuy || "";
+        window._vhPreselectSizeForBuy = "";
 
         openModal(`
-          <div class="title-text">Order Online — ${esc(o.title)}</div>
+          <div class="title-text">Order Bill &amp; Checkout — ${esc(o.title)}</div>
           <div class="meta-line">Store: <strong>${esc(owner.storeName || o.ownerId)}</strong> · ${esc(timingStr)}</div>
-          <div class="price-main">Online Price: ₹${o.onlinePrice}</div>
+          <div class="vh-bill-box">
+            <div class="vh-bill-row"><span>Item Price</span><strong>₹${pr.base}</strong></div>
+            <div class="vh-bill-row"><span>Marketplace Fee</span><strong>₹${pr.fee}</strong></div>
+            <div class="vh-bill-total"><span>Order Total</span><span>₹${pr.total}</span></div>
+          </div>
 
           <label class="field-lbl">Select Size</label>
-          <select id="v21SelSize">${(o.sizes || ["Free"]).map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>
+          <select id="v21SelSize">${(o.sizes || ["Free"]).map((s) => `<option value="${esc(s)}" ${s === preSize ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
           ${typeof vhBuildColorPickerHtml === "function" ? vhBuildColorPickerHtml(o, "vhBuyColorPicker") : ""}
 
           <label class="field-lbl">Delivery Address (Required)</label>
@@ -9357,6 +9469,8 @@
           <div class="meta-line">Flow: Owner approves → 5-min QR payment timer → WhatsApp receipt → Confirmed → Packed → Out for Delivery (OTP) → Delivered.</div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary" onclick="vhV21PlaceOnlineOrder('${esc(o.id)}')">Place Order Request</button>
+            <button type="button" class="btn" onclick="vhV22QuickAddFromBuyModal('${esc(o.id)}')">+ Save to Cart</button>
+            <button type="button" class="btn" onclick="closeModal();switchMainTab('tab-cart', document.querySelector('nav.bottom button[data-sec=tab-cart]'))">Go to Cart</button>
             <button type="button" class="btn" onclick="closeModal()">Cancel</button>
           </div>
         `);
@@ -9434,12 +9548,21 @@
         };
         const stamp = nowFormattedStamp();
 
+        const prOrd = typeof window.vhResolveOutfitPricing === "function"
+          ? window.vhResolveOutfitPricing(o)
+          : { base: Number(o.onlinePrice || 0), fee: 0, total: Number(o.onlinePrice || 0) };
         const newOrd = {
           id: orderId,
           outfitId: o.id,
           outfitTitle: o.title,
           outfitImage: "",
-          price: o.onlinePrice,
+          price: prOrd.total,
+          orderTotal: prOrd.total,
+          itemsAmount: prOrd.base,
+          ownerNetPrice: prOrd.base,
+          appFee: prOrd.fee,
+          marketplaceFeeShown: prOrd.fee,
+          feeLocked: true,
           size,
           color: chosenColor,
           mode: "Buy Online",
@@ -10986,16 +11109,18 @@
           if (!o) return false;
           if (ownerHandle && o.ownerId !== ownerHandle) return false;
           const st = String(o.status || "");
-          if (CLOSED_BAD.has(st)) return false;
+          if (CLOSED_BAD.has(st) || (typeof window.vhIsBadOrderStatus === "function" && window.vhIsBadOrderStatus(st))) return false;
+          if (o.mode === "Buy at Store" || o.isExchange) return false;
           if (!CONFIRMED_LEDGER_STATUSES.has(st)) return false;
           if (resetAt > 0 && parseTs(o) < resetAt) return false;
           return true;
         });
         const summarize = (arr) => arr.reduce((acc, o) => {
-          const baseOwner = o.ownerNetPrice != null ? Number(o.ownerNetPrice) : Math.max(0, Number(o.price || 0) - Number(o.appFee != null ? o.appFee : window.vhComputeAppFee(o.price || 0)));
-          const fee = o.appFee != null ? Number(o.appFee) : window.vhComputeAppFee(baseOwner);
-          acc.ownerSum += baseOwner;
-          acc.feeSum += fee;
+          const br = typeof window.vhResolveOrderFeeBreakdown === "function"
+            ? window.vhResolveOrderFeeBreakdown(o)
+            : { itemAmt: Number(o.ownerNetPrice || o.price || 0), devFeeAmt: Number(o.appFee || 0) };
+          acc.ownerSum += br.itemAmt;
+          acc.feeSum += br.devFeeAmt;
           acc.count += 1;
           return acc;
         }, { ownerSum: 0, feeSum: 0, count: 0 });
@@ -12462,17 +12587,282 @@
 
   <script>
     // =========================================================================
-    // ClothHub v2.1 Engine:
-    // - Add to Cart + Bottom Cart Tab + Single-Item Checkout
-    // - Exchange Available / Return Not Available (5 Presets + Unlimited '+' Reasons)
-    // - 3-Day Exchange Flow + Close (X) -> Full-Screen Owner Catalog
-    // - Old Cloth vs New Cloth Price Diff + Verified Refund Flow (QR + Proof + Red-Blink Alert)
-    // - Marketplace Fee Routing (Normal -> Developer, Exchange -> Owner, ₹0 Dev Fee)
-    // - Separate Exchange Orders in Statement + Owner/Developer Date-Range CSV & Print/PDF Export
-    // - Full-Screen Owner Profile Overlay (Fixes Half-Screen Issue)
-    // NOTE: Existing Login / Register / Logout logic is 100% untouched.
+    // ClothHub v2.1 Cart, Buy-Bill & Exchange Reasons Engine (Clean & Fixed)
     // =========================================================================
-    (window.vhPrintStatementView = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
+    (function vhV22CartAndPolicyEngine() {
+      const PRESET_EXCHANGE_REASONS = [
+        "Size fitting issue (Too tight / Too loose)",
+        "Color mismatch or different shade received",
+        "Damaged or defective piece",
+        "Wrong item or wrong size delivered",
+        "Fabric quality not as expected"
+      ];
+
+      function getSU() {
+        return typeof sessionUser !== "undefined" ? sessionUser : null;
+      }
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getCartKey() {
+        const su = getSU();
+        return "vh_cart_v21_" + (su && su.docKey ? su.docKey : "guest");
+      }
+
+      window.vhV22GetCart = function () {
+        try {
+          const arr = JSON.parse(localStorage.getItem(getCartKey()) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      };
+
+      window.vhV22SaveCart = function (arr) {
+        try {
+          localStorage.setItem(getCartKey(), JSON.stringify(Array.isArray(arr) ? arr : []));
+        } catch {}
+        updateCartBadge();
+      };
+
+      window.updateCartBadge = function () {
+        const badge = document.getElementById("vhCartBadge");
+        if (!badge) return;
+        const cnt = window.vhV22GetCart().length;
+        if (cnt > 0) {
+          badge.style.display = "inline-block";
+          badge.textContent = String(cnt);
+        } else {
+          badge.style.display = "none";
+        }
+      };
+
+      window.vhV22CloseOwnerProfile = function () {
+        const el = document.getElementById("vhOwnerProfileFullView");
+        if (el) {
+          el.classList.remove("open");
+          el.setAttribute("aria-hidden", "true");
+        }
+        document.body.classList.remove("vh-fs-open");
+      };
+
+      window.vhV22InitAddReasonsBuilder = function () {
+        const box = document.getElementById("vhAddPresetReasons");
+        if (!box || box.dataset.inited === "1") return;
+        box.dataset.inited = "1";
+        box.innerHTML = PRESET_EXCHANGE_REASONS.map((r, i) => `
+          <label class="vh-preset-row">
+            <input type="checkbox" class="vh-add-preset-chk" value="${esc(r)}" ${i < 3 ? "checked" : ""} />
+            <span>${esc(r)}</span>
+          </label>
+        `).join("");
+        window.vhV22ToggleAddReasons();
+      };
+
+      window.vhV22ToggleAddReasons = function () {
+        const sel = document.querySelector('input[name="outfitExchangePolicy"]:checked');
+        const wrap = document.getElementById("vhAddExchangeReasonsWrap");
+        if (!wrap) return;
+        wrap.style.display = (!sel || sel.value === "EXCHANGE_AVAILABLE") ? "grid" : "none";
+      };
+
+      window.vhV22AddCustomReasonInput = function (val = "") {
+        const box = document.getElementById("vhAddCustomReasons");
+        if (!box) return;
+        const row = document.createElement("div");
+        row.className = "vh-custom-reason-row";
+        row.innerHTML = `
+          <input type="text" class="vh-custom-reason-inp" value="${esc(val)}" placeholder="Enter custom exchange reason..." />
+          <button type="button" class="btn btn-danger" style="flex:none;padding:6px 10px;" onclick="this.parentElement.remove()">✕</button>
+        `;
+        box.appendChild(row);
+      };
+
+      window.vhV22OpenPolicyAddToCart = function (outfitId) {
+        const o = (typeof appState !== "undefined" && Array.isArray(appState.outfits))
+          ? appState.outfits.find((x) => x && x.id === outfitId)
+          : null;
+        if (!o) return;
+        if (typeof isOutfitInStock === "function" && !isOutfitInStock(o)) {
+          if (typeof showToast === "function") showToast("This outfit is currently Out of Stock.");
+          return;
+        }
+        const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(o.ownerId)) || { id: o.ownerId, storeName: o.ownerId };
+        const pr = typeof window.vhResolveOutfitPricing === "function"
+          ? window.vhResolveOutfitPricing(o)
+          : { base: Number(o.onlinePrice || 0), fee: 0, total: Number(o.onlinePrice || 0) };
+        const sizes = Array.isArray(o.sizes) && o.sizes.length ? o.sizes : ["Free"];
+        const colorPickerHtml = typeof vhBuildColorPickerHtml === "function" ? vhBuildColorPickerHtml(o, "vhCartColorPicker") : "";
+
+        openModal(`
+          <div class="title-text">Add to Cart / Order Bill</div>
+          <div class="meta-line"><strong>${esc(o.title)}</strong> · ${esc(owner.storeName || o.ownerId)}</div>
+          <div class="vh-bill-box">
+            <div class="vh-bill-row"><span>Item Price</span><strong>₹${pr.base}</strong></div>
+            <div class="vh-bill-row"><span>Marketplace Fee</span><strong>₹${pr.fee}</strong></div>
+            <div class="vh-bill-total"><span>Order Total</span><span>₹${pr.total}</span></div>
+          </div>
+          <label class="field-lbl">Select Size</label>
+          <select id="vhCartSelSize">${sizes.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>
+          ${colorPickerHtml}
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="vhV22ConfirmAddToCart('${esc(o.id)}', false)">+ Add to Cart</button>
+            <button type="button" class="btn btn-ok" onclick="vhV22ConfirmAddToCart('${esc(o.id)}', true)">Buy Now (Go to Bill)</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22ConfirmAddToCart = function (outfitId, goDirectToBill = false) {
+        const o = (typeof appState !== "undefined" && Array.isArray(appState.outfits))
+          ? appState.outfits.find((x) => x && x.id === outfitId)
+          : null;
+        if (!o) return;
+        const size = (document.getElementById("vhCartSelSize")?.value || (o.sizes && o.sizes[0]) || "Free").trim();
+        const reqColors = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(o) : [];
+        let chosenColor = (document.getElementById("vhChosenColorInput")?.value || (window._vhSelectedColorByOutfit && window._vhSelectedColorByOutfit[o.id]) || "").trim();
+        if (reqColors.length > 0 && (!chosenColor || !reqColors.includes(chosenColor))) {
+          const box = document.getElementById("vhCartColorPicker");
+          if (box) box.classList.add("vh-color-err");
+          alert("Please tap and choose a Color first!");
+          return;
+        }
+        if (!reqColors.length) chosenColor = "";
+        if (goDirectToBill) {
+          window._vhPreselectSizeForBuy = size;
+          if (chosenColor && window._vhSelectedColorByOutfit) window._vhSelectedColorByOutfit[o.id] = chosenColor;
+          closeModal();
+          openBuyModal(o.id, "online");
+          return;
+        }
+        const cart = window.vhV22GetCart();
+        const existsIdx = cart.findIndex((it) => it && it.outfitId === o.id && it.size === size && (it.color || "") === chosenColor);
+        if (existsIdx === -1) {
+          cart.unshift({
+            outfitId: o.id,
+            size,
+            color: chosenColor,
+            addedAt: Date.now()
+          });
+          window.vhV22SaveCart(cart);
+        }
+        closeModal();
+        if (typeof showToast === "function") showToast("Added to Cart! Open Cart tab anytime to Buy Bill.");
+        window.vhV22RenderCart();
+      };
+
+      window.vhV22QuickAddFromBuyModal = function (outfitId) {
+        const o = (typeof appState !== "undefined" && Array.isArray(appState.outfits))
+          ? appState.outfits.find((x) => x && x.id === outfitId)
+          : null;
+        if (!o) return;
+        const size = (document.getElementById("v21SelSize")?.value || (o.sizes && o.sizes[0]) || "Free").trim();
+        const reqColors = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(o) : [];
+        let chosenColor = (document.getElementById("vhChosenColorInput")?.value || (window._vhSelectedColorByOutfit && window._vhSelectedColorByOutfit[o.id]) || "").trim();
+        if (reqColors.length > 0 && (!chosenColor || !reqColors.includes(chosenColor))) {
+          const box = document.getElementById("vhBuyColorPicker");
+          if (box) box.classList.add("vh-color-err");
+          alert("Please tap and choose a Color before saving to Cart.");
+          return;
+        }
+        if (!reqColors.length) chosenColor = "";
+        const cart = window.vhV22GetCart();
+        const existsIdx = cart.findIndex((it) => it && it.outfitId === o.id && it.size === size && (it.color || "") === chosenColor);
+        if (existsIdx === -1) {
+          cart.unshift({ outfitId: o.id, size, color: chosenColor, addedAt: Date.now() });
+          window.vhV22SaveCart(cart);
+        }
+        closeModal();
+        if (typeof showToast === "function") showToast("Saved to Cart!");
+        const cartBtn = document.querySelector('nav.bottom button[data-sec="tab-cart"]');
+        switchMainTab("tab-cart", cartBtn);
+      };
+
+      window.vhV22RemoveCartItem = function (idx) {
+        const cart = window.vhV22GetCart();
+        if (idx >= 0 && idx < cart.length) {
+          cart.splice(idx, 1);
+          window.vhV22SaveCart(cart);
+          window.vhV22RenderCart();
+          if (typeof showToast === "function") showToast("Removed from Cart.");
+        }
+      };
+
+      window.vhV22BuyCartItem = function (idx) {
+        const cart = window.vhV22GetCart();
+        const item = cart[idx];
+        if (!item) return;
+        window._vhPreselectSizeForBuy = item.size || "";
+        if (item.color && window._vhSelectedColorByOutfit) {
+          window._vhSelectedColorByOutfit[item.outfitId] = item.color;
+        }
+        openBuyModal(item.outfitId, "online");
+      };
+
+      window.vhV22RenderCart = function () {
+        const box = document.getElementById("vhCartListBox");
+        const meta = document.getElementById("vhCartSummaryMeta");
+        if (!box) return;
+        const cart = window.vhV22GetCart();
+        const outfits = (typeof appState !== "undefined" && Array.isArray(appState.outfits)) ? appState.outfits : [];
+        const validEntries = [];
+        cart.forEach((it, idx) => {
+          const o = outfits.find((x) => x && x.id === it.outfitId);
+          if (o) validEntries.push({ it, idx, o });
+        });
+        if (meta) {
+          meta.textContent = validEntries.length
+            ? `${validEntries.length} item${validEntries.length === 1 ? "" : "s"} · Buy one at a time`
+            : "Your cart is empty";
+        }
+        if (!validEntries.length) {
+          box.innerHTML = `<div class="panel"><p class="meta-line">No items in your Cart yet. Tap <strong>+ Cart</strong> on any outfit in Explore to save it here.</p><button type="button" class="btn btn-primary" onclick="switchMainTab('tab-primary', document.querySelector('nav.bottom button[data-sec=tab-primary]'))">Browse Outfits</button></div>`;
+          updateCartBadge();
+          return;
+        }
+        box.innerHTML = validEntries.map(({ it, idx, o }) => {
+          const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(o.ownerId)) || { id: o.ownerId, storeName: o.ownerId };
+          const pr = typeof window.vhResolveOutfitPricing === "function"
+            ? window.vhResolveOutfitPricing(o)
+            : { base: Number(o.onlinePrice || 0), fee: 0, total: Number(o.onlinePrice || 0) };
+          const img = (Array.isArray(o.photos) && o.photos[0]) ? o.photos[0] : (typeof defaultAvatar === "function" ? defaultAvatar(o.title) : "");
+          const inStock = typeof isOutfitInStock === "function" ? isOutfitInStock(o) : true;
+          return `
+            <div class="vh-cart-card">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <img src="${img}" alt="${esc(o.title)}" style="width:64px;height:76px;object-fit:cover;border-radius:9px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;" onclick='viewOutfitModal(${JSON.stringify(o.id)})' />
+                <div style="min-width:0;flex:1;">
+                  <div class="title-text">${esc(o.title)}</div>
+                  <div class="meta-line">Shop: <strong>${esc(owner.storeName || o.ownerId)}</strong></div>
+                  <div class="meta-line">Size: <strong>${esc(it.size || "Free")}</strong>${it.color ? ` · Color: <strong>${esc(it.color)}</strong>` : ""}</div>
+                </div>
+              </div>
+              <div class="vh-bill-box">
+                <div class="vh-bill-row"><span>Item Price</span><strong>₹${pr.base}</strong></div>
+                <div class="vh-bill-row"><span>Marketplace Fee</span><strong>₹${pr.fee}</strong></div>
+                <div class="vh-bill-total"><span>Order Total</span><span>₹${pr.total}</span></div>
+              </div>
+              <div class="btn-row" style="padding-top:0;">
+                ${inStock
+                  ? `<button type="button" class="btn btn-primary" onclick="vhV22BuyCartItem(${idx})">Buy Now (Go to Bill)</button>`
+                  : `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
+                }
+                <button type="button" class="btn btn-danger" onclick="vhV22RemoveCartItem(${idx})">Remove</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+        updateCartBadge();
+      };
+
+      window.vhPrintStatementView = function (fixedOwnerDocKey = "", fixedOwnerHandle = "") {
         if (typeof window.vhV22DownloadStatementPdf === "function") {
           window.vhV22DownloadStatementPdf(fixedOwnerDocKey, fixedOwnerHandle);
         }
@@ -12481,11 +12871,11 @@
       // Boot hooks
       window.addEventListener("DOMContentLoaded", () => {
         window.vhV22InitAddReasonsBuilder();
-        updateCartBadge();
+        window.updateCartBadge();
       });
       setTimeout(() => {
         window.vhV22InitAddReasonsBuilder();
-        updateCartBadge();
+        window.updateCartBadge();
       }, 300);
     })();
   </script>
@@ -12973,15 +13363,36 @@
         return fallbackStr ? String(fallbackStr).slice(-11).trim() : "";
       }
 
+      function isBadSt(st) {
+        if (typeof window.vhIsBadOrderStatus === "function") return window.vhIsBadOrderStatus(st);
+        const s = String(st || "").toLowerCase();
+        return s.includes("cancel") || s.includes("reject") || s.includes("expire") || s.includes("decline");
+      }
+
+      function isFeeEarnedSt(st) {
+        if (typeof window.vhIsFeeEarnedStatus === "function") return window.vhIsFeeEarnedStatus(st);
+        if (isBadSt(st)) return false;
+        const s = String(st || "").toLowerCase();
+        return s === "confirmed" || s === "active" || s === "packed" || s === "out for delivery" || s === "delivered";
+      }
+
       function getOrderAppFee(o) {
         if (!o) return 0;
-        if (o.isExchange) {
-          return Number(o.marketplaceFeeShown || o.appFee || 0);
+        if (isBadSt(o.status) || o.mode === "Buy at Store") return 0;
+        if (typeof window.vhResolveOrderFeeBreakdown === "function") {
+          return window.vhResolveOrderFeeBreakdown(o).feeAmt;
         }
         if (o.appFee != null && !isNaN(Number(o.appFee))) return Number(o.appFee);
-        if (o.marketplaceFeeShown != null && !isNaN(Number(o.marketplaceFeeShown))) return Number(o.marketplaceFeeShown);
-        if (typeof window.vhComputeAppFee === "function") return Number(window.vhComputeAppFee(o.price || o.itemsAmount || 0) || 0);
         return 0;
+      }
+
+      function getOrderDevFee(o) {
+        if (!o || o.isExchange || o.mode === "Buy at Store") return 0;
+        if (!isFeeEarnedSt(o.status)) return 0;
+        if (typeof window.vhResolveOrderFeeBreakdown === "function") {
+          return window.vhResolveOrderFeeBreakdown(o).devFeeAmt;
+        }
+        return getOrderAppFee(o);
       }
 
       function getOrderTotalAmt(o) {
@@ -12991,6 +13402,9 @@
 
       function getOrderItemAmt(o) {
         if (!o) return 0;
+        if (typeof window.vhResolveOrderFeeBreakdown === "function") {
+          return window.vhResolveOrderFeeBreakdown(o).itemAmt;
+        }
         if (o.itemsAmount != null && Number(o.itemsAmount) > 0) return Number(o.itemsAmount);
         const tot = getOrderTotalAmt(o);
         const fee = getOrderAppFee(o);
@@ -13029,18 +13443,19 @@
           else normalCount++;
 
           if (st === "Delivered") deliveredCount++;
-          else if (["Cancelled", "Rejected", "Payment Expired"].includes(st)) cancelledCount++;
+          else if (isBadSt(st)) cancelledCount++;
           else activeCount++;
 
           const itemAmt = getOrderItemAmt(o);
           const feeAmt = getOrderAppFee(o);
+          const devFeeAmt = getOrderDevFee(o);
           const totAmt = getOrderTotalAmt(o);
 
-          if (!["Cancelled", "Rejected", "Payment Expired"].includes(st)) {
+          if (!isBadSt(st)) {
             totalItemsValue += itemAmt;
             grandTotalMoney += totAmt;
-            if (isExch) totalExchangeOwnerFee += feeAmt;
-            else if (!isVisit) totalDevFee += feeAmt;
+            if (isExch && isFeeEarnedSt(st)) totalExchangeOwnerFee += feeAmt;
+            else totalDevFee += devFeeAmt;
           }
         });
 
@@ -13056,11 +13471,9 @@
           }
           groupMap[dk].orders.push(o);
           const st = String(o.status || "");
-          if (!["Cancelled", "Rejected", "Payment Expired"].includes(st)) {
+          if (!isBadSt(st)) {
             groupMap[dk].dayTotal += getOrderTotalAmt(o);
-            if (!o.isExchange && o.mode !== "Buy at Store") {
-              groupMap[dk].dayDevFee += getOrderAppFee(o);
-            }
+            groupMap[dk].dayDevFee += getOrderDevFee(o);
           }
         });
 
@@ -13223,9 +13636,20 @@
             const refTxt = (o.paymentProof && o.paymentProof.reference) ? o.paymentProof.reference : "N/A";
 
             const line1 = `#${it.seq}  ${o.id || "-"}  |  ${timeTxt || o.createdAt || "-"}  |  ${typeTag}  |  Status: ${o.status || "-"}`;
-            const line2 = `Item: ${String(o.outfitTitle || "-").slice(0, 34)} (Size: ${o.size || "-"})  |  Customer: ${String(custName).slice(0, 18)} (${custId})  |  Shop: ${String(storeName).slice(0, 16)}`;
-            const feeLabel = isExch ? `Fee: Rs.${feeAmt.toFixed(0)} (Owner, Dev Rs.0)` : (o.mode === "Buy at Store" ? "Fee: Rs.0" : `Dev Fee: Rs.${feeAmt.toFixed(0)}`);
-            const line3 = `Item: Rs.${itemAmt.toFixed(0)}  |  ${feeLabel}  |  Total: Rs.${totAmt.toFixed(0)}  |  UPI/Ref: ${String(refTxt).slice(0, 22)}`;
+            const isRowCancelled = isBadSt(o.status);
+            const rowDevFee = getOrderDevFee(o);
+            const colorTxt = o.color ? `, Color: ${o.color}` : "";
+            const line2 = `Item: ${String(o.outfitTitle || "-").slice(0, 30)} (${o.size || "-"}${colorTxt})  |  Cust: ${String(custName).slice(0, 16)} (${custId})  |  Shop: ${String(storeName).slice(0, 15)}`;
+            const feeLabel = isRowCancelled
+              ? "Dev Fee: Rs.0 (Cancelled - Not Counted)"
+              : (isExch
+                  ? `Fee: Rs.${feeAmt.toFixed(0)} (Owner, Dev Rs.0)`
+                  : (o.mode === "Buy at Store"
+                      ? "Fee: Rs.0"
+                      : (rowDevFee > 0 ? `Dev Fee: Rs.${rowDevFee.toFixed(0)}` : "Dev Fee: Rs.0 (Unpaid)")));
+            const line3 = isRowCancelled
+              ? `Item: Rs.${itemAmt.toFixed(0)}  |  ${feeLabel}  |  Total: Rs.0 (Cancelled)`
+              : `Item: Rs.${itemAmt.toFixed(0)}  |  ${feeLabel}  |  Total: Rs.${totAmt.toFixed(0)}  |  UPI/Ref: ${String(refTxt).slice(0, 20)}`;
 
             curStream += `BT 0.08 0.1 0.16 rg /F2 8.5 Tf ${MARGIN_X + 8} ${topY - 13} Td (${pdfEsc(line1.slice(0, 102))}) Tj ET\n`;
             curStream += `BT 0.22 0.25 0.30 rg /F1 8 Tf ${MARGIN_X + 8} ${topY - 26} Td (${pdfEsc(line2.slice(0, 108))}) Tj ET\n`;
@@ -13619,7 +14043,7 @@
         const oKey = String((owner && owner.docKey) || "");
         const allOrders = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
         const orders = allOrders.filter((o) => o && (o.ownerId === oHandle || (oKey && o.ownerDocKey === oKey)));
-        const validOrders = orders.filter((o) => !["Cancelled", "Rejected", "Payment Expired"].includes(String(o.status || "")));
+        const validOrders = orders.filter((o) => !isBadSt(o.status));
         const normalOnline = validOrders.filter((o) => !o.isExchange && o.mode !== "Buy at Store");
         const exchangeOrders = validOrders.filter((o) => Boolean(o.isExchange));
         const visitOrders = validOrders.filter((o) => o.mode === "Buy at Store");
@@ -13630,9 +14054,10 @@
         validOrders.forEach((o) => {
           const itemAmt = getOrderItemAmt(o);
           const feeAmt = getOrderAppFee(o);
+          const devFeeAmt = getOrderDevFee(o);
           totalSales += itemAmt;
-          if (o.isExchange) totalExchangeOwnerFee += feeAmt;
-          else if (o.mode !== "Buy at Store") totalDevFeeGenerated += feeAmt;
+          if (o.isExchange && isFeeEarnedSt(o.status)) totalExchangeOwnerFee += feeAmt;
+          else totalDevFeeGenerated += devFeeAmt;
         });
 
         const completedAll = getCompletedPayments();
