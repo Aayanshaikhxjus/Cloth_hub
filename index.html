@@ -2149,12 +2149,12 @@
       <div class="vh-tg-box" id="vhTgScrollBox">
         <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
         <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers. Order volume depends on customer app usage and shop promotion.</p>
-        <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add products to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em> (no separate delivery charge line).</p>
+        <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add products to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
         <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> On normal orders, the slab-based Marketplace Fee goes to the platform/developer and is added to the 15-day fee ledger. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements).</p>
         <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items carry <em>Exchange Available</em> within <strong>3 days (72 hours)</strong> of delivery. Cash returns are not available. Exchange Orders cannot be rejected by the owner.</p>
         <p><strong>5. Old Cloth vs New Cloth Price Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via UPI QR scanner + proof. Missing proof triggers a red-blink alert.</p>
         <p><strong>6. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until payment is confirmed (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally. Manual PDF backup anytime does not reset either timeline.</p>
-        <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen for browsing and exchanges. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash on Delivery &amp; No Cash Return)</strong>. Customer payments go directly to the shop owner's UPI ID, and any exchange refund difference is sent via UPI QR + payment proof. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
+        <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen for browsing and exchanges. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash / No Cash Return)</strong>. Customer payments go directly to the shop owner's UPI ID, and any exchange refund difference is sent via UPI QR + payment proof. Owners are solely responsible for setup, UPI accuracy, and login credentials.</p>
       </div>
 
       <label class="vh-tg-check" for="vhTgCheckbox">
@@ -2412,7 +2412,7 @@
         <div class="grid" id="savedOutfitsGrid"></div>
       </section>
 
-      <!-- TAB CART (Customer Cart — Single-Item Checkout, No Delivery Line) -->
+      <!-- TAB CART (Customer Cart — Single-Item Checkout) -->
       <section id="tab-cart" class="section">
         <div class="heading">
           <span>My Cart</span>
@@ -7569,12 +7569,12 @@
         <div class="vh-tg-box" style="max-height:56vh;">
           <div style="font-weight:800;">ClothHub v2.4 — Marketplace, Cart, Exchange &amp; Partner Terms</div>
           <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace for local boutiques and shoppers.</p>
-          <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add items to Cart and buy one item at a time. Bill shows <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em> (no Delivery line).</p>
+          <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add items to Cart and buy one item at a time. Bill shows <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
           <p><strong>3. Marketplace Fee &amp; Exchange Routing:</strong> Normal order Marketplace Fee goes to the Developer. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements and never added to fee totals).</p>
           <p><strong>4. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items allow Exchange within <strong>3 days (72 hours)</strong> of delivery. No cash return; owners cannot reject exchange requests.</p>
           <p><strong>5. Old Cloth vs New Cloth Difference &amp; Refund Proof:</strong> Higher new price = customer pays difference (New − Old). Lower new price = owner refunds difference (Old − New) via Confirm Popup → Agree → UPI QR Scanner → Proof upload. Missing proof triggers red-blink alert on owner card and shows <em>Paid — Check UPI App (Proof Pending)</em> to customer.</p>
-          <p><strong>6. 15-Day Settlement &amp; Date-Range Statements:</strong> Owners settle normal-order fees every 15 days. Both Owner and Developer can select From–To dates and download PDF statements.</p>
-          <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen. Payments go directly to the shop owner's UPI ID.</p>
+          <p><strong>6. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until payment is confirmed (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally. Manual PDF backup anytime does not reset either timeline.</p>
+          <p><strong>7. Full-Screen Shop Profile &amp; UPI Responsibility:</strong> Shop profiles open full-screen. ClothHub supports <strong>100% Online Payment Only (UPI / QR / UTR — No Cash Return)</strong>. Payments go directly to the shop owner's UPI ID.</p>
         </div>
         <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
       `);
@@ -11680,7 +11680,7 @@
   <script>
     // =========================================================================
     // ClothHub v2.4 Engine:
-    // - Add to Cart + Bottom Cart Tab + Single-Item Checkout (No Delivery Line)
+    // - Add to Cart + Bottom Cart Tab + Single-Item Checkout
     // - Exchange Available / Return Not Available (5 Presets + Unlimited '+' Reasons)
     // - 3-Day Exchange Flow + Close (X) -> Full-Screen Owner Catalog
     // - Old Cloth vs New Cloth Price Diff + Verified Refund Flow (QR + Proof + Red-Blink Alert)
