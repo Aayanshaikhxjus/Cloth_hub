@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 2.1</title>
+  <title>ClothHub — Version 2.2</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -2191,12 +2191,12 @@
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 2.1</div>
+  <div class="app-version-bar" id="appVersionBar">Version 2.2</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 2.1</div>
+    <div class="splash-version-pill">Version 2.2</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -2218,7 +2218,7 @@
       </div>
 
       <div class="vh-tg-box" id="vhTgScrollBox">
-        <div style="font-weight:800;">ClothHub v2.1 — General App Terms &amp; Conditions</div>
+        <div style="font-weight:800;">ClothHub v2.2 — General App Terms &amp; Conditions</div>
         <p><strong>1. Scope:</strong> ClothHub is a clothing-only marketplace connecting local boutiques and shoppers.</p>
         <p><strong>2. Add to Cart &amp; Single-Item Checkout:</strong> Customers add outfits to their Cart and purchase one item at a time (no bulk checkout). Each bill displays <em>Items</em>, <em>Marketplace Fee</em>, and <em>Order Total</em>.</p>
         <p><strong>3. 3-Day Exchange Policy (No Cash Return):</strong> Eligible items carry <em>Exchange Available</em> within <strong>3 days (72 hours)</strong> of delivery. Cash returns are not available; items marked <em>Return Not Available</em> cannot be exchanged.</p>
@@ -2253,7 +2253,7 @@
       </div>
 
       <div class="vh-tg-box" id="vhOwnerTgScrollBox">
-        <div style="font-weight:800;">ClothHub v2.1 — Shop Owner Terms &amp; Conditions</div>
+        <div style="font-weight:800;">ClothHub v2.2 — Shop Owner Terms &amp; Conditions</div>
         <p><strong>1. Marketplace Fee &amp; Exchange Routing:</strong> On normal online orders, the auto-locked slab Marketplace Fee goes to the Developer and is added to your 15-day fee ledger. On <em>Exchange Orders</em>, Marketplace Fee goes directly to the Shop Owner (Developer Fee = ₹0, shown separately in statements and never added to Developer totals).</p>
         <p><strong>2. Exchange Orders &amp; Refund Proof Rule:</strong> Shop owners cannot reject valid 3-day Exchange Orders. When the new outfit costs less than the old outfit, the owner must refund the difference (Old &minus; New) via Confirm Popup &rarr; Agree &rarr; UPI QR Scanner &rarr; Payment Proof upload. Missing proof triggers a red-blink alert on the order card.</p>
         <p><strong>3. Dual 15-Day Timelines (Fee &amp; Data):</strong> Shop owners have two independent 15-day timelines: (a) <strong>Fee Timeline</strong> locks strictly at the exact 15-day mark until the Developer confirms payment (early payment resets only the Fee Timeline, and confirmation immediately unlocks all features). (b) <strong>Data Timeline</strong> locks new orders/outfits <strong>30 minutes before</strong> the 15-day mark for PDF backup &amp; reset. Existing live/pending orders continue normally.</p>
@@ -2636,8 +2636,8 @@
           <div class="vh-exch-builder" id="vhAddExchangeBuilder">
             <label class="field-lbl">Exchange Policy (No Cash Return)</label>
             <div class="two-col" style="margin-top:2px;">
-              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="EXCHANGE_AVAILABLE" checked onchange="vhV22ToggleAddReasons()" /> Exchange Available (3 Days)</label>
-              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="RETURN_NOT_AVAILABLE" onchange="vhV22ToggleAddReasons()" /> Return Not Available</label>
+              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="EXCHANGE_AVAILABLE" checked onchange="vhV22ToggleAddReasons()" /> 3-Day Exchange</label>
+              <label class="vh-preset-row"><input type="radio" name="outfitExchangePolicy" value="NO_RETURN" onchange="vhV22ToggleAddReasons()" /> No Return</label>
             </div>
             <div id="vhAddExchangeReasonsWrap" style="display:grid;gap:6px;">
               <label class="field-lbl">Exchange Reasons (Tick presets or tap '+' to add as many as you want)</label>
@@ -2817,7 +2817,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v2.1";
+    const APP_VERSION = "v2.2";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -3112,8 +3112,9 @@
         }
       }
 
-      const feeAmt = isCancelled ? 0 : lockedFee;
-      const devFeeAmt = (isFeeEarned && !isExch) ? lockedFee : 0;
+      const isWaived = Boolean(ord.devFeeWaivedByExchange);
+      const feeAmt = (isCancelled || isWaived) ? 0 : lockedFee;
+      const devFeeAmt = (isFeeEarned && !isExch && !isWaived) ? lockedFee : 0;
       return { itemAmt, feeAmt, totalAmt, devFeeAmt, isCancelled, isFeeEarned };
     };
 
@@ -6253,6 +6254,14 @@
         sizes: combinedSizes,
         hasColors,
         colors: parsedColors,
+        exchangePolicy: (document.querySelector('input[name="outfitExchangePolicy"]:checked')?.value || "EXCHANGE_AVAILABLE"),
+        exchangeReasons: (() => {
+          const p = document.querySelector('input[name="outfitExchangePolicy"]:checked')?.value || "EXCHANGE_AVAILABLE";
+          if (p !== "EXCHANGE_AVAILABLE") return [];
+          const presets = Array.from(document.querySelectorAll('#vhAddPresetReasons .vh-add-preset-chk:checked')).map((el) => el.value.trim()).filter(Boolean);
+          const customs = Array.from(document.querySelectorAll('#vhAddCustomReasons .vh-custom-reason-inp')).map((el) => el.value.trim()).filter(Boolean);
+          return Array.from(new Set([...presets, ...customs]));
+        })(),
         inStock: true,
         photos,
         createdAt: Date.now()
@@ -6349,6 +6358,13 @@
             <div class="vh-color-chips-wrap" id="vhEditColorPreview"></div>
           </div>
         </div>
+        <div class="vh-exch-builder">
+          <label class="field-lbl">Return / Exchange Policy</label>
+          <div class="two-col" style="margin-top:2px;">
+            <label class="vh-preset-row"><input type="radio" name="editOutfitExchangePolicy" value="EXCHANGE_AVAILABLE" ${(o.exchangePolicy !== "NO_RETURN" && o.exchangePolicy !== "RETURN_NOT_AVAILABLE") ? "checked" : ""} /> 3-Day Exchange</label>
+            <label class="vh-preset-row"><input type="radio" name="editOutfitExchangePolicy" value="NO_RETURN" ${(o.exchangePolicy === "NO_RETURN" || o.exchangePolicy === "RETURN_NOT_AVAILABLE") ? "checked" : ""} /> No Return</label>
+          </div>
+        </div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" onclick="saveEditedOutfit('${o.id}')">Save Product</button>
           <button type="button" class="btn" onclick="closeModal()">Cancel</button>
@@ -6394,6 +6410,7 @@
       o.sizes = finalSizes;
       o.hasColors = editHasColors;
       o.colors = editColors;
+      o.exchangePolicy = document.querySelector('input[name="editOutfitExchangePolicy"]:checked')?.value || "EXCHANGE_AVAILABLE";
 
       await persistState();
       closeModal();
@@ -6517,6 +6534,7 @@
             </div>
             <div class="meta-line">${st.buyers} bought · ${(o.sizes || []).slice(0, 4).join(", ")}${(o.sizes || []).length > 4 ? "+" : ""}</div>
             ${vhGetOutfitColors(o).length ? `<div class="meta-line">Colors: <strong>${vhEscAttr(vhGetOutfitColors(o).slice(0, 4).join(", "))}${vhGetOutfitColors(o).length > 4 ? "+" : ""}</strong></div>` : ""}
+            <div style="margin-top:2px;">${typeof window.vhPolicyBadgeHtml === "function" ? window.vhPolicyBadgeHtml(o) : ""}</div>
             <div class="btn-row">
               ${!inStock
                 ? `<button type="button" class="btn btn-disabled" disabled>Out of Stock</button>`
@@ -6808,6 +6826,7 @@
           <span class="price-main">Online ₹${o.onlinePrice}</span>
           <span class="price-sub">Store ₹${o.storePrice}</span>
         </div>
+        <div>${typeof window.vhPolicyBadgeHtml === "function" ? window.vhPolicyBadgeHtml(o, true) : ""}</div>
         <div class="meta-line">Category: ${o.category} · Type: ${o.wearType || o.category}</div>
         <div class="meta-line">Sizes: <strong>${o.sizes.join(", ")}</strong>${o.lengthDetail ? " (" + o.lengthDetail + ")" : ""}</div>
         ${sessionUser.role === "customer"
@@ -8189,7 +8208,7 @@
       const genBox = document.getElementById("vhTgScrollBox");
       const ownBox = document.getElementById("vhOwnerTgScrollBox");
       const generalHtml = genBox ? genBox.innerHTML : `<div style="font-weight:800;">ClothHub v2.1 — General Terms &amp; Conditions</div>`;
-      const ownerHtml = ownBox ? ownBox.innerHTML : `<div style="font-weight:800;">ClothHub v2.1 — Shop Owner Terms &amp; Conditions</div>`;
+      const ownerHtml = ownBox ? ownBox.innerHTML : `<div style="font-weight:800;">ClothHub v2.2 — Shop Owner Terms &amp; Conditions</div>`;
       const startOwner = isOwner && (initialTab ? initialTab === "owner" : false);
 
       openModal(`
@@ -9415,6 +9434,7 @@
         openModal(`
           <div class="title-text">Order Bill &amp; Checkout — ${esc(o.title)}</div>
           <div class="meta-line">Store: <strong>${esc(owner.storeName || o.ownerId)}</strong> · ${esc(timingStr)}</div>
+          <div>${typeof window.vhPolicyBadgeHtml === "function" ? window.vhPolicyBadgeHtml(o, true) : ""}</div>
           <div class="vh-bill-box">
             <div class="vh-bill-row"><span>Item Price</span><strong>₹${pr.base}</strong></div>
             <div class="vh-bill-row"><span>Marketplace Fee</span><strong>₹${pr.fee}</strong></div>
@@ -9565,6 +9585,8 @@
           feeLocked: true,
           size,
           color: chosenColor,
+          exchangePolicy: (o.exchangePolicy === "NO_RETURN" || o.exchangePolicy === "RETURN_NOT_AVAILABLE") ? "NO_RETURN" : "EXCHANGE_AVAILABLE",
+          exchangeReasons: Array.isArray(o.exchangeReasons) ? o.exchangeReasons : [],
           mode: "Buy Online",
           deliveryAddress: chosenAddr,
           deliveryPhone: chosenPhone,
@@ -10603,8 +10625,12 @@
           }
         }
 
+        const ownerExchHtml = typeof window.vhV22BuildExchangeCardExtras === "function"
+          ? window.vhV22BuildExchangeCardExtras(ord, "owner", isHistoryCard)
+          : { extraClass: "", banner: "", buttons: "" };
+        if (ownerExchHtml.buttons) controls += ownerExchHtml.buttons;
         return `
-          <div class="order-card ${cardMode === "active" && (st === "Pending Approval" || st === "Payment Verification") ? "urgent-border" : ""}" data-order-id="${esc(ord.id)}">
+          <div class="order-card ${cardMode === "active" && (st === "Pending Approval" || st === "Payment Verification") ? "urgent-border" : ""} ${ownerExchHtml.extraClass || ""}" data-order-id="${esc(ord.id)}">
             <div style="display:flex;gap:10px;align-items:flex-start;">
               ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
               <div style="flex:1;min-width:0;">
@@ -10624,6 +10650,7 @@
             ${renderContactRow(ord, "owner")}
             ${renderDeliveryBoyContactRow(ord, "owner")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
+            ${ownerExchHtml.banner || ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
             <div class="btn-row">${controls}</div>
@@ -10751,9 +10778,13 @@
         if (st === "Delivered" && !ord.reviewed) {
           controls += `<button type="button" class="btn btn-primary" onclick="openReviewModal('${esc(ord.id)}')">★ Rate &amp; Review</button>`;
         }
+        const custExchHtml = typeof window.vhV22BuildExchangeCardExtras === "function"
+          ? window.vhV22BuildExchangeCardExtras(ord, "customer", isHistoryCard)
+          : { extraClass: "", banner: "", buttons: "" };
+        if (custExchHtml.buttons) controls += custExchHtml.buttons;
 
         return `
-          <div class="order-card" data-order-id="${esc(ord.id)}">
+          <div class="order-card ${custExchHtml.extraClass || ""}" data-order-id="${esc(ord.id)}">
             <div style="display:flex;gap:10px;align-items:flex-start;">
               ${thumb ? `<img src="${esc(thumb)}" alt="${esc(ord.outfitTitle || "Outfit")}" style="width:54px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
               <div style="flex:1;min-width:0;">
@@ -10773,6 +10804,7 @@
             ${renderContactRow(ord, "customer")}
             ${renderDeliveryBoyContactRow(ord, "customer")}
             ${!isHistoryCard && st === "Awaiting Payment" && rem > 0 ? `<div class="timer-pill" data-vh-countdown="${esc(ord.id)}">Payment Timer (${ord.approvalCount || 1}/2): ${fmtMMSS(rem)}</div>` : ""}
+            ${custExchHtml.banner || ""}
             ${infoBanner}
             ${renderStepsHtml(idxDone, isClosedBad)}
             <div class="btn-row">${controls}</div>
@@ -10783,14 +10815,15 @@
       let homeOrdersSubTab = { owner: "online", customer: "online" };
       window.vhV21SwitchHomeOrderTab = function(role, tab) {
         const key = role === "owner" ? "owner" : "customer";
-        homeOrdersSubTab[key] = tab === "visit" ? "visit" : "online";
-        const isOn = homeOrdersSubTab[key] === "online";
         if (key === "owner") {
-          document.getElementById("ownerHomeTabOnline")?.classList.toggle("active", isOn);
-          document.getElementById("ownerHomeTabVisit")?.classList.toggle("active", !isOn);
+          homeOrdersSubTab.owner = (tab === "visit" || tab === "exchange") ? tab : "online";
+          document.getElementById("ownerHomeTabOnline")?.classList.toggle("active", homeOrdersSubTab.owner === "online");
+          document.getElementById("ownerHomeTabVisit")?.classList.toggle("active", homeOrdersSubTab.owner === "visit");
+          document.getElementById("ownerHomeTabExchange")?.classList.toggle("active", homeOrdersSubTab.owner === "exchange");
         } else {
-          document.getElementById("custHomeTabOnline")?.classList.toggle("active", isOn);
-          document.getElementById("custHomeTabVisit")?.classList.toggle("active", !isOn);
+          homeOrdersSubTab.customer = tab === "visit" ? "visit" : "online";
+          document.getElementById("custHomeTabOnline")?.classList.toggle("active", homeOrdersSubTab.customer === "online");
+          document.getElementById("custHomeTabVisit")?.classList.toggle("active", homeOrdersSubTab.customer === "visit");
         }
         if (typeof window.vhV21RenderAllOrders === "function") window.vhV21RenderAllOrders();
       };
@@ -10809,33 +10842,38 @@
         const isDismissed = (o) => isOwner ? Boolean(o.hiddenFromOwnerHome) : Boolean(o.hiddenFromCustomerHome);
 
         const active = mine.filter((o) => !CLOSED_STATUSES.includes(o.status) && !isDismissed(o));
-        const activeOnline = active.filter((o) => o.mode !== "Buy at Store");
+        const activeOnline = active.filter((o) => o.mode !== "Buy at Store" && !o.isExchange);
         const activeVisits = active.filter((o) => o.mode === "Buy at Store");
+        const activeExchanges = active.filter((o) => Boolean(o.isExchange));
         const removed = mine.filter((o) => !CLOSED_STATUSES.includes(o.status) && isDismissed(o));
         const history = mine.filter((o) => CLOSED_STATUSES.includes(o.status));
 
         if (isOwner) {
           const sumEl = document.getElementById("ownerOrdersSummaryText");
           const bannerEl = document.getElementById("ownerPendingAlertBanner");
-          const pendingCnt = active.filter((o) => o.status === "Pending Approval" || o.status === "Payment Verification").length;
-          if (sumEl) sumEl.textContent = `${pendingCnt} Action · ${activeOnline.length} Online · ${activeVisits.length} Visits`;
+          const pendingCnt = active.filter((o) => o.status === "Pending Approval" || o.status === "Payment Verification" || (o.isExchange && o.exchangeType === "lower" && o.refundState !== "Refunded")).length;
+          if (sumEl) sumEl.textContent = `${pendingCnt} Action · ${activeOnline.length} Online · ${activeVisits.length} Visits · ${activeExchanges.length} Exchange`;
           if (bannerEl) {
             bannerEl.style.display = pendingCnt > 0 ? "block" : "none";
-            bannerEl.textContent = `${pendingCnt} request(s) waiting for your approval or payment verification.`;
+            bannerEl.textContent = `${pendingCnt} request(s) waiting for your approval, payment verification, or exchange refund.`;
           }
           const oc = document.getElementById("ownerOnlineTabCnt");
           const vc = document.getElementById("ownerVisitTabCnt");
+          const ec = document.getElementById("ownerExchangeTabCnt");
           if (oc) oc.textContent = String(activeOnline.length);
           if (vc) vc.textContent = String(activeVisits.length);
-          const isOn = homeOrdersSubTab.owner !== "visit";
-          document.getElementById("ownerHomeTabOnline")?.classList.toggle("active", isOn);
-          document.getElementById("ownerHomeTabVisit")?.classList.toggle("active", !isOn);
-          const listToShow = isOn ? activeOnline : activeVisits;
+          if (ec) ec.textContent = String(activeExchanges.length);
+          const ownerTab = homeOrdersSubTab.owner || "online";
+          document.getElementById("ownerHomeTabOnline")?.classList.toggle("active", ownerTab === "online");
+          document.getElementById("ownerHomeTabVisit")?.classList.toggle("active", ownerTab === "visit");
+          document.getElementById("ownerHomeTabExchange")?.classList.toggle("active", ownerTab === "exchange");
+          const listToShow = ownerTab === "visit" ? activeVisits : (ownerTab === "exchange" ? activeExchanges : activeOnline);
+          const emptyMsg = ownerTab === "visit" ? "No store visit requests right now." : (ownerTab === "exchange" ? "No active exchange requests right now." : "No active online orders right now.");
           const shopEl = document.getElementById("shopOrdersList");
           if (shopEl) {
             shopEl.innerHTML = listToShow.length
               ? listToShow.map((o) => buildOwnerCard(o, "active")).join("")
-              : `<div class="panel"><div class="meta-line">${isOn ? "No active online orders right now." : "No store visit requests right now."}</div></div>`;
+              : `<div class="panel"><div class="meta-line">${emptyMsg}</div></div>`;
           }
 
           const hc = document.getElementById("ownerHistCount");
@@ -10860,14 +10898,15 @@
           }
           window.vhV11SwitchProfileOrdersTab("owner", profileOrdersSubTab.owner);
         } else {
+          const custOnlineAll = active.filter((o) => o.mode !== "Buy at Store");
           const oc = document.getElementById("custOnlineTabCnt");
           const vc = document.getElementById("custVisitTabCnt");
-          if (oc) oc.textContent = String(activeOnline.length);
+          if (oc) oc.textContent = String(custOnlineAll.length);
           if (vc) vc.textContent = String(activeVisits.length);
           const isOn = homeOrdersSubTab.customer !== "visit";
           document.getElementById("custHomeTabOnline")?.classList.toggle("active", isOn);
           document.getElementById("custHomeTabVisit")?.classList.toggle("active", !isOn);
-          const listToShow = isOn ? activeOnline : activeVisits;
+          const listToShow = isOn ? custOnlineAll : activeVisits;
           const activeEl = document.getElementById("activeOrdersList");
           if (activeEl) {
             activeEl.innerHTML = listToShow.length
@@ -13387,7 +13426,7 @@
       }
 
       function getOrderDevFee(o) {
-        if (!o || o.isExchange || o.mode === "Buy at Store") return 0;
+        if (!o || o.isExchange || o.devFeeWaivedByExchange || o.mode === "Buy at Store") return 0;
         if (!isFeeEarnedSt(o.status)) return 0;
         if (typeof window.vhResolveOrderFeeBreakdown === "function") {
           return window.vhResolveOrderFeeBreakdown(o).devFeeAmt;
@@ -14299,6 +14338,578 @@
         window.vhV23RenderProfileTimelines();
         vhV24EnsureDevCompletedPayments();
       }, 4000);
+    })();
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // ClothHub v2.2 — Complete 3-Day Exchange Policy, Price Diff, UPI Scanner &
+    // Zero-Fee Deduction Engine
+    // =========================================================================
+    (function vhV22ExchangeFlowEngine() {
+      const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+      const DEFAULT_EXCHANGE_REASONS = [
+        "Size fitting issue (Too tight / Too loose)",
+        "Color mismatch or different shade received",
+        "Damaged or defective piece",
+        "Wrong item or wrong size delivered",
+        "Fabric quality not as expected"
+      ];
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getSU() {
+        return typeof sessionUser !== "undefined" ? sessionUser : null;
+      }
+
+      function isNoReturnPolicy(obj) {
+        const p = String((obj && obj.exchangePolicy) || "EXCHANGE_AVAILABLE").toUpperCase();
+        return p === "NO_RETURN" || p === "RETURN_NOT_AVAILABLE";
+      }
+
+      // Badge shown BEFORE buying on cards, detail modal, cart & checkout bill
+      window.vhPolicyBadgeHtml = function (obj, detailed = false) {
+        const noRet = isNoReturnPolicy(obj);
+        if (noRet) {
+          return detailed
+            ? `<div class="banner-danger banner-box" style="padding:6px 10px;font-size:0.78rem;">✕ <strong>No Return</strong> — This item is not eligible for return or exchange.</div>`
+            : `<span class="stock-pill stock-out" style="font-size:0.66rem;">✕ No Return</span>`;
+        }
+        return detailed
+          ? `<div class="banner-ok banner-box" style="padding:6px 10px;font-size:0.78rem;">⇄ <strong>3-Day Exchange Available</strong> — Exchange within 3 days of delivery (No cash return).</div>`
+          : `<span class="stock-pill stock-in" style="font-size:0.66rem;">⇄ 3-Day Exchange</span>`;
+      };
+
+      function getExchangeRemainingMs(ord) {
+        if (!ord || ord.status !== "Delivered" || ord.isExchange || ord.mode === "Buy at Store") return 0;
+        const baseTs = Number(ord.deliveredAt || ord.updatedAt || ord.createdAtMs || ord.createdAtTs || 0);
+        if (!baseTs) return 0;
+        return Math.max(0, (baseTs + THREE_DAYS_MS) - Date.now());
+      }
+
+      function fmtDaysHours(ms) {
+        const totalMins = Math.max(0, Math.floor(ms / 60000));
+        const days = Math.floor(totalMins / (60 * 24));
+        const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+        const mins = totalMins % 60;
+        if (days > 0) return `${days}d ${hrs}h left`;
+        if (hrs > 0) return `${hrs}h ${mins}m left`;
+        return `${mins}m left`;
+      }
+
+      async function syncOrdersToCloud(ordersToSync) {
+        if (typeof persistState === "function") {
+          try { await persistState(); } catch {}
+        }
+        if (typeof db !== "undefined" && db) {
+          for (const ord of (ordersToSync || [])) {
+            if (!ord || !ord.id) continue;
+            try {
+              const copy = JSON.parse(JSON.stringify(ord));
+              await db.collection("vh_orders_v11").doc(ord.id).set(copy, { merge: true });
+            } catch (e) {
+              console.warn("Exchange order cloud sync warning:", e);
+            }
+          }
+        }
+        if (typeof window.vhV21RenderAllOrders === "function") window.vhV21RenderAllOrders();
+        if (typeof updateNotifBadge === "function") updateNotifBadge();
+      }
+
+      // Build extra banners, alerts, and action buttons on Owner & Customer order cards
+      window.vhV22BuildExchangeCardExtras = function (ord, viewerRole, isHistoryCard) {
+        const out = { extraClass: "", banner: "", buttons: "" };
+        if (!ord) return out;
+
+        // 1. If this IS an Exchange Order
+        if (ord.isExchange) {
+          const oldP = Number(ord.oldPrice || 0);
+          const newP = Number(ord.newPrice || ord.price || 0);
+          const diffPay = Number(ord.amountToPay || 0);
+          const diffRef = Number(ord.amountToRefund || 0);
+          const exType = ord.exchangeType || (newP > oldP ? "higher" : (newP < oldP ? "lower" : "same"));
+          const reasonTxt = ord.exchangeReason ? `Reason: ${esc(ord.exchangeReason)}` : "";
+
+          let priceLine = `Same Price (₹${newP}) · ₹0 difference · Dev Fee ₹0`;
+          if (exType === "higher") {
+            priceLine = `New item higher: Old ₹${oldP} → New ₹${newP} · Customer paid extra <strong>₹${diffPay}</strong> directly to Shop Owner (Dev Fee ₹0 extra)`;
+          } else if (exType === "lower") {
+            priceLine = `New item cheaper: Old ₹${oldP} → New ₹${newP} · Owner Refund: <strong>₹${diffRef}</strong> to Customer UPI: <strong>${esc(ord.customerRefundUpi || "N/A")}</strong> (${ord.refundState === "Refunded" ? "✓ Refunded — Original Order Dev Fee ₹0" : "Pending Refund"})`;
+          }
+
+          out.banner = `
+            <div class="${exType === "lower" && ord.refundState !== "Refunded" ? "banner-danger" : "banner-warn"} banner-box" style="display:grid;gap:3px;">
+              <div><strong>⇄ EXCHANGE ORDER</strong> (Original: ${esc(ord.originalOrderId || "N/A")} — ${esc(ord.oldOutfitTitle || "")})</div>
+              <div>${priceLine}</div>
+              ${reasonTxt ? `<div class="meta-line" style="color:inherit;">${reasonTxt}</div>` : ""}
+              ${ord.refundProof && ord.refundProof.reference ? `<div class="meta-line" style="color:inherit;">Refund UTR/Ref: <strong>${esc(ord.refundProof.reference)}</strong> (${esc(ord.refundProof.submittedAt || "")})</div>` : ""}
+            </div>
+          `;
+
+          if (viewerRole === "owner" && exType === "lower" && ord.refundState !== "Refunded" && !isHistoryCard) {
+            out.extraClass = "vh-proof-missing-blink";
+            out.buttons += `<button type="button" class="btn btn-primary" onclick="vhV22OpenOwnerRefundModal('${esc(ord.id)}')">Refund ₹${diffRef} (Scan Customer UPI)</button>`;
+          }
+          if (ord.refundProof && (ord.refundProof.image || ord.refundProof.inlineImage)) {
+            const pImg = ord.refundProof.inlineImage || ord.refundProof.image;
+            out.buttons += `<button type="button" class="btn" onclick='viewFullPhotoModal(${JSON.stringify(pImg)}, ${JSON.stringify("Exchange Refund Proof — " + ord.id)})'>View Refund Proof</button>`;
+          }
+          return out;
+        }
+
+        // 2. If this is an Original Delivered Order (non-exchange)
+        if (ord.status === "Delivered" && ord.mode !== "Buy at Store") {
+          if (ord.devFeeWaivedByExchange && viewerRole === "owner") {
+            out.banner = `<div class="banner-info banner-box">✓ Exchange refund completed on ${esc(ord.exchangeOrderId || "exchange")} — This order's Developer Fee is set to <strong>₹0</strong> (deducted from settlement).</div>`;
+          }
+          if (viewerRole === "customer") {
+            const origOutfit = (typeof appState !== "undefined" && Array.isArray(appState.outfits))
+              ? appState.outfits.find((x) => x && x.id === ord.outfitId)
+              : null;
+            const policySource = ord.exchangePolicy ? ord : (origOutfit || ord);
+            if (isNoReturnPolicy(policySource)) {
+              out.banner += `<div class="meta-line" style="color:var(--danger-text);font-weight:700;">✕ Policy: No Return / No Exchange</div>`;
+            } else if (ord.exchangeRequested || ord.exchangeOrderId) {
+              out.banner += `<div class="banner-info banner-box">⇄ Exchange already requested (${esc(ord.exchangeOrderId || "Submitted")}). Check Active Orders for live status.</div>`;
+            } else {
+              const remMs = getExchangeRemainingMs(ord);
+              if (remMs > 0) {
+                out.banner += `<div class="banner-warn banner-box">⇄ 3-Day Exchange Window Open: <strong>${fmtDaysHours(remMs)}</strong></div>`;
+                out.buttons += `<button type="button" class="btn btn-primary" onclick="vhV22OpenExchangeModal('${esc(ord.id)}')">⇄ Exchange Item</button>`;
+              } else {
+                out.banner += `<div class="meta-line" style="font-weight:700;">3-Day Exchange window expired.</div>`;
+              }
+            }
+          }
+        }
+        return out;
+      };
+
+      // =========================================================================
+      // CUSTOMER EXCHANGE MODAL (3 Cases: Same, Higher -> Owner QR, Lower -> Cust UPI)
+      // =========================================================================
+      window.vhV22OpenExchangeModal = function (orderId) {
+        const su = getSU();
+        if (!su || su.role !== "customer") return;
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!ord || ord.status !== "Delivered" || ord.isExchange) return;
+        if (ord.exchangeRequested || ord.exchangeOrderId) {
+          return alert("Exchange has already been requested for this order.");
+        }
+        const remMs = getExchangeRemainingMs(ord);
+        if (remMs <= 0) {
+          return alert("The 3-day exchange window has expired for this order.");
+        }
+
+        const shopOutfits = (appState.outfits || []).filter((o) => o && o.ownerId === ord.ownerId && (typeof isOutfitInStock !== "function" || isOutfitInStock(o)));
+        if (!shopOutfits.length) {
+          return alert("No in-stock outfits are currently available in this shop for exchange.");
+        }
+
+        const origOutfit = shopOutfits.find((o) => o.id === ord.outfitId) || shopOutfits[0];
+        const reasons = (Array.isArray(ord.exchangeReasons) && ord.exchangeReasons.length)
+          ? ord.exchangeReasons
+          : ((origOutfit && Array.isArray(origOutfit.exchangeReasons) && origOutfit.exchangeReasons.length) ? origOutfit.exchangeReasons : DEFAULT_EXCHANGE_REASONS);
+
+        const oldPrice = Number(ord.price || ord.orderTotal || 0);
+
+        openModal(`
+          <div class="title-text">⇄ Request 3-Day Exchange</div>
+          <div class="banner-info banner-box">
+            <div>Original Order: <strong>${esc(ord.id)}</strong> — ${esc(ord.outfitTitle)} (${esc(ord.size || "Free")}${ord.color ? `, ${esc(ord.color)}` : ""})</div>
+            <div>Paid Amount: <strong>₹${oldPrice}</strong> · Window left: <strong>${fmtDaysHours(remMs)}</strong></div>
+          </div>
+
+          <label class="field-lbl">1. Select Exchange Reason</label>
+          <select id="vhExchReasonSel">
+            ${reasons.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+            <option value="Other">Other</option>
+          </select>
+
+          <label class="field-lbl">2. Choose Replacement Item (Same Shop)</label>
+          <select id="vhExchNewOutfitSel" onchange="vhV22SyncExchangePreview('${esc(ord.id)}')">
+            ${shopOutfits.map((o) => {
+              const p = Number(o.onlinePrice || o.finalPrice || 0);
+              return `<option value="${esc(o.id)}" ${o.id === origOutfit.id ? "selected" : ""}>${esc(o.title)} — ₹${p}</option>`;
+            }).join("")}
+          </select>
+
+          <div class="two-col">
+            <div>
+              <label class="field-lbl">Select Size</label>
+              <select id="vhExchNewSizeSel"></select>
+            </div>
+            <div id="vhExchNewColorWrap" style="display:none;">
+              <label class="field-lbl">Select Color</label>
+              <select id="vhExchNewColorSel"></select>
+            </div>
+          </div>
+
+          <div id="vhExchPriceDiffBox"></div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="vhExchSubmitBtn" onclick="vhV22SubmitExchangeRequest('${esc(ord.id)}')">Submit Exchange Request</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+
+        window.vhV22SyncExchangePreview(ord.id);
+      };
+
+      window.vhV22SyncExchangePreview = function (orderId) {
+        const ord = (appState.orders || []).find((x) => x && x.id === orderId);
+        const selId = document.getElementById("vhExchNewOutfitSel")?.value;
+        const newO = (appState.outfits || []).find((x) => x && x.id === selId);
+        if (!ord || !newO) return;
+
+        // Populate sizes
+        const szEl = document.getElementById("vhExchNewSizeSel");
+        if (szEl) {
+          const sizes = Array.isArray(newO.sizes) && newO.sizes.length ? newO.sizes : ["Free"];
+          szEl.innerHTML = sizes.map((s) => `<option value="${esc(s)}" ${s === ord.size ? "selected" : ""}>${esc(s)}</option>`).join("");
+        }
+
+        // Populate colors
+        const colWrap = document.getElementById("vhExchNewColorWrap");
+        const colEl = document.getElementById("vhExchNewColorSel");
+        const cols = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(newO) : [];
+        if (colWrap && colEl) {
+          if (cols.length) {
+            colWrap.style.display = "block";
+            colEl.innerHTML = cols.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+          } else {
+            colWrap.style.display = "none";
+            colEl.innerHTML = "";
+          }
+        }
+
+        const oldPrice = Number(ord.price || ord.orderTotal || 0);
+        const newPrice = Number(newO.onlinePrice || newO.finalPrice || 0);
+        const diff = newPrice - oldPrice;
+        const box = document.getElementById("vhExchPriceDiffBox");
+        if (!box) return;
+
+        if (diff === 0) {
+          box.innerHTML = `
+            <div class="banner-ok banner-box">
+              <strong>Same Price (₹${newPrice})</strong> — Koi extra paisa nahi dena hai. Direct exchange request submit karein.
+            </div>
+          `;
+        } else if (diff > 0) {
+          const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(ord.ownerId)) || {};
+          const upiHandle = (owner.upiId || `${String(ord.ownerId || "shop").replace("@", "")}@upi`).trim();
+          const storeName = owner.storeName || (ord.store && ord.store.name) || ord.ownerId || "Shop";
+          const payPhone = (owner.payPhone || owner.phone || "").trim();
+          const qrUrl = typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(upiHandle, storeName, diff) : "";
+          const upiLink = `upi://pay?pa=${encodeURIComponent(upiHandle)}&pn=${encodeURIComponent(storeName)}&am=${Number(diff).toFixed(2)}&cu=INR`;
+
+          box.innerHTML = `
+            <div class="banner-warn banner-box" style="margin-bottom:8px;">
+              <strong>New Item is Higher by ₹${diff}</strong> (Old ₹${oldPrice} → New ₹${newPrice}).<br/>
+              Pay only the extra <strong>₹${diff}</strong> directly to Shop Owner via QR / UPI below. (No extra developer fee)
+            </div>
+            <div class="qr-box-card" style="margin-bottom:8px;">
+              <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Owner UPI Scanner — Pay Extra ₹${diff}</div>
+              ${qrUrl ? `<img src="${qrUrl}" alt="Owner UPI QR" />` : ""}
+              <div style="font-size:0.88rem;font-weight:800;">Owner UPI: ${esc(upiHandle)}</div>
+              ${payPhone ? `<div style="font-size:0.82rem;font-weight:700;color:#15803d;">Pay Phone: ${esc(payPhone)}</div>` : ""}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+                <button type="button" class="btn" onclick='copyTextToClipboard(${JSON.stringify(upiHandle)})'>Copy UPI</button>
+                <a class="btn-link btn-primary" href="${upiLink}">Open UPI App</a>
+              </div>
+            </div>
+            <label class="field-lbl">Upload Extra Payment Screenshot (Required)</label>
+            <img id="vhExchPayPrev" class="mini-preview-img" alt="Preview" />
+            <input id="vhExchPayFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'vhExchPayPrev')" />
+            <label class="field-lbl" style="margin-top:6px;">UTR / Transaction ID (Required)</label>
+            <input id="vhExchPayRef" placeholder="Enter 12-digit UTR or Transaction ID" />
+          `;
+        } else {
+          const refundAmt = Math.abs(diff);
+          box.innerHTML = `
+            <div class="banner-warn banner-box" style="margin-bottom:8px;">
+              <strong>New Item is Cheaper by ₹${refundAmt}</strong> (Old ₹${oldPrice} → New ₹${newPrice}).<br/>
+              Enter your <strong>UPI ID</strong> below so the Shop Owner can refund <strong>₹${refundAmt}</strong> directly to you.
+            </div>
+            <label class="field-lbl">Your UPI ID for ₹${refundAmt} Refund (Required)</label>
+            <input id="vhExchCustUpi" placeholder="e.g. yourname@okicici / 9876543210@ybl" required />
+            <div class="meta-line" style="margin-top:3px;">Shop owner will scan your UPI QR and send ₹${refundAmt} back with payment proof.</div>
+          `;
+        }
+      };
+
+      window.vhV22SubmitExchangeRequest = async function (orderId) {
+        const su = getSU();
+        if (!su || su.role !== "customer") return;
+        const origOrd = (appState.orders || []).find((x) => x && x.id === orderId);
+        if (!origOrd) return;
+        const newOutfitId = document.getElementById("vhExchNewOutfitSel")?.value;
+        const newO = (appState.outfits || []).find((x) => x && x.id === newOutfitId);
+        if (!newO) return alert("Please select a replacement outfit.");
+
+        const reason = (document.getElementById("vhExchReasonSel")?.value || "Exchange requested").trim();
+        const newSize = (document.getElementById("vhExchNewSizeSel")?.value || "Free").trim();
+        const newColor = (document.getElementById("vhExchNewColorSel")?.value || "").trim();
+
+        const oldPrice = Number(origOrd.price || origOrd.orderTotal || 0);
+        const newPrice = Number(newO.onlinePrice || newO.finalPrice || 0);
+        const diff = newPrice - oldPrice;
+        const exchangeType = diff > 0 ? "higher" : (diff < 0 ? "lower" : "same");
+        const amountToPay = diff > 0 ? diff : 0;
+        const amountToRefund = diff < 0 ? Math.abs(diff) : 0;
+
+        let payProofObj = null;
+        let custRefundUpi = "";
+
+        if (exchangeType === "higher") {
+          const fInp = document.getElementById("vhExchPayFile");
+          const refVal = (document.getElementById("vhExchPayRef")?.value || "").trim();
+          if (!fInp || !fInp.files || !fInp.files[0]) {
+            return alert(`Please upload the payment screenshot for the extra ₹${amountToPay}.`);
+          }
+          if (refVal.length < 3) {
+            return alert("Please enter the UTR / Transaction ID for your extra payment.");
+          }
+          const btn = document.getElementById("vhExchSubmitBtn");
+          if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+          const proofUrl = await fileToCleanDataUrl(fInp.files[0], 480, 0.65);
+          payProofObj = {
+            image: proofUrl,
+            inlineImage: proofUrl.length <= 95000 ? proofUrl : "",
+            reference: refVal,
+            method: "UPI Extra Diff",
+            submittedAt: nowFormattedStamp()
+          };
+        } else if (exchangeType === "lower") {
+          custRefundUpi = (document.getElementById("vhExchCustUpi")?.value || "").trim();
+          if (!custRefundUpi || !custRefundUpi.includes("@")) {
+            return alert("Please enter a valid UPI ID (e.g. yourname@upi) so the owner can refund your balance.");
+          }
+        }
+
+        const btn = document.getElementById("vhExchSubmitBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+
+        try {
+          const exId = "EXCH-" + Date.now().toString().slice(-6);
+          const stamp = nowFormattedStamp();
+          const newImg = (Array.isArray(newO.photos) && newO.photos[0]) ? newO.photos[0] : "";
+
+          const exOrd = {
+            id: exId,
+            isExchange: true,
+            originalOrderId: origOrd.id,
+            oldOutfitId: origOrd.outfitId,
+            oldOutfitTitle: origOrd.outfitTitle,
+            oldPrice,
+            newPrice,
+            priceDiff: diff,
+            exchangeType,
+            amountToPay,
+            amountToRefund,
+            customerRefundUpi: custRefundUpi,
+            refundState: exchangeType === "lower" ? "Pending" : "N/A",
+            refundProof: null,
+            exchangeReason: reason,
+            outfitId: newO.id,
+            outfitTitle: newO.title,
+            outfitImage: newImg,
+            price: newPrice,
+            orderTotal: newPrice,
+            itemsAmount: newPrice,
+            ownerNetPrice: newPrice,
+            appFee: 0,
+            marketplaceFeeShown: 0,
+            feeLocked: true,
+            size: newSize,
+            color: newColor,
+            mode: "Buy Online",
+            deliveryAddress: origOrd.deliveryAddress || (origOrd.customer && origOrd.customer.address) || su.address || "",
+            deliveryPhone: origOrd.deliveryPhone || (origOrd.customer && origOrd.customer.phone) || su.phone || "",
+            meta: { exchangeOf: origOrd.id },
+            stepIndex: 0,
+            stepTimestamps: { "Placed": stamp },
+            deliveryMode: "",
+            deliveryBoyName: "",
+            deliveryBoyPhone: "",
+            deliveryPartner: "",
+            trackingLink: "",
+            deliveryOtp: "",
+            otpVerified: false,
+            approvalCount: 1,
+            hiddenFromOwnerHome: false,
+            hiddenFromCustomerHome: false,
+            status: exchangeType === "higher" ? "Payment Verification" : "Pending Approval",
+            paymentProof: payProofObj,
+            rejectReason: "",
+            reviewed: false,
+            createdAt: stamp,
+            createdAtMs: Date.now(),
+            createdAtTs: Date.now(),
+            updatedAt: Date.now(),
+            customerId: origOrd.customerId || su.id,
+            customerDocKey: origOrd.customerDocKey || su.docKey,
+            ownerId: origOrd.ownerId,
+            ownerDocKey: origOrd.ownerDocKey,
+            customer: { ...(origOrd.customer || { id: su.id, name: su.name, phone: su.phone, address: su.address }) },
+            store: { ...(origOrd.store || { id: origOrd.ownerId, name: origOrd.ownerId }) }
+          };
+
+          origOrd.exchangeRequested = true;
+          origOrd.exchangeOrderId = exId;
+          origOrd.updatedAt = Date.now();
+
+          appState.orders.unshift(exOrd);
+
+          const ownerKey = origOrd.ownerDocKey || makeAccountKey("owner", origOrd.ownerId);
+          let notifMsg = `EXCHANGE REQUEST ${exId} (for ${origOrd.id}): ${su.name} wants "${newO.title}" (Size ${newSize}). `;
+          if (exchangeType === "higher") notifMsg += `Extra ₹${amountToPay} paid by customer (Verify proof).`;
+          else if (exchangeType === "lower") notifMsg += `Cheaper item! Refund ₹${amountToRefund} to UPI: ${custRefundUpi} (Original order dev fee becomes ₹0).`;
+          else notifMsg += `Same price (₹${newPrice}), ₹0 difference.`;
+
+          if (typeof pushNotification === "function") {
+            pushNotification(ownerKey, notifMsg);
+            pushNotification(su.docKey, `Exchange request ${exId} submitted for ${origOrd.id}.`);
+          }
+
+          await syncOrdersToCloud([exOrd, origOrd]);
+          closeModal();
+          showToast(`Exchange request ${exId} submitted!`);
+          const ordBtn = document.querySelector('nav.bottom button[data-sec="tab-secondary"]');
+          if (ordBtn && typeof switchMainTab === "function") switchMainTab("tab-secondary", ordBtn);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Submit Exchange Request"; }
+        }
+      };
+
+      // =========================================================================
+      // OWNER REFUND MODAL (Lower-Price Exchange -> Customer UPI QR + Dev Fee ₹0)
+      // =========================================================================
+      window.vhV22OpenOwnerRefundModal = function (exOrderId) {
+        const su = getSU();
+        if (!su || su.role !== "owner") return;
+        const exOrd = (appState.orders || []).find((x) => x && x.id === exOrderId);
+        if (!exOrd || !exOrd.isExchange || exOrd.exchangeType !== "lower") return;
+
+        const refundAmt = Number(exOrd.amountToRefund || 0);
+        const custUpi = (exOrd.customerRefundUpi || "").trim();
+        const custName = (exOrd.customer && exOrd.customer.name) || exOrd.customerId || "Customer";
+        const qrUrl = typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(custUpi, custName, refundAmt) : "";
+        const upiLink = `upi://pay?pa=${encodeURIComponent(custUpi)}&pn=${encodeURIComponent(custName)}&am=${Number(refundAmt).toFixed(2)}&cu=INR`;
+
+        openModal(`
+          <div class="title-text">Refund ₹${refundAmt} to Customer — ${esc(exOrd.id)}</div>
+          <div class="banner-warn banner-box">
+            Customer chose a cheaper item (Old ₹${exOrd.oldPrice} → New ₹${exOrd.newPrice}).<br/>
+            Send <strong>₹${refundAmt}</strong> to customer's UPI below. Once you confirm refund, the <strong>original order's (${esc(exOrd.originalOrderId)}) Developer Fee will automatically become ₹0</strong> in your settlement bill.
+          </div>
+          <div class="qr-box-card">
+            <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Customer UPI Scanner — Refund ₹${refundAmt}</div>
+            ${qrUrl ? `<img src="${qrUrl}" alt="Customer UPI QR" />` : ""}
+            <div style="font-size:0.9rem;font-weight:800;">Customer UPI: ${esc(custUpi)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+              <button type="button" class="btn" onclick='copyTextToClipboard(${JSON.stringify(custUpi)})'>Copy UPI ID</button>
+              <a class="btn-link btn-primary" href="${upiLink}">Open UPI App</a>
+            </div>
+          </div>
+          <label class="field-lbl">Upload Refund Payment Screenshot (Required)</label>
+          <img id="vhOwnerRefPrev" class="mini-preview-img" alt="Refund Proof" />
+          <input id="vhOwnerRefFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'vhOwnerRefPrev')" />
+          <label class="field-lbl">Refund UTR / Transaction ID (Required)</label>
+          <input id="vhOwnerRefUtr" placeholder="Enter 12-digit UTR or Transaction Ref" />
+          <div class="btn-row">
+            <button type="button" class="btn btn-ok" id="vhOwnerRefSubmitBtn" onclick="vhV22ConfirmOwnerRefund('${esc(exOrd.id)}')">Confirm Refund &amp; Approve Exchange</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22ConfirmOwnerRefund = async function (exOrderId) {
+        const su = getSU();
+        if (!su || su.role !== "owner") return;
+        const exOrd = (appState.orders || []).find((x) => x && x.id === exOrderId);
+        if (!exOrd) return;
+
+        const fInp = document.getElementById("vhOwnerRefFile");
+        const utrVal = (document.getElementById("vhOwnerRefUtr")?.value || "").trim();
+        if (!fInp || !fInp.files || !fInp.files[0]) {
+          return alert("Please upload the refund payment screenshot.");
+        }
+        if (utrVal.length < 3) {
+          return alert("Please enter the refund UTR / Transaction ID.");
+        }
+
+        const btn = document.getElementById("vhOwnerRefSubmitBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Confirming..."; }
+
+        try {
+          const proofUrl = await fileToCleanDataUrl(fInp.files[0], 480, 0.65);
+          const stamp = nowFormattedStamp();
+          exOrd.refundState = "Refunded";
+          exOrd.refundProof = {
+            image: proofUrl,
+            inlineImage: proofUrl.length <= 95000 ? proofUrl : "",
+            reference: utrVal,
+            submittedAt: stamp
+          };
+          exOrd.status = "Confirmed";
+          exOrd.stepIndex = 1;
+          exOrd.stepTimestamps = exOrd.stepTimestamps || {};
+          exOrd.stepTimestamps["Confirmed"] = stamp;
+          exOrd.updatedAt = Date.now();
+
+          // Deduct / waive Developer Fee (set to ₹0) on the Original Order!
+          const toSync = [exOrd];
+          const origOrd = (appState.orders || []).find((x) => x && x.id === exOrd.originalOrderId);
+          if (origOrd) {
+            origOrd.devFeeWaivedByExchange = true;
+            origOrd.devFeeWaivedAt = Date.now();
+            origOrd.updatedAt = Date.now();
+            toSync.push(origOrd);
+          }
+
+          const custKey = exOrd.customerDocKey || makeAccountKey("customer", exOrd.customerId);
+          if (typeof pushNotification === "function") {
+            pushNotification(custKey, `Refund ₹${exOrd.amountToRefund} sent by ${exOrd.store?.name || su.storeName || su.id} for Exchange ${exOrd.id} (UTR: ${utrVal}). Exchange Confirmed!`);
+          }
+
+          await syncOrdersToCloud(toSync);
+          closeModal();
+          showToast("Refund confirmed! Original order's Developer Fee set to ₹0.");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Confirm Refund & Approve Exchange"; }
+        }
+      };
+
+      // Also show Policy badge in Cart modal (vhV22OpenPolicyAddToCart)
+      const origAddCartModal = window.vhV22OpenPolicyAddToCart;
+      if (typeof origAddCartModal === "function") {
+        window.vhV22OpenPolicyAddToCart = function (outfitId) {
+          const res = origAddCartModal.call(this, outfitId);
+          try {
+            const o = (appState.outfits || []).find((x) => x && x.id === outfitId);
+            const mb = document.getElementById("modalBox");
+            if (o && mb && !mb.querySelector(".vh-cart-policy-injected")) {
+              const bill = mb.querySelector(".vh-bill-box");
+              if (bill) {
+                const div = document.createElement("div");
+                div.className = "vh-cart-policy-injected";
+                div.innerHTML = window.vhPolicyBadgeHtml(o, true);
+                bill.parentNode.insertBefore(div, bill);
+              }
+            }
+          } catch {}
+          return res;
+        };
+      }
     })();
   </script>
 
