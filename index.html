@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>ClothHub — Version 2.2</title>
+  <title>ClothHub — Version 2.3</title>
   <style>
     :root {
       --bg: #f1f3f6;
@@ -2191,12 +2191,12 @@
   </style>
 </head>
 <body>
-  <div class="app-version-bar" id="appVersionBar">Version 2.2</div>
+  <div class="app-version-bar" id="appVersionBar">Version 2.3</div>
   <!-- Splash Screen -->
   <div id="splashScreen">
     <img class="vh-brand-logo" src="" alt="ClothHub Logo" style="width:118px;height:118px;object-fit:contain;border-radius:22px;box-shadow:var(--shadow-lg);background:#fff;padding:6px;" />
     <div style="font-size:1.3rem;font-weight:900;">ClothHub</div>
-    <div class="splash-version-pill">Version 2.2</div>
+    <div class="splash-version-pill">Version 2.3</div>
     <div class="meta-line">Boutique &amp; Local Store Marketplace</div>
     <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.08em;color:var(--accent);text-transform:uppercase;">DEVELOPED BY AAYAN SHAIKH</div>
     <div class="splash-bar"><span></span></div>
@@ -2385,18 +2385,9 @@
           </div>
         </div>
 
-        <!-- Step 5: Security Question (English 5 options) -->
+        <!-- Step 5: Final Google / Account Confirmation -->
         <div class="reg-step-pane" data-step="5">
-          <label class="field-lbl">Security Question (Option 3 Password Reset Fallback)</label>
-          <select id="regSecQuestion">
-            <option value="">Select 1 security question...</option>
-            <option value="What was the name of your first school?">What was the name of your first school?</option>
-            <option value="What is your favourite city or area?">What is your favourite city or area?</option>
-            <option value="What was your childhood nickname?">What was your childhood nickname?</option>
-            <option value="What was the name of your first shop or job?">What was the name of your first shop or job?</option>
-            <option value="Who is your favourite singer or actor?">Who is your favourite singer or actor?</option>
-          </select>
-          <input id="regSecAnswer" placeholder="Your answer (used if email link does not arrive)" />
+          <div class="banner-info banner-box">Ready to create your account. Password reset works via Email Reset Link.</div>
           <div id="regCustGoogleLastStep"><button type="button" class="google-btn" onclick="signInWithGoogleAuth('register')"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.31 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.26C.46 8.21 0 10.05 0 12s.46 3.79 1.26 5.38l4.02-3.1z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.23 2.69 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button></div>
         </div>
 
@@ -2818,7 +2809,7 @@
     };
 
     const ORDER_STEPS = ["Placed", "Confirmed", "Packed", "Out for Delivery", "Delivered"];
-    const APP_VERSION = "v2.2";
+    const APP_VERSION = "v2.3";
     const SESSION_KEY = "vh_session_v12";
     const ACCOUNTS_KEY = "vh_accounts_v12";
     const STATE_KEY = "vh_state_v12";
@@ -4285,11 +4276,7 @@
         const pw = document.getElementById("regPass").value || "";
         if (!addr) return alert(role === "owner" ? "Please enter your Store Address." : "Please enter your Delivery Address.");
         if (pw.length < 6) return alert("Password must be at least 6 characters.");
-      } else if (currentRegStep === 5) {
-        const q = (document.getElementById("regSecQuestion").value || "").trim();
-        const a = (document.getElementById("regSecAnswer").value || "").trim();
-        if (!q || !a) return alert("Please select 1 Security Question and enter your answer.");
-      }
+
       currentRegStep += 1;
       updateRegWizardUI();
     }
@@ -4817,8 +4804,8 @@
       };
 
       openModal(`
-        <div class="title-text">Reset Password</div>
-        <p class="meta-line">1) Send Email Reset Link &amp; wait 60s timer. 2) Resend if needed. 3) If email still does not arrive, reset via English Security Question.</p>
+        <div class="title-text">Reset Password (Email Link)</div>
+        <p class="meta-line">Send a password reset link to your registered email. Wait 60s to resend if needed.</p>
         <label class="field-lbl">Account Type</label>
         <select id="fpRole">
           <option value="customer" ${role === "customer" ? "selected" : ""}>Customer</option>
@@ -4829,37 +4816,18 @@
         ${matchedAcc && prefillEmail ? `<div class="banner-info banner-box">Linked Email Found: <strong>${prefillEmail}</strong></div>` : ""}
 
         <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="fpSendBtn" onclick="submitForgotPasswordReset(false)">1. Send Reset Link</button>
+          <button type="button" class="btn btn-primary" id="fpSendBtn" onclick="submitForgotPasswordReset(false)">Send Reset Link</button>
           <button type="button" class="btn" onclick="stopFpTimer();closeModal()">Cancel</button>
         </div>
 
         <div id="fpTimerWrap" style="display:none;gap:8px;" class="fallback-box">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span class="timer-pill" id="fpTimerText">Waiting for email: 01:00</span>
-            <button type="button" class="btn" id="fpResendBtn" style="flex:none;" disabled onclick="submitForgotPasswordReset(true)">2. Resend Link</button>
+            <button type="button" class="btn" id="fpResendBtn" style="flex:none;" disabled onclick="submitForgotPasswordReset(true)">Resend Link</button>
           </div>
           <div class="meta-line" id="fpStatusMsg">Check Inbox, Spam, and All Mail.</div>
         </div>
-
-        <div id="fpOption3Box" class="fallback-box" style="display:grid;">
-          <div style="font-size:0.86rem;font-weight:800;">Option 3: Security Question Recovery</div>
-          <div class="meta-line">Select 1 question from the 5 options and enter the answer you set during registration.</div>
-          <label class="field-lbl">Select Question (1 of 5)</label>
-          <select id="fpSecQuestion">
-            ${SECURITY_QUESTIONS_EN.map((q) => `<option value="${q}">${q}</option>`).join("")}
-          </select>
-          <input id="fpSecAnswer" placeholder="Enter your security answer" />
-          <input id="fpNewPass" type="password" minlength="6" placeholder="New Password (min 6 chars)" />
-          <button type="button" class="btn btn-primary" id="fpSecResetBtn" onclick="resetPasswordViaSecurityQuestion()">Verify Answer &amp; Set New Password</button>
-        </div>
       `);
-
-      if (matchedAcc && matchedAcc.secQuestion) {
-        const sel = document.getElementById("fpSecQuestion");
-        if (sel && SECURITY_QUESTIONS_EN.includes(matchedAcc.secQuestion)) {
-          sel.value = matchedAcc.secQuestion;
-        }
-      }
     }
 
     function startFpCountdown(seconds = 60) {
@@ -4868,7 +4836,6 @@
       const wrap = document.getElementById("fpTimerWrap");
       const txt = document.getElementById("fpTimerText");
       const resendBtn = document.getElementById("fpResendBtn");
-      const opt3 = document.getElementById("fpOption3Box");
 
       if (wrap) wrap.style.display = "grid";
       if (resendBtn) resendBtn.disabled = true;
@@ -4880,9 +4847,8 @@
         if (left <= 0) {
           stopFpTimer();
           if (resendBtn) resendBtn.disabled = false;
-          if (opt3) opt3.style.display = "grid";
           const st = document.getElementById("fpStatusMsg");
-          if (st) st.textContent = "60s finished. You can Resend Link or use Option 3 (Security Question) below.";
+          if (st) st.textContent = "60s finished. You can tap Resend Link now.";
           return;
         }
         left -= 1;
@@ -4941,23 +4907,16 @@
           alert(resolved.error);
           return;
         }
-        const { targetEmail, linkedAcc } = resolved;
+        const { targetEmail } = resolved;
 
         if (!targetEmail || !targetEmail.includes("@")) {
-          const opt3 = document.getElementById("fpOption3Box");
-          if (opt3) opt3.style.display = "grid";
-          alert("No email saved on this account. Use Option 3 (Security Question) below to reset your password.");
+          alert("No email saved on this account.");
           return;
         }
-
         if (!auth) {
-          const opt3 = document.getElementById("fpOption3Box");
-          if (opt3) opt3.style.display = "grid";
-          alert("Firebase Auth is not available. Use Option 3 (Security Question) below.");
+          alert("Firebase Auth is not available.");
           return;
         }
-
-        // Legacy plaintext password migration removed; Firebase Auth handles reset link directly for email accounts.
 
         await auth.sendPasswordResetEmail(targetEmail);
         showToast(`Reset link ${isResend ? "resent" : "sent"} to ${targetEmail}`);
@@ -4965,85 +4924,11 @@
         if (st) st.textContent = `Reset link sent to ${targetEmail}. Waiting 60s...`;
         startFpCountdown(60);
       } catch (err) {
-        const opt3 = document.getElementById("fpOption3Box");
-        if (opt3) opt3.style.display = "grid";
-        alert((err && err.message ? err.message : "Could not send email.") + "\n\nYou can use Option 3 (Security Question) below.");
+        alert(err && err.message ? err.message : "Could not send reset email.");
       } finally {
         if (btn && !isResend) btn.disabled = false;
       }
     }
-
-    async function resetPasswordViaSecurityQuestion() {
-      const btn = document.getElementById("fpSecResetBtn");
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Verifying...";
-      }
-      try {
-        const resolved = await resolveFpAccount();
-        if (resolved.error) {
-          alert(resolved.error);
-          return;
-        }
-        const acc = resolved.linkedAcc;
-        if (!acc || !acc.secQuestion || !acc.secAnswerHash) {
-          alert("Security question is not set on this account.");
-          return;
-        }
-        const chosenQ = (document.getElementById("fpSecQuestion").value || "").trim().toLowerCase();
-        const savedQ = String(acc.secQuestion || "").trim().toLowerCase();
-        const ans = (document.getElementById("fpSecAnswer").value || "").trim().replace(/\s+/g, " ").toLowerCase();
-        const newPass = (document.getElementById("fpNewPass").value || "").trim();
-
-        if (chosenQ !== savedQ) {
-          alert("Selected security question does not match the registered question.");
-          return;
-        }
-        if (!ans) {
-          alert("Please enter your security answer.");
-          return;
-        }
-        if (newPass.length < 6) {
-          alert("New password must be at least 6 characters.");
-          return;
-        }
-
-        const typedHash = await hashSecurityAnswer(ans);
-        const legacyHash = btoa(unescape(encodeURIComponent(ans)));
-        if (typedHash !== acc.secAnswerHash && legacyHash !== acc.secAnswerHash) {
-          alert("Incorrect security answer.");
-          return;
-        }
-
-        const nextHash = await vhHashPassword(newPass, acc.docKey || makeAccountKey(acc.role, acc.id));
-        acc.passwordHash = nextHash;
-        acc.passwordResetViaSecQ = true;
-        delete acc.password;
-        if (auth && auth.currentUser && auth.currentUser.email && auth.currentUser.email.toLowerCase() === String(acc.email || "").toLowerCase()) {
-          try {
-            await auth.currentUser.updatePassword(newPass);
-            acc.passwordResetViaSecQ = false;
-          } catch {}
-        }
-        await persistAccount(acc);
-        if (sessionUser && sessionUser.docKey === acc.docKey) {
-          sessionUser = { ...sessionUser, passwordHash: nextHash, passwordResetViaSecQ: acc.passwordResetViaSecQ };
-          delete sessionUser.password;
-          saveJson(SESSION_KEY, sessionUser);
-        }
-        stopFpTimer();
-        closeModal();
-        showToast("Password updated via Security Question!");
-        alert(sessionUser ? "Password updated! Now use your new password to confirm Logout or Delete Account." : "Password updated successfully! You can now login with your new password.");
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Verify Answer & Set New Password";
-        }
-      }
-    }
-
-    
 
     // --- APK <-> Chrome Handoff for Google Login & New Account Registration ---
     const VH_WEB_BASE_URL = "https://vastra-hub.firebaseapp.com/";
@@ -5356,10 +5241,6 @@
           alert("Please enter a valid Email Address for password reset.");
           return;
         }
-        if (!secQuestion || !secAnswer) {
-          alert("Please select a Security Question and enter your answer for Option 3 recovery.");
-          return;
-        }
         if (password.length < 6) {
           alert("Password must be at least 6 characters.");
           return;
@@ -5613,9 +5494,14 @@
               </button>
             </div>
             <div id="actConfirmErr" class="banner-danger banner-box" style="display:none;"></div>
-            <div class="forgot-row" style="margin-top:2px;">
-              <span class="meta-line">Forgot your password?</span>
-              <button type="button" class="link-btn" onclick="closeModal();openForgotPasswordModal();">Forgot Password?</button>
+            <div id="loggedInSecQBox" class="fallback-box" style="margin-top:4px;gap:6px;">
+              <div style="font-size:0.8rem;font-weight:800;">Forgot Password? (Logged-In Security Question)</div>
+              <select id="actSecQ">
+                ${SECURITY_QUESTIONS_EN.map((q) => `<option value="${q}" ${sessionUser.secQuestion === q ? "selected" : ""}>${q}</option>`).join("")}
+              </select>
+              <input id="actSecA" placeholder="Enter your security answer" />
+              <input id="actNewPass" type="password" minlength="6" placeholder="New Password (min 6 chars)" />
+              <button type="button" class="btn" id="actSecResetBtn" onclick="resetPasswordFromActionModal('${actionType}')">Verify Answer &amp; Update Password</button>
             </div>
             <div class="btn-row">
               <button type="submit" id="actConfirmSubmitBtn" class="btn ${isDelete ? "btn-danger" : "btn-primary"}">
@@ -5724,6 +5610,72 @@
           btn.disabled = false;
           btn.textContent = actionType === "delete" ? "Verify & Delete Permanently" : "Verify & Logout";
         }
+      }
+    }
+
+    async function resetPasswordFromActionModal(actionType) {
+      if (!sessionUser) return;
+      const errEl = document.getElementById("actConfirmErr");
+      const btn = document.getElementById("actSecResetBtn");
+      if (errEl) errEl.style.display = "none";
+
+      let acc = sessionUser;
+      if (!acc.secAnswerHash && db && acc.docKey) {
+        try {
+          const snap = await db.collection("vh_accounts_v12").doc(acc.docKey).get();
+          if (snap.exists) acc = { ...acc, ...snap.data() };
+        } catch {}
+      }
+      if (!acc || !acc.secQuestion || !acc.secAnswerHash) {
+        if (errEl) { errEl.textContent = "Security question is not set on this account."; errEl.style.display = "block"; }
+        return;
+      }
+
+      const chosenQ = (document.getElementById("actSecQ")?.value || "").trim().toLowerCase();
+      const savedQ = String(acc.secQuestion || "").trim().toLowerCase();
+      const ans = (document.getElementById("actSecA")?.value || "").trim().replace(/\s+/g, " ").toLowerCase();
+      const newPass = (document.getElementById("actNewPass")?.value || "").trim();
+
+      if (chosenQ !== savedQ) {
+        if (errEl) { errEl.textContent = "Selected security question does not match."; errEl.style.display = "block"; }
+        return;
+      }
+      if (!ans) {
+        if (errEl) { errEl.textContent = "Please enter your security answer."; errEl.style.display = "block"; }
+        return;
+      }
+      if (newPass.length < 6) {
+        if (errEl) { errEl.textContent = "New password must be at least 6 characters."; errEl.style.display = "block"; }
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = "Updating..."; }
+      try {
+        const typedHash = await hashSecurityAnswer(ans);
+        const legacyHash = btoa(unescape(encodeURIComponent(ans)));
+        if (typedHash !== acc.secAnswerHash && legacyHash !== acc.secAnswerHash) {
+          if (errEl) { errEl.textContent = "Incorrect security answer."; errEl.style.display = "block"; }
+          return;
+        }
+        const nextHash = await vhHashPassword(newPass, acc.docKey || makeAccountKey(acc.role, acc.id));
+        acc.passwordHash = nextHash;
+        acc.passwordResetViaSecQ = true;
+        delete acc.password;
+        if (auth && auth.currentUser && auth.currentUser.email && auth.currentUser.email.toLowerCase() === String(acc.email || "").toLowerCase()) {
+          try {
+            await auth.currentUser.updatePassword(newPass);
+            acc.passwordResetViaSecQ = false;
+          } catch {}
+        }
+        await persistAccount(acc);
+        sessionUser = { ...sessionUser, passwordHash: nextHash, passwordResetViaSecQ: acc.passwordResetViaSecQ };
+        delete sessionUser.password;
+        saveJson(SESSION_KEY, sessionUser);
+        showToast("Password updated! Enter your new password above to continue.");
+        const pwInp = document.getElementById("actConfirmPass");
+        if (pwInp) pwInp.focus();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Verify Answer & Update Password"; }
       }
     }
 
