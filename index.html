@@ -14344,8 +14344,8 @@
 
   <script>
     // =========================================================================
-    // ClothHub v2.2 — Complete 3-Day Exchange Policy, Price Diff, UPI Scanner &
-    // Zero-Fee Deduction Engine
+    // ClothHub v2.2 — Complete 3-Day Exchange Policy, Visual Owner-Profile
+    // Product Picker, Price Diff, UPI Scanner & Zero-Fee Deduction Engine
     // =========================================================================
     (function vhV22ExchangeFlowEngine() {
       const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -14356,6 +14356,8 @@
         "Wrong item or wrong size delivered",
         "Fabric quality not as expected"
       ];
+
+      let activeExchContext = null; // { orderId, ownerId, selectedOutfitId }
 
       function esc(s) {
         return String(s || "")
@@ -14373,6 +14375,12 @@
       function isNoReturnPolicy(obj) {
         const p = String((obj && obj.exchangePolicy) || "EXCHANGE_AVAILABLE").toUpperCase();
         return p === "NO_RETURN" || p === "RETURN_NOT_AVAILABLE";
+      }
+
+      function getOutfitThumb(o, fallbackTitle = "Outfit") {
+        if (o && Array.isArray(o.photos) && o.photos[0]) return o.photos[0];
+        if (o && o.outfitImage) return o.outfitImage;
+        return typeof defaultAvatar === "function" ? defaultAvatar(fallbackTitle) : "";
       }
 
       // Badge shown BEFORE buying on cards, detail modal, cart & checkout bill
@@ -14494,7 +14502,7 @@
       };
 
       // =========================================================================
-      // CUSTOMER EXCHANGE MODAL (3 Cases: Same, Higher -> Owner QR, Lower -> Cust UPI)
+      // STEP 1: OPEN OWNER'S FULL-SCREEN PROFILE IN EXCHANGE MODE (VISUAL GRID)
       // =========================================================================
       window.vhV22OpenExchangeModal = function (orderId) {
         const su = getSU();
@@ -14509,96 +14517,178 @@
           return alert("The 3-day exchange window has expired for this order.");
         }
 
-        const shopOutfits = (appState.outfits || []).filter((o) => o && o.ownerId === ord.ownerId && (typeof isOutfitInStock !== "function" || isOutfitInStock(o)));
+        const shopOutfits = (appState.outfits || []).filter(
+          (o) => o && o.ownerId === ord.ownerId && (typeof isOutfitInStock !== "function" || isOutfitInStock(o))
+        );
         if (!shopOutfits.length) {
           return alert("No in-stock outfits are currently available in this shop for exchange.");
         }
 
-        const origOutfit = shopOutfits.find((o) => o.id === ord.outfitId) || shopOutfits[0];
-        const reasons = (Array.isArray(ord.exchangeReasons) && ord.exchangeReasons.length)
-          ? ord.exchangeReasons
-          : ((origOutfit && Array.isArray(origOutfit.exchangeReasons) && origOutfit.exchangeReasons.length) ? origOutfit.exchangeReasons : DEFAULT_EXCHANGE_REASONS);
-
-        const oldPrice = Number(ord.price || ord.orderTotal || 0);
-
-        openModal(`
-          <div class="title-text">⇄ Request 3-Day Exchange</div>
-          <div class="banner-info banner-box">
-            <div>Original Order: <strong>${esc(ord.id)}</strong> — ${esc(ord.outfitTitle)} (${esc(ord.size || "Free")}${ord.color ? `, ${esc(ord.color)}` : ""})</div>
-            <div>Paid Amount: <strong>₹${oldPrice}</strong> · Window left: <strong>${fmtDaysHours(remMs)}</strong></div>
-          </div>
-
-          <label class="field-lbl">1. Select Exchange Reason</label>
-          <select id="vhExchReasonSel">
-            ${reasons.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
-            <option value="Other">Other</option>
-          </select>
-
-          <label class="field-lbl">2. Choose Replacement Item (Same Shop)</label>
-          <select id="vhExchNewOutfitSel" onchange="vhV22SyncExchangePreview('${esc(ord.id)}')">
-            ${shopOutfits.map((o) => {
-              const p = Number(o.onlinePrice || o.finalPrice || 0);
-              return `<option value="${esc(o.id)}" ${o.id === origOutfit.id ? "selected" : ""}>${esc(o.title)} — ₹${p}</option>`;
-            }).join("")}
-          </select>
-
-          <div class="two-col">
-            <div>
-              <label class="field-lbl">Select Size</label>
-              <select id="vhExchNewSizeSel"></select>
-            </div>
-            <div id="vhExchNewColorWrap" style="display:none;">
-              <label class="field-lbl">Select Color</label>
-              <select id="vhExchNewColorSel"></select>
-            </div>
-          </div>
-
-          <div id="vhExchPriceDiffBox"></div>
-
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="vhExchSubmitBtn" onclick="vhV22SubmitExchangeRequest('${esc(ord.id)}')">Submit Exchange Request</button>
-            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-          </div>
-        `);
-
-        window.vhV22SyncExchangePreview(ord.id);
+        activeExchContext = { orderId: ord.id, ownerId: ord.ownerId, selectedOutfitId: "" };
+        vhV22RenderExchangeShopProfile(ord, "");
       };
 
-      window.vhV22SyncExchangePreview = function (orderId) {
+      window.vhV22FilterExchangeShopGrid = function () {
+        if (!activeExchContext) return;
+        const ord = (appState.orders || []).find((x) => x && x.id === activeExchContext.orderId);
+        if (!ord) return;
+        const q = (document.getElementById("vhExchShopSearch")?.value || "").trim().toLowerCase();
+        vhV22RenderExchangeGridOnly(ord, q);
+      };
+
+      function vhV22RenderExchangeGridOnly(ord, query) {
+        const gridEl = document.getElementById("vhExchShopGrid");
+        if (!gridEl) return;
+        const oldPrice = Number(ord.price || ord.orderTotal || 0);
+        const allShop = (appState.outfits || []).filter(
+          (o) => o && o.ownerId === ord.ownerId && (typeof isOutfitInStock !== "function" || isOutfitInStock(o))
+        );
+        const list = query
+          ? allShop.filter((o) => `${o.title || ""} ${o.category || ""} ${o.description || ""} ${(o.colors || []).join(" ")}`.toLowerCase().includes(query))
+          : allShop;
+
+        if (!list.length) {
+          gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;"><div class="meta-line">No matching in-stock products found in this shop.</div></div>`;
+          return;
+        }
+
+        gridEl.innerHTML = list.map((o) => {
+          const photos = (Array.isArray(o.photos) && o.photos.length) ? o.photos : [getOutfitThumb(o, o.title)];
+          const newPrice = Number(o.onlinePrice || o.finalPrice || 0);
+          const diff = newPrice - oldPrice;
+          const colors = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(o) : [];
+
+          let diffBadge = `<span class="stock-pill stock-in">Same Price (₹0 diff)</span>`;
+          if (diff > 0) {
+            diffBadge = `<span class="stock-pill" style="background:var(--warn-bg);color:var(--warn-text);">+₹${diff} Extra Pay</span>`;
+          } else if (diff < 0) {
+            diffBadge = `<span class="stock-pill" style="background:var(--brand-blue-soft);color:var(--brand-blue);">₹${Math.abs(diff)} Refund to You</span>`;
+          }
+
+          return `
+            <div class="card">
+              <div class="card-img-wrap">
+                <img src="${photos[0]}" alt="${esc(o.title)}" onclick='openVhLightbox(${JSON.stringify(photos)}, 0, ${JSON.stringify(o.title || "Outfit")})' />
+                ${photos.length > 1 ? `<span class="photo-count-badge">${photos.length} Photos</span>` : ""}
+              </div>
+              <div class="card-body">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;">
+                  ${diffBadge}
+                </div>
+                <div class="card-title-clamp">${esc(o.title)}</div>
+                <div class="price-pair">
+                  <span class="price-main">₹${newPrice}</span>
+                  ${o.id === ord.outfitId ? `<span class="price-sub">Current Item</span>` : ""}
+                </div>
+                <div class="meta-line">Sizes: ${(o.sizes || ["Free"]).slice(0, 5).join(", ")}</div>
+                ${colors.length ? `<div class="meta-line">Colors: <strong>${esc(colors.slice(0, 4).join(", "))}</strong></div>` : ""}
+                <div class="btn-row">
+                  <button type="button" class="btn btn-primary" onclick="vhV22SelectExchangeProduct('${esc(ord.id)}', '${esc(o.id)}')">Select for Exchange</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+        if (window.vhMediaVault) window.vhMediaVault.hydrateTree(gridEl);
+      }
+
+      function vhV22RenderExchangeShopProfile(ord, searchQuery) {
+        const fs = document.getElementById("vhOwnerProfileFullView");
+        const titleEl = document.getElementById("vhFsShopTitle");
+        const subEl = document.getElementById("vhFsShopSub");
+        const followBtn = document.getElementById("vhFsFollowBtn");
+        const bodyEl = document.getElementById("vhFsProfileBody");
+        if (!fs || !bodyEl) return;
+
+        const owner = (typeof getOwnerByHandle === "function" && getOwnerByHandle(ord.ownerId)) || {
+          id: ord.ownerId,
+          storeName: (ord.store && ord.store.name) || ord.ownerId,
+          openTime: "10:00",
+          closeTime: "21:00"
+        };
+        const st = typeof getStoreStats === "function" ? getStoreStats(ord.ownerId) : { outfitCount: 0, followers: 0, avg: null, reviewCount: 0 };
+        const timingStr = `${typeof formatTime12 === "function" ? formatTime12(owner.openTime || "10:00") : "10:00 AM"} – ${typeof formatTime12 === "function" ? formatTime12(owner.closeTime || "21:00") : "09:00 PM"}`;
+        const ownerLogo = owner.avatar || (typeof defaultAvatar === "function" ? defaultAvatar(owner.storeName || owner.id) : "");
+
+        const origOutfit = (appState.outfits || []).find((x) => x && x.id === ord.outfitId);
+        const oldThumb = ord.outfitImage || getOutfitThumb(origOutfit, ord.outfitTitle);
+        const oldPrice = Number(ord.price || ord.orderTotal || 0);
+        const remMs = getExchangeRemainingMs(ord);
+
+        if (titleEl) titleEl.textContent = `Exchange — ${owner.storeName || owner.id}`;
+        if (subEl) subEl.textContent = `Select a replacement outfit from ${owner.storeName || owner.id}`;
+        if (followBtn) followBtn.style.display = "none";
+
+        bodyEl.innerHTML = `
+          <div class="ig-profile-card" style="margin-bottom:10px;">
+            <div class="ig-left">
+              <div class="title-text">${esc(owner.storeName || owner.id)}</div>
+              <div class="meta-line">${esc(owner.id)} · ${esc(owner.address || "Local Boutique")}</div>
+              <div class="meta-line">Timings: <strong>${esc(timingStr)}</strong></div>
+              <div class="ig-stats">
+                <div class="ig-stat-box"><strong>${st.outfitCount}</strong><span>Outfits</span></div>
+                <div class="ig-stat-box"><strong>${st.followers}</strong><span>Followers</span></div>
+                <div class="ig-stat-box"><strong>${st.avg ? `${st.avg} ★` : "New ★"}</strong><span>Rating</span></div>
+              </div>
+            </div>
+            <img src="${ownerLogo}" class="ig-avatar-right" alt="Shop Logo" />
+          </div>
+
+          <div class="banner-warn banner-box" style="display:flex;gap:10px;align-items:center;margin-bottom:12px;">
+            ${oldThumb ? `<img src="${oldThumb}" alt="Old Item" style="width:48px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
+            <div style="min-width:0;flex:1;">
+              <div><strong>⇄ Exchange Mode (${esc(ord.id)})</strong> · ${fmtDaysHours(remMs)}</div>
+              <div class="meta-line" style="color:inherit;">Old Item: <strong>${esc(ord.outfitTitle)}</strong> (${esc(ord.size || "Free")}${ord.color ? `, ${esc(ord.color)}` : ""}) · Paid: <strong>₹${oldPrice}</strong></div>
+              <div class="meta-line" style="color:inherit;">Niche shop ke products dekh kar apna replacement outfit choose karein.</div>
+            </div>
+          </div>
+
+          <div class="search-bar" style="margin-bottom:10px;">
+            <input id="vhExchShopSearch" value="${esc(searchQuery || "")}" placeholder="Search products in ${esc(owner.storeName || owner.id)}..." oninput="vhV22FilterExchangeShopGrid()" />
+          </div>
+
+          <div class="grid" id="vhExchShopGrid"></div>
+        `;
+
+        fs.classList.add("open");
+        fs.setAttribute("aria-hidden", "false");
+        document.body.classList.add("vh-fs-open");
+        if (window.vhMediaVault) window.vhMediaVault.hydrateTree(bodyEl);
+        vhV22RenderExchangeGridOnly(ord, (searchQuery || "").toLowerCase());
+      }
+
+      // =========================================================================
+      // STEP 2: SELECTED PRODUCT -> CONFIRM MODAL (PHOTO + SIZE/COLOR + 3 CASES)
+      // =========================================================================
+      window.vhV22SelectExchangeProduct = function (orderId, newOutfitId) {
+        const su = getSU();
+        if (!su || su.role !== "customer") return;
         const ord = (appState.orders || []).find((x) => x && x.id === orderId);
-        const selId = document.getElementById("vhExchNewOutfitSel")?.value;
-        const newO = (appState.outfits || []).find((x) => x && x.id === selId);
+        const newO = (appState.outfits || []).find((x) => x && x.id === newOutfitId);
         if (!ord || !newO) return;
 
-        // Populate sizes
-        const szEl = document.getElementById("vhExchNewSizeSel");
-        if (szEl) {
-          const sizes = Array.isArray(newO.sizes) && newO.sizes.length ? newO.sizes : ["Free"];
-          szEl.innerHTML = sizes.map((s) => `<option value="${esc(s)}" ${s === ord.size ? "selected" : ""}>${esc(s)}</option>`).join("");
-        }
+        activeExchContext = { orderId: ord.id, ownerId: ord.ownerId, selectedOutfitId: newO.id };
+        if (typeof window.vhV22CloseOwnerProfile === "function") window.vhV22CloseOwnerProfile();
 
-        // Populate colors
-        const colWrap = document.getElementById("vhExchNewColorWrap");
-        const colEl = document.getElementById("vhExchNewColorSel");
-        const cols = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(newO) : [];
-        if (colWrap && colEl) {
-          if (cols.length) {
-            colWrap.style.display = "block";
-            colEl.innerHTML = cols.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-          } else {
-            colWrap.style.display = "none";
-            colEl.innerHTML = "";
-          }
-        }
+        const origOutfit = (appState.outfits || []).find((x) => x && x.id === ord.outfitId);
+        const oldThumb = ord.outfitImage || getOutfitThumb(origOutfit, ord.outfitTitle);
+        const newPhotos = (Array.isArray(newO.photos) && newO.photos.length) ? newO.photos : [getOutfitThumb(newO, newO.title)];
+        const newThumb = newPhotos[0];
 
         const oldPrice = Number(ord.price || ord.orderTotal || 0);
         const newPrice = Number(newO.onlinePrice || newO.finalPrice || 0);
         const diff = newPrice - oldPrice;
-        const box = document.getElementById("vhExchPriceDiffBox");
-        if (!box) return;
 
+        const reasons = (Array.isArray(ord.exchangeReasons) && ord.exchangeReasons.length)
+          ? ord.exchangeReasons
+          : ((origOutfit && Array.isArray(origOutfit.exchangeReasons) && origOutfit.exchangeReasons.length) ? origOutfit.exchangeReasons : DEFAULT_EXCHANGE_REASONS);
+
+        const sizes = Array.isArray(newO.sizes) && newO.sizes.length ? newO.sizes : ["Free"];
+        const colors = typeof vhGetOutfitColors === "function" ? vhGetOutfitColors(newO) : [];
+
+        let priceDiffHtml = "";
         if (diff === 0) {
-          box.innerHTML = `
+          priceDiffHtml = `
             <div class="banner-ok banner-box">
               <strong>Same Price (₹${newPrice})</strong> — Koi extra paisa nahi dena hai. Direct exchange request submit karein.
             </div>
@@ -14611,12 +14701,12 @@
           const qrUrl = typeof buildDynamicUpiQrUrl === "function" ? buildDynamicUpiQrUrl(upiHandle, storeName, diff) : "";
           const upiLink = `upi://pay?pa=${encodeURIComponent(upiHandle)}&pn=${encodeURIComponent(storeName)}&am=${Number(diff).toFixed(2)}&cu=INR`;
 
-          box.innerHTML = `
-            <div class="banner-warn banner-box" style="margin-bottom:8px;">
+          priceDiffHtml = `
+            <div class="banner-warn banner-box">
               <strong>New Item is Higher by ₹${diff}</strong> (Old ₹${oldPrice} → New ₹${newPrice}).<br/>
               Pay only the extra <strong>₹${diff}</strong> directly to Shop Owner via QR / UPI below. (No extra developer fee)
             </div>
-            <div class="qr-box-card" style="margin-bottom:8px;">
+            <div class="qr-box-card">
               <div style="font-size:0.78rem;font-weight:700;color:#5d667a;">Owner UPI Scanner — Pay Extra ₹${diff}</div>
               ${qrUrl ? `<img src="${qrUrl}" alt="Owner UPI QR" />` : ""}
               <div style="font-size:0.88rem;font-weight:800;">Owner UPI: ${esc(upiHandle)}</div>
@@ -14629,21 +14719,70 @@
             <label class="field-lbl">Upload Extra Payment Screenshot (Required)</label>
             <img id="vhExchPayPrev" class="mini-preview-img" alt="Preview" />
             <input id="vhExchPayFile" type="file" accept="image/jpeg,image/png,image/webp,image/*" onchange="previewModalFile(event, 'vhExchPayPrev')" />
-            <label class="field-lbl" style="margin-top:6px;">UTR / Transaction ID (Required)</label>
+            <label class="field-lbl">UTR / Transaction ID (Required)</label>
             <input id="vhExchPayRef" placeholder="Enter 12-digit UTR or Transaction ID" />
           `;
         } else {
           const refundAmt = Math.abs(diff);
-          box.innerHTML = `
-            <div class="banner-warn banner-box" style="margin-bottom:8px;">
+          priceDiffHtml = `
+            <div class="banner-warn banner-box">
               <strong>New Item is Cheaper by ₹${refundAmt}</strong> (Old ₹${oldPrice} → New ₹${newPrice}).<br/>
               Enter your <strong>UPI ID</strong> below so the Shop Owner can refund <strong>₹${refundAmt}</strong> directly to you.
             </div>
             <label class="field-lbl">Your UPI ID for ₹${refundAmt} Refund (Required)</label>
             <input id="vhExchCustUpi" placeholder="e.g. yourname@okicici / 9876543210@ybl" required />
-            <div class="meta-line" style="margin-top:3px;">Shop owner will scan your UPI QR and send ₹${refundAmt} back with payment proof.</div>
+            <div class="meta-line">Shop owner will scan your UPI QR and send ₹${refundAmt} back with payment proof.</div>
           `;
         }
+
+        openModal(`
+          <div class="title-text">⇄ Confirm Exchange Request</div>
+          <div class="two-col">
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px;display:grid;gap:4px;">
+              <div class="meta-line" style="font-weight:800;">OLD ITEM (Paid)</div>
+              <img src="${oldThumb}" alt="Old" style="width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+              <div style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ord.outfitTitle)}</div>
+              <div class="meta-line">₹${oldPrice} · ${esc(ord.size || "Free")}</div>
+            </div>
+            <div style="background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:10px;padding:8px;display:grid;gap:4px;">
+              <div class="meta-line" style="font-weight:800;color:var(--accent);">NEW ITEM (Selected)</div>
+              <img src="${newThumb}" alt="New" style="width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;" onclick='openVhLightbox(${JSON.stringify(newPhotos)}, 0, ${JSON.stringify(newO.title || "New Outfit")})' />
+              <div style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(newO.title)}</div>
+              <div class="meta-line" style="color:var(--text);font-weight:800;">₹${newPrice}</div>
+            </div>
+          </div>
+
+          <input type="hidden" id="vhExchNewOutfitSel" value="${esc(newO.id)}" />
+
+          <label class="field-lbl">1. Select Exchange Reason</label>
+          <select id="vhExchReasonSel">
+            ${reasons.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+            <option value="Other">Other</option>
+          </select>
+
+          <div class="two-col">
+            <div>
+              <label class="field-lbl">2. Select Size</label>
+              <select id="vhExchNewSizeSel">
+                ${sizes.map((s) => `<option value="${esc(s)}" ${s === ord.size ? "selected" : ""}>${esc(s)}</option>`).join("")}
+              </select>
+            </div>
+            <div style="display:${colors.length ? "block" : "none"};">
+              <label class="field-lbl">Select Color</label>
+              <select id="vhExchNewColorSel">
+                ${colors.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          ${priceDiffHtml}
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="vhExchSubmitBtn" onclick="vhV22SubmitExchangeRequest('${esc(ord.id)}')">Submit Exchange Request</button>
+            <button type="button" class="btn" onclick="closeModal();vhV22OpenExchangeModal('${esc(ord.id)}')">← Change Product</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
       };
 
       window.vhV22SubmitExchangeRequest = async function (orderId) {
@@ -14651,7 +14790,7 @@
         if (!su || su.role !== "customer") return;
         const origOrd = (appState.orders || []).find((x) => x && x.id === orderId);
         if (!origOrd) return;
-        const newOutfitId = document.getElementById("vhExchNewOutfitSel")?.value;
+        const newOutfitId = document.getElementById("vhExchNewOutfitSel")?.value || (activeExchContext && activeExchContext.selectedOutfitId);
         const newO = (appState.outfits || []).find((x) => x && x.id === newOutfitId);
         if (!newO) return alert("Please select a replacement outfit.");
 
@@ -14781,6 +14920,7 @@
           }
 
           await syncOrdersToCloud([exOrd, origOrd]);
+          activeExchContext = null;
           closeModal();
           showToast(`Exchange request ${exId} submitted!`);
           const ordBtn = document.querySelector('nav.bottom button[data-sec="tab-secondary"]');
