@@ -3999,6 +3999,104 @@
       return list.find(matchEmail) || null;
     }
 
+    async function resolveAllAccountsByEmailCloud(email, preferredRole = "") {
+      const target = String(email || "").trim().toLowerCase();
+      if (!target) return [];
+      const byKey = new Map();
+      const matchEmail = (a) => String((a && (a.email || a.userEmail || a.googleEmail)) || "").trim().toLowerCase() === target;
+      const roleOk = (a) => !preferredRole || (a && a.role === preferredRole);
+
+      Object.values(accountsMap || {}).forEach((a) => {
+        if (a && a.docKey && matchEmail(a) && roleOk(a)) byKey.set(a.docKey, a);
+      });
+      if (sessionUser && sessionUser.docKey && matchEmail(sessionUser) && roleOk(sessionUser)) {
+        byKey.set(sessionUser.docKey, sessionUser);
+      }
+
+      if (typeof db !== "undefined" && db) {
+        try {
+          const q1 = await db.collection("vh_accounts_v12").where("email", "==", target).get();
+          if (!q1.empty) {
+            q1.docs.forEach((d) => {
+              const data = d.data() || {};
+              const dk = data.docKey || d.id;
+              if (dk && roleOk(data)) byKey.set(dk, { ...data, docKey: dk });
+            });
+          }
+        } catch {}
+        if (byKey.size === 0) {
+          try {
+            const allSnap = await db.collection("vh_accounts_v12").get();
+            allSnap.forEach((d) => {
+              const data = d.data() || {};
+              const dk = data.docKey || d.id;
+              if (dk && matchEmail(data) && roleOk(data)) byKey.set(dk, { ...data, docKey: dk });
+            });
+          } catch {}
+        }
+      }
+      return Array.from(byKey.values());
+    }
+
+    window.vhOpenEmailAccountPicker = function (accounts, enteredPassword, formEl) {
+      window._vhEmailPickerAccounts = accounts || [];
+      window._vhEmailPickerPassword = enteredPassword || "";
+      window._vhEmailPickerForm = formEl || null;
+      const emailTxt = (accounts[0] && accounts[0].email) || "";
+      openModal(`
+        <div class="title-text">Select Your Account (@username)</div>
+        <p class="meta-line">Multiple accounts found for <strong>${vhEscAttr(emailTxt)}</strong>. Tap the username you want to login with:</p>
+        <div style="display:grid;gap:8px;margin:4px 0;">
+          ${accounts.map((a, idx) => `
+            <button type="button" class="btn" style="justify-content:space-between;padding:11px 12px;" onclick="vhLoginPickedEmailAccount(${idx})">
+              <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <img src="${a.avatar || defaultAvatar(a.storeName || a.name || a.id)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid var(--accent);flex-shrink:0;" alt="Avatar" />
+                <span style="text-align:left;min-width:0;">
+                  <strong style="display:block;">${vhEscAttr(a.id)}</strong>
+                  <span class="meta-line">${vhEscAttr(a.role === "owner" ? (a.storeName || a.name || "Shop Owner") : (a.name || "Customer"))}</span>
+                </span>
+              </span>
+              <span class="role-pill">${a.role === "owner" ? "Owner" : "Customer"}</span>
+            </button>
+          `).join("")}
+        </div>
+        <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      `);
+    };
+
+    window.vhLoginPickedEmailAccount = async function (idx) {
+      const list = window._vhEmailPickerAccounts || [];
+      const acc = list[idx];
+      const password = window._vhEmailPickerPassword || "";
+      if (!acc) return;
+
+      const check = await vhVerifyAccountPassword(acc, password);
+      if (!check || !check.ok) {
+        const wrongHint = document.getElementById("loginWrongHint");
+        if (wrongHint) wrongHint.style.display = "inline";
+        alert("Incorrect password for " + acc.id + "! Tap 'Forgot Password?' if needed.");
+        return;
+      }
+      if (check.needsSync) {
+        await persistAccount(acc);
+      }
+      if (typeof window.vhRemoveTombstones === "function") {
+        window.vhRemoveTombstones([acc.docKey, acc.email, acc.firebaseUid].filter(Boolean));
+      }
+      sessionUser = vhSanitizeAccountForCloud(acc);
+      accountsMap[sessionUser.docKey] = sessionUser;
+      saveJson(SESSION_KEY, sessionUser);
+      saveJson(ACCOUNTS_KEY, accountsMap);
+      if (typeof window.vhBackupOwnAccount === "function") window.vhBackupOwnAccount(sessionUser);
+      if (window._vhEmailPickerForm && typeof window._vhEmailPickerForm.reset === "function") {
+        window._vhEmailPickerForm.reset();
+      }
+      closeModal();
+      toggleOwnerRegFields();
+      syncShell();
+      showToast(`Welcome back, ${sessionUser.name} (${sessionUser.id})!`);
+    };
+
     async function resolveAccountByEmailCloud(email, preferredRole = "") {
       const target = (email || "").trim().toLowerCase();
       if (!target) return null;
@@ -5295,8 +5393,16 @@
             firebaseUid = cred.user ? cred.user.uid : "";
           } catch (authErr) {
             if (authErr && authErr.code === "auth/email-already-in-use") {
-              alert("This Email Address is already in use. Customer and Shop Owner must use strictly separate emails.");
-              return;
+              try {
+                const signCred = await auth.signInWithEmailAndPassword(email, password);
+                firebaseUid = signCred.user ? signCred.user.uid : "";
+              } catch (signErr) {
+                if (auth.currentUser && auth.currentUser.email && auth.currentUser.email.toLowerCase() === email) {
+                  firebaseUid = auth.currentUser.uid || "";
+                } else {
+                  console.warn("Auth email already exists; continuing with profile sync:", signErr);
+                }
+              }
             } else {
               console.warn("Firebase Auth registration note:", authErr);
             }
@@ -5368,6 +5474,21 @@
         const handle = isEmailLogin ? "" : normalizeHandle(rawLoginId);
         const password = document.getElementById("loginPass").value;
         const docKey = isEmailLogin ? "" : makeAccountKey(role, handle);
+
+        if (isEmailLogin) {
+          const emailMatches = await resolveAllAccountsByEmailCloud(rawLoginId, role);
+          if (emailMatches.length > 1) {
+            window.vhOpenEmailAccountPicker(emailMatches, password, e.target);
+            return;
+          }
+          if (emailMatches.length === 0) {
+            const otherMatches = await resolveAllAccountsByEmailCloud(rawLoginId, otherRole);
+            if (otherMatches.length > 1) {
+              window.vhOpenEmailAccountPicker(otherMatches, password, e.target);
+              return;
+            }
+          }
+        }
 
         let acc = isEmailLogin
           ? findAccountByEmail(rawLoginId, role)
