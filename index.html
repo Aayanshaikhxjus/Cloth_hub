@@ -4276,6 +4276,7 @@
         const pw = document.getElementById("regPass").value || "";
         if (!addr) return alert(role === "owner" ? "Please enter your Store Address." : "Please enter your Delivery Address.");
         if (pw.length < 6) return alert("Password must be at least 6 characters.");
+      }
 
       currentRegStep += 1;
       updateRegWizardUI();
