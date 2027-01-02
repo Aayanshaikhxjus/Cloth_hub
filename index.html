@@ -2485,6 +2485,7 @@
         </div>
 
         <div id="vhDevHomeView" style="display:none;"></div>
+        <div id="vhDevCustomersView" style="display:none;"></div>
         <div id="ownerOrdersView" style="display:none;">
           <div class="heading">
             <span>Orders &amp; Store Visits</span>
@@ -3563,7 +3564,9 @@
       "openTime", "closeTime", "manualOverride", "holidayRange", "upiId", "payPhone",
       "followers", "following", "savedOutfits", "authProvider", "createdAt",
       "cycleStartAt", "cycleSettled", "proofGraceUntil", "emergencyUnlockUntil",
-      "lastFeeSubmission", "ledgerResetAt", "recentStatements", "allowRescanInGrace"
+      "lastFeeSubmission", "ledgerResetAt", "recentStatements", "allowRescanInGrace",
+      "dataCycleStartAt", "lastStatementDownloadAt", "statementDownloadCount",
+      "lastDataResetAt", "devDataRemindersCount", "devDataReminderCycleAt", "lastDevReminderAt"
     ];
 
     function vhPickPublicAccount(raw, fallbackDocKey = "") {
@@ -12609,16 +12612,20 @@
           document.body.classList.remove("vh-dev-mode");
           const dh = document.getElementById("vhDevHomeView");
           if (dh) dh.style.display = "none";
+          const dc = document.getElementById("vhDevCustomersView");
+          if (dc) dc.style.display = "none";
           const da = document.getElementById("vhDevAccountView");
           if (da) da.style.display = "none";
           return;
         }
         document.body.classList.add("vh-dev-mode");
+        const overdueCustCnt = typeof window.vhGetDevOverdueCustomerCount === "function" ? window.vhGetDevOverdueCustomerCount() : 0;
         const nav = document.getElementById("bottomNav");
         if (nav) {
-          nav.style.gridTemplateColumns = "1fr 1fr";
+          nav.style.gridTemplateColumns = "1fr 1fr 1fr";
           nav.innerHTML = `
-            <button type="button" class="${devActiveTab === "home" ? "active" : ""}" onclick="vhDevSwitchTab('home')">Home (₹)</button>
+            <button type="button" class="${devActiveTab === "home" ? "active" : ""}" onclick="vhDevSwitchTab('home')">Shops (₹)</button>
+            <button type="button" class="${devActiveTab === "customers" ? "active" : ""}" onclick="vhDevSwitchTab('customers')">Customers${overdueCustCnt > 0 ? `<span class="tab-badge">${overdueCustCnt}</span>` : ""}</button>
             <button type="button" class="${devActiveTab === "account" ? "active" : ""}" onclick="vhDevSwitchTab('account')">Account</button>
           `;
         }
@@ -12634,6 +12641,8 @@
 
         const dh = document.getElementById("vhDevHomeView");
         if (dh) dh.style.display = devActiveTab === "home" ? "block" : "none";
+        const dc = document.getElementById("vhDevCustomersView");
+        if (dc) dc.style.display = devActiveTab === "customers" ? "block" : "none";
         const da = document.getElementById("vhDevAccountView");
         if (da) da.style.display = devActiveTab === "account" ? "block" : "none";
 
@@ -12642,11 +12651,12 @@
         if (rBtn) rBtn.classList.add("show");
 
         window.vhRenderDeveloperHome();
+        if (typeof window.vhRenderDeveloperCustomers === "function") window.vhRenderDeveloperCustomers();
         window.vhRenderDeveloperAccountTab();
       }
 
       window.vhDevSwitchTab = function (tab) {
-        devActiveTab = tab === "account" ? "account" : "home";
+        devActiveTab = (tab === "account" || tab === "customers") ? tab : "home";
         applyDeveloper2TabShell();
       };
 
@@ -13859,12 +13869,20 @@
         const mine = orders.filter((o) => o && (su.role === "owner" ? o.ownerId === su.id : o.customerId === su.id));
 
         window.vhBuildRichOrderPdf({
-          filename: `ClothHub_v2.1_Backup_${String(su.id || "user").replace("@", "")}_${today}.pdf`,
-          title: "ClothHub v2.1 - Complete Data Backup (PDF)",
+          filename: `ClothHub_v2.2_Backup_${String(su.id || "user").replace("@", "")}_${today}.pdf`,
+          title: "ClothHub v2.2 - Complete Data Backup (PDF)",
           subtitle: `Account: ${su.storeName || su.name || ""} (${su.id || ""})  |  Manual Export (No Reset)`,
           dateRangeLabel: "All Orders (Date-Wise)",
           orders: mine
         });
+        if (su.role === "customer" || su.role === "owner") {
+          su.lastStatementDownloadAt = Date.now();
+          su.statementDownloadCount = Number(su.statementDownloadCount || 0) + 1;
+          if (typeof saveJson === "function") saveJson(SESSION_KEY, su);
+          if (typeof persistAccount === "function") {
+            try { persistAccount(su); } catch {}
+          }
+        }
         if (typeof showToast === "function") showToast("Detailed PDF saved (no timelines reset).");
       };
 
@@ -13877,12 +13895,17 @@
         const now = Date.now();
         localStorage.setItem(key, String(now));
         su.dataCycleStartAt = now;
+        su.lastDataResetAt = now;
+        su.lastStatementDownloadAt = now;
+        su.devDataRemindersCount = 0;
+        su.devDataReminderCycleAt = now;
+        if (typeof saveJson === "function") saveJson(SESSION_KEY, su);
         sessionStorage.removeItem("vh_v24_data_modal_dismissed");
         const bar = document.getElementById("vhV23RedActionBar");
         if (bar) bar.classList.remove("show");
         const ov = document.getElementById("vhDay16LockOverlay");
         if (ov) ov.classList.remove("open");
-        if (su.role === "owner" && typeof persistAccount === "function") {
+        if ((su.role === "owner" || su.role === "customer") && typeof persistAccount === "function") {
           try { await persistAccount(su); } catch {}
         }
         window.vhV23RenderProfileTimelines();
@@ -15162,6 +15185,375 @@
           return res;
         };
       }
+    })();
+  </script>
+
+
+  <script>
+    // =========================================================================
+    // ClothHub v2.2 — Developer Customers Tab (Privacy-Preserving Monitor +
+    // 15-Day Data Timeline + 3-Reminder Escalation to Call/WhatsApp for Reset)
+    // =========================================================================
+    (function vhV22DevCustomersMonitor() {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const FIFTEEN_DAYS_MS = 15 * DAY_MS;
+      const THIRTY_MIN_MS = 30 * 60 * 1000;
+      let custFilterMode = "all"; // "all" | "overdue"
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function isDev() {
+        return Boolean(typeof sessionUser !== "undefined" && sessionUser && sessionUser.role === "developer");
+      }
+
+      function getCustomersList() {
+        const list = Object.values(typeof accountsMap !== "undefined" && accountsMap ? accountsMap : {})
+          .filter((a) => a && a.role === "customer");
+        return list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      }
+
+      function getCustomerCycleStart(c) {
+        return Number((c && (c.dataCycleStartAt || c.lastDataResetAt || c.createdAt)) || Date.now());
+      }
+
+      function getCustomerTimelineInfo(c) {
+        const startTs = getCustomerCycleStart(c);
+        const elapsed = Math.max(0, Date.now() - startTs);
+        const days = Math.floor(elapsed / DAY_MS);
+        const dayNum = Math.min(15, days + 1);
+        const isDue = elapsed >= (FIFTEEN_DAYS_MS - THIRTY_MIN_MS);
+        const isOverdue = elapsed >= FIFTEEN_DAYS_MS;
+
+        let cls = "vh-tl-green";
+        let statusText = `Day ${dayNum} / 15`;
+        if (isDue || isOverdue || days >= 15) {
+          cls = "vh-tl-red";
+          statusText = isOverdue ? `Overdue (Day ${days + 1})` : "Day 15 / 15 (Due)";
+        } else if (days >= 12) {
+          cls = "vh-tl-yellow-full";
+        } else if (days >= 7) {
+          cls = "vh-tl-yellow-light";
+        }
+
+        // Reminder count resets automatically if customer has started a newer cycle
+        const remCycleAt = Number((c && c.devDataReminderCycleAt) || 0);
+        const remCount = (remCycleAt && remCycleAt >= startTs) ? Math.min(3, Number(c.devDataRemindersCount || 0)) : 0;
+
+        const stmtAt = Number((c && c.lastStatementDownloadAt) || 0);
+        const resetAt = Number((c && c.lastDataResetAt) || 0);
+        const stmtDoneThisCycle = stmtAt > 0 && stmtAt >= startTs;
+
+        return {
+          startTs,
+          elapsed,
+          days,
+          dayNum,
+          isDue,
+          isOverdue,
+          cls,
+          statusText,
+          remCount,
+          stmtAt,
+          resetAt,
+          stmtDoneThisCycle,
+          stmtCount: Number((c && c.statementDownloadCount) || 0)
+        };
+      }
+
+      function getCustomerOrders(c) {
+        if (!c) return [];
+        const all = (typeof appState !== "undefined" && Array.isArray(appState.orders)) ? appState.orders : [];
+        const cKey = String(c.docKey || "").toLowerCase();
+        const cId = String(c.id || "").toLowerCase();
+        return all.filter((o) => {
+          if (!o) return false;
+          if (cKey && String(o.customerDocKey || "").toLowerCase() === cKey) return true;
+          if (cId && String(o.customerId || (o.customer && o.customer.id) || "").toLowerCase() === cId) return true;
+          return false;
+        });
+      }
+
+      function fmtDateShort(ts) {
+        if (!ts || isNaN(Number(ts))) return "Not yet";
+        try {
+          return new Date(Number(ts)).toLocaleString([], { dateStyle: "medium", timeStyle: "short", hour12: true });
+        } catch {
+          return "Recorded";
+        }
+      }
+
+      window.vhGetDevOverdueCustomerCount = function () {
+        if (!isDev()) return 0;
+        return getCustomersList().filter((c) => getCustomerTimelineInfo(c).isDue).length;
+      };
+
+      window.vhDevSetCustomerFilter = function (mode) {
+        custFilterMode = mode === "overdue" ? "overdue" : "all";
+        window.vhRenderDeveloperCustomers();
+      };
+
+      window.vhRenderDeveloperCustomers = function () {
+        const box = document.getElementById("vhDevCustomersView");
+        if (!box || !isDev()) return;
+
+        const q = (document.getElementById("vhDevCustSearch")?.value || "").trim().toLowerCase();
+        const allCustomers = getCustomersList();
+
+        let overdueCount = 0;
+        let totalActiveOrders = 0;
+        const enriched = allCustomers.map((c) => {
+          const tl = getCustomerTimelineInfo(c);
+          const ords = getCustomerOrders(c);
+          const deliveredCnt = ords.filter((o) => o.status === "Delivered" || o.status === "Visit Completed").length;
+          const badCnt = ords.filter((o) => typeof window.vhIsBadOrderStatus === "function" ? window.vhIsBadOrderStatus(o.status) : ["Cancelled", "Rejected", "Payment Expired"].includes(o.status)).length;
+          const activeCnt = Math.max(0, ords.length - deliveredCnt - badCnt);
+          const exchCnt = ords.filter((o) => Boolean(o.isExchange)).length;
+          if (tl.isDue) overdueCount += 1;
+          totalActiveOrders += activeCnt;
+          return { c, tl, ords, deliveredCnt, badCnt, activeCnt, exchCnt };
+        });
+
+        const visible = enriched.filter(({ c, tl }) => {
+          if (custFilterMode === "overdue" && !tl.isDue) return false;
+          if (!q) return true;
+          // Search ONLY on non-sensitive identity (name & @handle)
+          return `${c.name || ""} ${c.id || ""}`.toLowerCase().includes(q);
+        });
+
+        const cardsHtml = visible.length ? visible.map(({ c, tl, ords, deliveredCnt, activeCnt, exchCnt }) => {
+          const avatar = c.avatar || (typeof defaultAvatar === "function" ? defaultAvatar(c.name || c.id) : "");
+          return `
+            <div class="vh-dev-home-card ${tl.isDue ? "locked" : ""}" onclick="vhOpenDeveloperCustomerDrilldown('${esc(c.docKey)}')">
+              <div class="vh-dev-home-top">
+                <div class="vh-dev-home-left">
+                  <img src="${avatar}" alt="Customer" />
+                  <div style="min-width:0;">
+                    <div class="title-text">${esc(c.name || c.id)}</div>
+                    <div class="meta-line">${esc(c.id || "")} · 🔒 Private info hidden</div>
+                  </div>
+                </div>
+                <span class="vh-tl-pill ${tl.cls}"><span class="vh-tl-dot"></span>${esc(tl.statusText)}</span>
+              </div>
+              <div class="meta-line">
+                Orders: <strong>${ords.length}</strong> ·
+                Delivered: <strong>${deliveredCnt}</strong> ·
+                Active: <strong>${activeCnt}</strong>
+                ${exchCnt > 0 ? ` · Exchange: <strong>${exchCnt}</strong>` : ""}
+              </div>
+              <div class="meta-line">
+                Statement PDF: <strong>${tl.stmtAt ? "✓ Downloaded" : "✕ Not Yet"}</strong>
+                ${tl.isDue ? ` · <strong style="color:var(--danger-text);">Reminders: ${tl.remCount}/3${tl.remCount >= 3 ? " (Call/WA Ready)" : ""}</strong>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("") : `<div class="panel"><div class="meta-line">${custFilterMode === "overdue" ? "No customers with overdue 15-day Data Timeline." : "No customers found."}</div></div>`;
+
+        box.innerHTML = `
+          <div class="heading">
+            <span>Customers Monitor</span>
+            <span class="role-pill">🔒 Privacy Safe</span>
+          </div>
+          <div class="vh-ledger-grid" style="grid-template-columns:repeat(3,1fr);">
+            <div class="vh-ledger-card"><span class="meta-line">Total Customers</span><strong>${allCustomers.length}</strong></div>
+            <div class="vh-ledger-card ${overdueCount > 0 ? "dev-accent" : ""}"><span class="meta-line">Reset Due</span><strong>${overdueCount}</strong></div>
+            <div class="vh-ledger-card"><span class="meta-line">Active Orders</span><strong>${totalActiveOrders}</strong></div>
+          </div>
+          <div class="seg-tabs" style="margin:8px 0 10px;">
+            <button type="button" class="seg-btn ${custFilterMode === "all" ? "active" : ""}" onclick="vhDevSetCustomerFilter('all')">All Customers (${allCustomers.length})</button>
+            <button type="button" class="seg-btn ${custFilterMode === "overdue" ? "active" : ""}" onclick="vhDevSetCustomerFilter('overdue')">Reset Due (${overdueCount})</button>
+          </div>
+          <div class="search-bar">
+            <input id="vhDevCustSearch" value="${esc(q)}" placeholder="Search customer name or @handle..." oninput="vhRenderDeveloperCustomers()" />
+          </div>
+          ${cardsHtml}
+        `;
+        if (window.vhMediaVault) window.vhMediaVault.hydrateTree(box);
+      };
+
+      window.vhOpenDeveloperCustomerDrilldown = function (custDocKey) {
+        if (!isDev()) return;
+        const c = (typeof accountsMap !== "undefined" && accountsMap) ? accountsMap[custDocKey] : null;
+        if (!c || c.role !== "customer") return;
+
+        const tl = getCustomerTimelineInfo(c);
+        const ords = getCustomerOrders(c);
+        const avatar = c.avatar || (typeof defaultAvatar === "function" ? defaultAvatar(c.name || c.id) : "");
+
+        const deliveredCnt = ords.filter((o) => o.status === "Delivered" || o.status === "Visit Completed").length;
+        const badCnt = ords.filter((o) => typeof window.vhIsBadOrderStatus === "function" ? window.vhIsBadOrderStatus(o.status) : ["Cancelled", "Rejected", "Payment Expired"].includes(o.status)).length;
+        const activeCnt = Math.max(0, ords.length - deliveredCnt - badCnt);
+        const exchCnt = ords.filter((o) => Boolean(o.isExchange)).length;
+
+        // Reminder & Escalation Block (Strictly for Statement PDF & 15-Day Reset)
+        let actionHtml = "";
+        if (tl.isDue) {
+          if (tl.remCount < 3) {
+            actionHtml = `
+              <div class="banner-danger banner-box" style="margin-top:6px;">
+                15-Day Data Timeline complete! Customer ne abhi tak Statement download / Data Reset nahi kiya hai.
+              </div>
+              <div class="meta-line">In-App Reminders Sent: <strong>${tl.remCount} / 3</strong>${c.lastDevReminderAt ? ` (Last: ${esc(fmtDateShort(c.lastDevReminderAt))})` : ""}</div>
+              <div class="btn-row" style="padding-top:2px;">
+                <button type="button" class="btn btn-primary" onclick="vhDevSendCustomerDataReminder('${esc(c.docKey)}')">📩 Send Reminder (${tl.remCount + 1}/3)</button>
+              </div>
+              <div class="meta-line">🔒 Privacy Rule: Call &amp; WhatsApp buttons unlock only after <strong>3 reminders</strong> — strictly for Statement &amp; Reset.</div>
+            `;
+          } else {
+            actionHtml = `
+              <div class="banner-danger banner-box" style="margin-top:6px;">
+                ⚠ <strong>3 / 3 Reminders Sent</strong> — Customer still hasn't completed Statement PDF / Data Reset. Direct contact unlocked strictly for Statement &amp; Reset:
+              </div>
+              <div class="btn-row" style="padding-top:2px;">
+                <button type="button" class="btn" onclick="vhDevContactCustomerForReset('${esc(c.docKey)}', 'call')">📞 Call (Statement/Reset)</button>
+                <button type="button" class="btn btn-ok" onclick="vhDevContactCustomerForReset('${esc(c.docKey)}', 'wa')">💬 WhatsApp (Statement/Reset)</button>
+              </div>
+              <div class="meta-line">🔒 Customer phone number stays hidden for privacy.</div>
+            `;
+          }
+        } else {
+          actionHtml = `
+            <div class="meta-line" style="margin-top:4px;">Timeline active (Day ${tl.dayNum}/15). Reminder &amp; contact options appear only if 15-day timeline completes without reset.</div>
+          `;
+        }
+
+        // Order Activity List (NO personal info: no address, no phone, no email, no UPI ID)
+        const ordersHtml = ords.length ? ords.slice(0, 40).map((o) => {
+          const isBad = typeof window.vhIsBadOrderStatus === "function" ? window.vhIsBadOrderStatus(o.status) : false;
+          const isDone = o.status === "Delivered" || o.status === "Visit Completed";
+          const modeLabel = o.isExchange ? "⇄ Exchange" : (o.mode === "Buy at Store" ? "🏪 Store Visit" : "🛍 Online");
+          const pillStyle = isDone
+            ? "background:#16a34a;color:#fff;"
+            : (isBad ? "background:var(--danger-bg);color:var(--danger-text);" : "");
+
+          let extraLine = "";
+          if (o.isExchange) {
+            const oldP = Number(o.oldPrice || 0);
+            const newP = Number(o.newPrice || o.price || 0);
+            const exType = o.exchangeType || (newP > oldP ? "higher" : (newP < oldP ? "lower" : "same"));
+            const exDesc = exType === "higher"
+              ? `Extra ₹${Number(o.amountToPay || 0)} to Owner`
+              : (exType === "lower" ? `Refund ₹${Number(o.amountToRefund || 0)} (${esc(o.refundState || "Pending")})` : "Same Price (₹0 diff)");
+            extraLine = `<div class="meta-line">Exchange: ${esc(o.oldOutfitTitle || "Old")} → ${esc(o.outfitTitle || "New")} · ${exDesc}</div>`;
+          } else if (isBad && o.rejectReason) {
+            extraLine = `<div class="meta-line" style="color:var(--danger-text);">Reason: ${esc(o.rejectReason)}</div>`;
+          }
+
+          return `
+            <div class="vh-stmt-entry">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${esc(o.id)} · ${esc(o.outfitTitle || "Outfit")}</strong>
+                <span class="role-pill" style="${pillStyle}">${esc(o.status || "Pending")}</span>
+              </div>
+              <div class="meta-line">${modeLabel} · Shop: <strong>${esc((o.store && o.store.name) || o.ownerId || "Store")}</strong> · ₹${Number(o.price || 0)} · Size ${esc(o.size || "Free")}${o.color ? ` · ${esc(o.color)}` : ""}</div>
+              <div class="meta-line">Date: ${esc(o.createdAt || fmtDateShort(o.createdAtTs || o.createdAtMs))}</div>
+              ${extraLine}
+            </div>
+          `;
+        }).join("") : `<div class="meta-line">This customer has not placed any orders yet.</div>`;
+
+        openModal(`
+          <div class="ig-profile-card" style="margin-bottom:4px;">
+            <div class="ig-left">
+              <div class="title-text">${esc(c.name || c.id)}</div>
+              <div class="meta-line">${esc(c.id || "")} · Customer</div>
+              <div class="meta-line">Joined: ${esc(fmtDateShort(c.createdAt))}</div>
+              <div class="meta-line" style="color:var(--ok-text);font-weight:700;">🔒 Privacy Protected (Email, Phone, Address &amp; UPI hidden)</div>
+            </div>
+            <img src="${avatar}" class="ig-avatar-right" alt="Customer" />
+          </div>
+
+          <div class="vh-tl-card" style="margin-bottom:4px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div><strong>15-Day Data Timeline:</strong> Day ${tl.dayNum} / 15</div>
+              <span class="vh-tl-pill ${tl.cls}"><span class="vh-tl-dot"></span>${esc(tl.statusText)}</span>
+            </div>
+            <div class="meta-line">Statement PDF Downloaded: <strong>${tl.stmtAt ? `✓ Yes (${esc(fmtDateShort(tl.stmtAt))}${tl.stmtCount > 1 ? ` · ${tl.stmtCount}x` : ""})` : "✕ Not Downloaded Yet"}</strong></div>
+            <div class="meta-line">Last Data Reset: <strong>${tl.resetAt ? esc(fmtDateShort(tl.resetAt)) : "Not Reset Yet"}</strong></div>
+            ${actionHtml}
+          </div>
+
+          <div class="vh-ledger-grid" style="grid-template-columns:repeat(4,1fr);gap:6px;">
+            <div class="vh-ledger-card" style="padding:7px;"><span class="meta-line">Total</span><strong>${ords.length}</strong></div>
+            <div class="vh-ledger-card" style="padding:7px;"><span class="meta-line">Done</span><strong>${deliveredCnt}</strong></div>
+            <div class="vh-ledger-card" style="padding:7px;"><span class="meta-line">Active</span><strong>${activeCnt}</strong></div>
+            <div class="vh-ledger-card" style="padding:7px;"><span class="meta-line">Cancel</span><strong>${badCnt}</strong></div>
+          </div>
+
+          <div class="sub-heading" style="margin:4px 0 2px;">Customer Orders &amp; Activity (${ords.length}${exchCnt ? ` · ${exchCnt} Exchange` : ""})</div>
+          <div class="vh-ledger-log" style="max-height:260px;">${ordersHtml}</div>
+
+          <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
+        `);
+        if (window.vhMediaVault) window.vhMediaVault.hydrateTree(document.getElementById("modalBox"));
+      };
+
+      window.vhDevSendCustomerDataReminder = async function (custDocKey) {
+        if (!isDev()) return;
+        const c = (typeof accountsMap !== "undefined" && accountsMap) ? accountsMap[custDocKey] : null;
+        if (!c || c.role !== "customer") return;
+
+        const tl = getCustomerTimelineInfo(c);
+        if (!tl.isDue) {
+          return showToast("Customer's 15-day Data Timeline is not due yet.");
+        }
+        if (tl.remCount >= 3) {
+          return showToast("All 3 reminders already sent. You can now Call or WhatsApp for Statement/Reset.");
+        }
+
+        const nextCnt = tl.remCount + 1;
+        c.devDataRemindersCount = nextCnt;
+        c.devDataReminderCycleAt = tl.startTs;
+        c.lastDevReminderAt = Date.now();
+
+        if (typeof pushNotification === "function") {
+          pushNotification(
+            c.docKey,
+            `Reminder (${nextCnt}/3) from ClothHub Developer: Aapki 15-day Data Timeline poori ho gayi hai. Kripya Account → Save Data (PDF) download karke Reset Data kar lein.`
+          );
+        }
+        if (typeof persistAccount === "function") {
+          try { await persistAccount(c); } catch {}
+        }
+        if (typeof persistState === "function") {
+          try { await persistState(); } catch {}
+        }
+        showToast(`Statement & Reset reminder (${nextCnt}/3) sent to ${c.name || c.id}!`);
+        window.vhRenderDeveloperCustomers();
+        window.vhOpenDeveloperCustomerDrilldown(c.docKey);
+      };
+
+      window.vhDevContactCustomerForReset = function (custDocKey, mode) {
+        if (!isDev()) return;
+        const c = (typeof accountsMap !== "undefined" && accountsMap) ? accountsMap[custDocKey] : null;
+        if (!c || c.role !== "customer") return;
+
+        const tl = getCustomerTimelineInfo(c);
+        if (!tl.isDue || tl.remCount < 3) {
+          return alert("Privacy Rule: Please send 3 in-app reminders first before calling or WhatsApping the customer.");
+        }
+
+        const rawPhone = String(c.phone || "").trim();
+        const p10 = typeof window.vhNormalizePhone10 === "function" ? window.vhNormalizePhone10(rawPhone) : rawPhone.replace(/\D/g, "").slice(-10);
+        if (!p10 || p10.length !== 10) {
+          return alert("Customer contact number is not available on this account.");
+        }
+
+        if (mode === "call") {
+          window.location.href = `tel:+91${p10}`;
+        } else {
+          const msg = `Hello ${c.name || c.id}, ClothHub Developer here. Aapki 15-day Data Timeline poori ho gayi hai (3 reminders bheje ja chuke hain). Kripya app mein Account → Save Data (PDF) download karke Reset Data kar lein. Thank you!`;
+          const url = `https://wa.me/91${p10}?text=${encodeURIComponent(msg)}`;
+          if (typeof openExternalUrl === "function") openExternalUrl(url);
+          else window.open(url, "_blank", "noopener");
+        }
+      };
     })();
   </script>
 
