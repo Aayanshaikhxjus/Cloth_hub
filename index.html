@@ -9764,6 +9764,30 @@
           if (custPhone) openWhatsApp(custPhone, msg);
           return;
         }
+        if (ord.isExchange) {
+          const exType = ord.exchangeType || (Number(ord.newPrice || ord.price || 0) > Number(ord.oldPrice || 0) ? "higher" : (Number(ord.newPrice || ord.price || 0) < Number(ord.oldPrice || 0) ? "lower" : "same"));
+          if (exType === "lower" && ord.refundState !== "Refunded") {
+            if (typeof window.vhV22OpenOwnerRefundModal === "function") {
+              window.vhV22OpenOwnerRefundModal(ord.id);
+              return;
+            }
+          }
+          if (exType === "same") {
+            ord.status = "Awaiting Customer Confirmation";
+            ord.approvedAt = Date.now();
+            ord.paymentDeadline = 0;
+            ord.payDeadline = 0;
+            ord.stepIndex = 0;
+            ord.updatedAt = Date.now();
+            const custKey = ord.customerDocKey || makeAccountKey("customer", ord.customerId);
+            pushNotification(custKey, `Same-Price Exchange ${ord.id} APPROVED by ${ord.store?.name || ord.ownerId}! Koi payment nahi karna hai — bas app mein Confirm karein ki aapko "${ord.outfitTitle}" lena hai.`);
+            saveLocalOrderPatch(ord);
+            window.vhV21RenderAllOrders();
+            await saveAll(ord);
+            showToast("Exchange approved! Customer ko confirm option bhej diya gaya hai (₹0 payment).");
+            return;
+          }
+        }
         const dl = Date.now() + PAY_WINDOW_MS_V11;
         ord.approvalCount = Number(ord.approvalCount || 0) + 1;
         ord.status = "Awaiting Payment";
@@ -10440,6 +10464,10 @@
           } else {
             ord.stepIndex = 0;
           }
+        } else if (st === "Awaiting Customer Confirmation") {
+          ord.paymentDeadline = 0;
+          ord.payDeadline = 0;
+          ord.stepIndex = 0;
         } else if (st === "Payment Expired" && Number(ord.approvalCount || 0) >= 2) {
           expireOrderPayment(ord);
         } else {
@@ -10584,6 +10612,8 @@
           infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (Self): <strong>${esc(ord.deliveryBoyName)}</strong> (${esc(ord.deliveryBoyPhone)}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
         } else if (st === "Out for Delivery") {
           infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">Out for Delivery (${esc(ord.deliveryPartner || "Courier")}) · OTP: <strong>${esc(ensureOrderOtp(ord))}</strong></div>`;
+        } else if (st === "Awaiting Customer Confirmation") {
+          infoBanner = `<div class="banner-warn banner-box">✓ Exchange approved (Same Price · ₹0 payment). Waiting for customer to confirm ("Haan, Yeh Lena Hai").</div>`;
         } else if (st === "Delivered") {
           infoBanner = `<div class="banner-ok banner-box" style="overflow-wrap:anywhere;word-break:break-word;">✓ Order Completed &amp; Delivered (OTP Verified)</div>`;
         } else if (isClosedBad && ord.rejectReason) {
@@ -10596,10 +10626,21 @@
         let controls = `<button type="button" class="btn" onclick="openOrderReceiptModal('${esc(ord.id)}')">Receipt</button>`;
         if (!isHistoryCard) {
           if (st === "Pending Approval") {
-            controls += `
-              <button type="button" class="btn btn-ok" onclick="vhV21OwnerApprove('${esc(ord.id)}')">Approve Order${Number(ord.approvalCount || 0) === 1 ? " (Final 2/2)" : ""}</button>
-              <button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>
-            `;
+            if (ord.isExchange && ord.exchangeType === "lower" && ord.refundState !== "Refunded") {
+              controls += `<button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>`;
+            } else if (ord.isExchange && ord.exchangeType === "same") {
+              controls += `
+                <button type="button" class="btn btn-ok" onclick="vhV21OwnerApprove('${esc(ord.id)}')">Approve Exchange</button>
+                <button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>
+              `;
+            } else {
+              controls += `
+                <button type="button" class="btn btn-ok" onclick="vhV21OwnerApprove('${esc(ord.id)}')">Approve Order${Number(ord.approvalCount || 0) === 1 ? " (Final 2/2)" : ""}</button>
+                <button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>
+              `;
+            }
+          } else if (st === "Awaiting Customer Confirmation") {
+            controls += `<button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>`;
           } else if (st === "Awaiting Payment" || st === "Payment Expired") {
             controls += `<button type="button" class="btn btn-danger" onclick="vhV21OwnerCancel('${esc(ord.id)}')">Cancel</button>`;
           } else if (st === "Payment Verification") {
@@ -10729,6 +10770,8 @@
         let infoBanner = "";
         if (st === "Pending Approval") {
           infoBanner = `<div class="banner-warn banner-box">Waiting for shop owner approval.</div>`;
+        } else if (st === "Awaiting Customer Confirmation") {
+          infoBanner = `<div class="banner-ok banner-box">✓ Shop owner ne aapka Same-Price Exchange approve kar diya hai (₹0 payment). Confirm karein ki aapko yeh item lena hai.</div>`;
         } else if (st === "Payment Verification") {
           infoBanner = `<div class="banner-info banner-box">Payment submitted (UTR: <strong>${esc(getPaymentRef(ord))}</strong>). Waiting for owner verification.</div>`;
         } else if (st === "Out for Delivery") {
@@ -10754,6 +10797,11 @@
           controls += `<button type="button" class="btn" onclick="vhV11OpenEditOrderPhoneModal('${esc(ord.id)}')">Edit Phone</button>`;
           if (st === "Pending Approval") {
             controls += `<button type="button" class="btn btn-danger" onclick="vhV21CustomerCancel('${esc(ord.id)}')">Cancel Order</button>`;
+          } else if (st === "Awaiting Customer Confirmation") {
+            controls += `
+              <button type="button" class="btn btn-primary" onclick="vhV22CustomerConfirmExchange('${esc(ord.id)}')">✓ Confirm (Haan, Yeh Lena Hai)</button>
+              <button type="button" class="btn btn-danger" onclick="vhV21CustomerCancel('${esc(ord.id)}')">Cancel</button>
+            `;
           } else if (st === "Awaiting Payment") {
             controls += `
               <button type="button" class="btn btn-primary" onclick="vhV21OpenPayModal('${esc(ord.id)}')">Pay Now &amp; Confirm</button>
@@ -14927,6 +14975,70 @@
           if (ordBtn && typeof switchMainTab === "function") switchMainTab("tab-secondary", ordBtn);
         } finally {
           if (btn) { btn.disabled = false; btn.textContent = "Submit Exchange Request"; }
+        }
+      };
+
+      // =========================================================================
+      // CUSTOMER CONFIRM SAME-PRICE EXCHANGE (NO PAYMENT — JUST CONFIRM)
+      // =========================================================================
+      window.vhV22CustomerConfirmExchange = function (exOrderId) {
+        const su = getSU();
+        if (!su || su.role !== "customer") return;
+        const exOrd = (appState.orders || []).find((x) => x && x.id === exOrderId);
+        if (!exOrd || !exOrd.isExchange || exOrd.status !== "Awaiting Customer Confirmation") return;
+
+        const thumb = exOrd.outfitImage || getOutfitThumb((appState.outfits || []).find((o) => o && o.id === exOrd.outfitId), exOrd.outfitTitle);
+        openModal(`
+          <div class="title-text">✓ Confirm Same-Price Exchange</div>
+          <div style="display:flex;gap:10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;">
+            ${thumb ? `<img src="${thumb}" alt="Item" style="width:56px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
+            <div style="min-width:0;flex:1;">
+              <div class="title-text">${esc(exOrd.outfitTitle)}</div>
+              <div class="meta-line">Size: <strong>${esc(exOrd.size || "Free")}</strong>${exOrd.color ? ` · Color: <strong>${esc(exOrd.color)}</strong>` : ""}</div>
+              <div class="meta-line">Same Price: <strong>₹${Number(exOrd.newPrice || exOrd.price || 0)}</strong> · Extra Pay: <strong>₹0</strong></div>
+            </div>
+          </div>
+          <div class="banner-ok banner-box">
+            Koi extra payment nahi hai. Confirm dabane par yeh exchange order final ho jayega aur shop owner isse pack karke deliver kar dega.
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="vhCustConfirmExchBtn" onclick="vhV22FinalizeCustomerConfirmExchange('${esc(exOrd.id)}')">✓ Haan, Yeh Lena Hai (Confirm)</button>
+            <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+          </div>
+        `);
+      };
+
+      window.vhV22FinalizeCustomerConfirmExchange = async function (exOrderId) {
+        const su = getSU();
+        if (!su || su.role !== "customer") return;
+        const exOrd = (appState.orders || []).find((x) => x && x.id === exOrderId);
+        if (!exOrd || exOrd.status !== "Awaiting Customer Confirmation") return;
+
+        const btn = document.getElementById("vhCustConfirmExchBtn");
+        if (btn) { btn.disabled = true; btn.textContent = "Confirming..."; }
+
+        try {
+          const stamp = nowFormattedStamp();
+          exOrd.status = "Confirmed";
+          exOrd.stepIndex = 1;
+          exOrd.confirmedAt = Date.now();
+          exOrd.customerExchangeConfirmed = true;
+          exOrd.paymentDeadline = 0;
+          exOrd.payDeadline = 0;
+          exOrd.stepTimestamps = exOrd.stepTimestamps || {};
+          exOrd.stepTimestamps["Confirmed"] = stamp;
+          exOrd.updatedAt = Date.now();
+
+          const ownerKey = exOrd.ownerDocKey || makeAccountKey("owner", exOrd.ownerId);
+          if (typeof pushNotification === "function") {
+            pushNotification(ownerKey, `EXCHANGE CONFIRMED ${exOrd.id}! ${su.name} ne confirm kar diya hai ki unhe "${exOrd.outfitTitle}" (Size ${exOrd.size}) lena hai. Ab Pack & Deliver karein!`);
+          }
+
+          await syncOrdersToCloud([exOrd]);
+          closeModal();
+          showToast("Exchange Confirmed! Shop owner ab aapka item pack & deliver karega.");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "✓ Haan, Yeh Lena Hai (Confirm)"; }
         }
       };
 
